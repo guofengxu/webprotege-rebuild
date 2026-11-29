@@ -34,7 +34,7 @@ import wprebuild.kernel.id.RevisionNumber;
 import wprebuild.kernel.id.UserId;
 
 /**
- * Reads a migration package and checks IC-1 through IC-6.
+ * Reads a migration package and checks IC-1 through IC-6, plus IC-9 when forms files are present.
  *
  * <p>Change lines are decoded with {@link OfnLines#decodeLine}. Import IRIs are not fetched.
  * Checksum names must be bare file names, and every hashed file must stay inside the package.
@@ -145,6 +145,7 @@ public final class MigrationPackageReader {
         checkRevisionNumbers(projectDir, manifest, draft, failures);
         checkChangeCount(projectDir, manifest, draft, failures);
         ProjectMetadata metadata = MigrationMetadataReader.project(manifest, where, failures);
+        Optional<ImportedForms> forms = FormsMigrationReader.read(root, projectDir, failures);
         if (failures.size() != before || !draft.complete()) {
             return Optional.empty();
         }
@@ -162,7 +163,8 @@ public final class MigrationPackageReader {
                 ontologies,
                 draft.revisions(),
                 projectDir.resolve(HEAD),
-                metadata));
+                metadata,
+                forms));
     }
 
     private void checkChecksums(Path root, Path projectDir, List<MigrationFailure> failures) {
@@ -183,6 +185,13 @@ public final class MigrationPackageReader {
         }
         for (String name : CHECKED) {
             if (!listed.containsKey(name)) {
+                failures.add(new MigrationFailure("IC-1", location(projectDir, name), "missing from SHA256SUMS"));
+            }
+        }
+        // Pre-P6-71 packages omit forms files; require them in SHA256SUMS only when present on disk.
+        for (String name : FormsMigrationReader.FORMS_FILES) {
+            Path file = projectDir.resolve(name);
+            if (Files.isRegularFile(file) && contained(root, file) && !listed.containsKey(name)) {
                 failures.add(new MigrationFailure("IC-1", location(projectDir, name), "missing from SHA256SUMS"));
             }
         }
