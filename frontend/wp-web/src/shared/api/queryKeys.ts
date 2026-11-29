@@ -62,6 +62,9 @@ export const queryKeys = {
   entityHistory(id: string, iri: string, page: number, size: number) {
     return [...queryKeys.entityHistoryAll(id, iri), page, size] as const;
   },
+  entityForms(id: string, iri: string) {
+    return [...queryKeys.project(id), "entity-forms", iri] as const;
+  },
   settings(id: string, key: string) {
     return [...queryKeys.project(id), "settings", key] as const;
   },
