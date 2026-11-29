@@ -8,6 +8,14 @@ public enum Action {
     VIEW_PROJECT(true),
     VIEW_CHANGES(true),
     DOWNLOAD_PROJECT(true),
+    /** BS-10 / BS-19: read entity discussion threads and commented-entity lists. */
+    VIEW_OBJECT_COMMENT(true),
+    /** BS-10 / BS-19: create a thread or append a comment. */
+    CREATE_OBJECT_COMMENT(true),
+    /** BS-10 / BS-19: edit or delete a comment the caller authored (author check in handler). */
+    EDIT_OWN_OBJECT_COMMENT(true),
+    /** BS-10 / BS-19: open or close a discussion thread. */
+    SET_OBJECT_COMMENT_STATUS(true),
     EDIT_ONTOLOGY(true),
     EDIT_ONTOLOGY_ANNOTATIONS(true),
     CREATE_CLASS(true),

@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: app-security
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-44, P6-67]
 ---
 
@@ -46,10 +46,18 @@ depends_on: [P6-44, P6-67]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 讨论 REST、Handler 内作者校验、OpenAPI
+
+## 执行记录
+- 日期：2026-11-29
+- 分支：feature/p6-75-discussion-permissions
+- 测试：2026-11-29T14:14:41+08:00 通过（3 项）
+- 实际改动：Added VIEW/CREATE/EDIT_OWN/SET_STATUS object-comment actions to Action and ProjectRole.CAN_COMMENT; updated BS10_AccessServiceTest role matrix. OpenAPI deferred per card.
+- 偏差：无
+- 审查：security-reviewer, java-reviewer
