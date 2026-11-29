@@ -30,8 +30,15 @@ class BS10_AccessServiceTest {
     private static final Set<Action> VIEW =
             EnumSet.of(Action.VIEW_PROJECT, Action.VIEW_CHANGES, Action.DOWNLOAD_PROJECT);
 
-    private static final Set<Action> EDIT = including(
+    private static final Set<Action> COMMENT = including(
             VIEW,
+            Action.VIEW_OBJECT_COMMENT,
+            Action.CREATE_OBJECT_COMMENT,
+            Action.EDIT_OWN_OBJECT_COMMENT,
+            Action.SET_OBJECT_COMMENT_STATUS);
+
+    private static final Set<Action> EDIT = including(
+            COMMENT,
             Action.EDIT_ONTOLOGY,
             Action.EDIT_ONTOLOGY_ANNOTATIONS,
             Action.CREATE_CLASS,
@@ -91,8 +98,9 @@ class BS10_AccessServiceTest {
         assertThat(projectScoped()).containsExactlyInAnyOrderElementsOf(MANAGE);
         assertThat(applicationScoped()).containsExactlyInAnyOrderElementsOf(APPLICATION);
         assertThat(AppRole.SYSTEM_ADMIN.name()).isEqualTo(BootstrapAdmin.SYSTEM_ADMIN);
-        assertThat(ProjectRole.CAN_COMMENT.actions()).isEqualTo(ProjectRole.CAN_VIEW.actions());
-        assertThat(ProjectRole.CAN_EDIT.actions()).containsAll(ProjectRole.CAN_VIEW.actions());
+        assertThat(ProjectRole.CAN_COMMENT.actions()).containsAll(ProjectRole.CAN_VIEW.actions());
+        assertThat(ProjectRole.CAN_COMMENT.actions()).containsExactlyInAnyOrderElementsOf(COMMENT);
+        assertThat(ProjectRole.CAN_EDIT.actions()).containsAll(ProjectRole.CAN_COMMENT.actions());
         assertThat(ProjectRole.CAN_MANAGE.actions()).containsAll(ProjectRole.CAN_EDIT.actions());
     }
 
@@ -273,7 +281,8 @@ class BS10_AccessServiceTest {
 
     private static boolean allows(ProjectRole role, Action action) {
         return switch (role) {
-            case CAN_VIEW, CAN_COMMENT -> VIEW.contains(action);
+            case CAN_VIEW -> VIEW.contains(action);
+            case CAN_COMMENT -> COMMENT.contains(action);
             case CAN_EDIT -> EDIT.contains(action);
             case CAN_MANAGE -> MANAGE.contains(action);
         };
