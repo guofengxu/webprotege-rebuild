@@ -284,6 +284,11 @@ public final class ProjectExporter {
                     projectDir.resolve(PackageFiles.FORM_SELECTORS),
                     jsonl(metadata.formSelectors(draft.projectId())),
                     StandardCharsets.UTF_8);
+            // P6-80: always write discussion-threads.jsonl (empty when the project has none).
+            Files.writeString(
+                    projectDir.resolve(PackageFiles.DISCUSSION_THREADS),
+                    jsonl(metadata.discussionThreads(draft.projectId())),
+                    StandardCharsets.UTF_8);
             Files.writeString(
                     projectDir.resolve(PackageFiles.CHECKSUMS), checksums(projectDir), StandardCharsets.UTF_8);
         } catch (IOException exception) {
@@ -351,6 +356,9 @@ public final class ProjectExporter {
         project.put("formCount", metadata.forms(draft.projectId()).size());
         project.put(
                 "formSelectorCount", metadata.formSelectors(draft.projectId()).size());
+        project.put(
+                "discussionThreadCount",
+                metadata.discussionThreads(draft.projectId()).size());
         return project;
     }
 

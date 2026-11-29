@@ -19,8 +19,15 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.semanticweb.owlapi.model.IRI;
 
-/** Checks IC-1 through IC-6 and IC-9 (forms) for every project in a migration package. */
+/**
+ * Checks IC-1 through IC-6, IC-9 (forms), and IC-10 (discussion threads) for every project in a
+ * migration package.
+ */
 public final class PackageVerifier {
+
+    private static final Set<String> DISCUSSION_ENTITY_TYPES =
+            Set.of("Class", "ObjectProperty", "DataProperty", "AnnotationProperty", "NamedIndividual", "Datatype");
+    private static final Set<String> DISCUSSION_STATUSES = Set.of("OPEN", "CLOSED");
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
@@ -75,6 +82,97 @@ public final class PackageVerifier {
         checkChangeCount(failures, projectDir, manifest, revisions);
         checkChangeLines(failures, projectDir, manifest, revisions);
         checkForms(failures, projectDir);
+        checkDiscussions(failures, projectDir);
+    }
+
+    private static void checkDiscussions(List<Failure> failures, Path projectDir) {
+        Path file = projectDir.resolve(PackageFiles.DISCUSSION_THREADS);
+        if (!Files.isRegularFile(file)) {
+            // Pre-P6-80 packages omit the file; P6-81 imports treat that as no discussions.
+            return;
+        }
+        List<JsonNode> threads = readJsonlObjects(failures, projectDir, PackageFiles.DISCUSSION_THREADS, "IC-10");
+        if (threads == null) {
+            return;
+        }
+        Set<String> threadIds = new HashSet<>();
+        for (int index = 0; index < threads.size(); index++) {
+            checkDiscussionLine(failures, projectDir, threadIds, threads.get(index), index + 1);
+        }
+    }
+
+    private static void checkDiscussionLine(
+            List<Failure> failures, Path projectDir, Set<String> threadIds, JsonNode line, int lineNumber) {
+        String where = location(projectDir, PackageFiles.DISCUSSION_THREADS) + ":line " + lineNumber;
+        String threadId = text(line.get("threadId"));
+        if (threadId == null || !UUID.matcher(threadId).matches()) {
+            failures.add(new Failure("IC-10", where, "threadId must be a UUID"));
+            return;
+        }
+        if (!threadIds.add(threadId)) {
+            failures.add(new Failure("IC-10", where, "duplicate threadId " + threadId));
+        }
+        JsonNode entity = line.get("entity");
+        if (entity == null || !entity.isObject()) {
+            failures.add(new Failure("IC-10", where, "entity must be an object"));
+        } else {
+            String type = text(entity.get("type"));
+            if (type == null || !DISCUSSION_ENTITY_TYPES.contains(type)) {
+                failures.add(new Failure("IC-10", where, "entity.type must be an OWL EntityType.getName() value"));
+            }
+            if (text(entity.get("iri")) == null) {
+                failures.add(new Failure("IC-10", where, "entity.iri must be a non-blank string"));
+            }
+        }
+        String status = text(line.get("status"));
+        if (status == null || !DISCUSSION_STATUSES.contains(status)) {
+            failures.add(new Failure("IC-10", where, "status must be OPEN or CLOSED"));
+        }
+        JsonNode comments = line.get("comments");
+        if (comments == null || !comments.isArray()) {
+            failures.add(new Failure("IC-10", where, "comments must be an array"));
+            return;
+        }
+        Set<String> commentIds = new HashSet<>();
+        for (int index = 0; index < comments.size(); index++) {
+            checkDiscussionComment(failures, where, commentIds, comments.get(index), index);
+        }
+    }
+
+    private static void checkDiscussionComment(
+            List<Failure> failures, String threadWhere, Set<String> commentIds, JsonNode comment, int index) {
+        String where = threadWhere + " comment " + index;
+        if (comment == null || !comment.isObject()) {
+            failures.add(new Failure("IC-10", where, "comment must be an object"));
+            return;
+        }
+        String id = text(comment.get("id"));
+        if (id == null || !UUID.matcher(id).matches()) {
+            failures.add(new Failure("IC-10", where, "id must be a UUID"));
+        } else if (!commentIds.add(id)) {
+            failures.add(new Failure("IC-10", where, "duplicate comment id " + id));
+        }
+        if (text(comment.get("createdBy")) == null) {
+            failures.add(new Failure("IC-10", where, "createdBy must be a non-blank string"));
+        }
+        if (integral(comment.get("createdAt")) == null) {
+            failures.add(new Failure("IC-10", where, "createdAt must be an integer epoch millis"));
+        }
+        JsonNode updatedAt = comment.get("updatedAt");
+        if (updatedAt != null && !updatedAt.isNull() && integral(updatedAt) == null) {
+            failures.add(new Failure("IC-10", where, "updatedAt must be null or an integer epoch millis"));
+        }
+        if (text(comment.get("body")) == null) {
+            failures.add(new Failure("IC-10", where, "body must be a non-blank string"));
+        }
+        if (!comment.has("renderedBody")) {
+            failures.add(new Failure("IC-10", where, "renderedBody must be present (string or null)"));
+        } else {
+            JsonNode renderedBody = comment.get("renderedBody");
+            if (!renderedBody.isNull() && !renderedBody.isTextual()) {
+                failures.add(new Failure("IC-10", where, "renderedBody must be a string or null"));
+            }
+        }
     }
 
     private static void checkForms(List<Failure> failures, Path projectDir) {
@@ -205,8 +303,9 @@ public final class PackageVerifier {
                 failures.add(new Failure("IC-1", location(projectDir, name), "missing from SHA256SUMS"));
             }
         }
-        // Pre-P6-71 packages omit forms files; require them in SHA256SUMS only when present on disk.
-        for (String name : PackageFiles.FORMS_FILES) {
+        // Pre-P6-71 / pre-P6-80 packages omit optional metadata files; require them in SHA256SUMS
+        // only when present on disk.
+        for (String name : PackageFiles.OPTIONAL_CHECKED) {
             if (Files.isRegularFile(projectDir.resolve(name)) && !listed.containsKey(name)) {
                 failures.add(new Failure("IC-1", location(projectDir, name), "missing from SHA256SUMS"));
             }
