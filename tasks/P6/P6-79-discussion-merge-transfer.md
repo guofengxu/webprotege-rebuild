@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: app-service
 ecc_extra: [rea]
-status: todo
+status: done
 depends_on: [P6-74, P6-24]
 ---
 
@@ -48,10 +48,18 @@ depends_on: [P6-74, P6-24]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 讨论 REST UI、迁移、OpenAPI
+
+## 执行记录
+- 日期：2026-11-29
+- 分支：feature/p6-79-discussion-merge-transfer
+- 测试：2026-11-29T15:51:30+08:00 通过（3 项）
+- 实际改动：MergeEntitiesHandler publishes EntitiesMergedEvent; DiscussionMergeTransferListener calls replaceEntity only for DELETE merges; DEPRECATE leaves threads; failures logged without failing the merge. Updated discussion Modulith deps and overview.
+- 偏差：无
+- 审查：java-reviewer, code-reviewer
