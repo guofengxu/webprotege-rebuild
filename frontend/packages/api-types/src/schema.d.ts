@@ -895,7 +895,8 @@ export interface paths {
         };
         /** Get applicable forms for an entity */
         get: operations["getEntityForms"];
-        put?: never;
+        /** Save entity form data */
+        put: operations["setEntityFormsData"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1577,6 +1578,17 @@ export interface components {
         };
         SetAppRolesRequest: {
             appRoles?: string[];
+        };
+        SetEntityFormsDataRequest: {
+            edited: components["schemas"]["EntityFormData"][];
+            entity: string;
+            /** Format: int64 */
+            expectedHead: number;
+            pristine: components["schemas"]["EntityFormData"][];
+        };
+        SetEntityFormsDataResult: {
+            /** Format: int64 */
+            head: number;
         };
         SuppliedNameEntityCrudKit: {
             /**
@@ -6245,6 +6257,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntityFormsResult"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    setEntityFormsData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetEntityFormsDataRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetEntityFormsDataResult"];
                 };
             };
             /** @description Bad request */
