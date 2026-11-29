@@ -8,6 +8,7 @@
             "revision",
             "ontology",
             "form",
+            "discussion",
             "search",
             "events",
             "migration",

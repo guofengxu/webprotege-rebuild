@@ -49,9 +49,10 @@ webprotege-rebuild/
 | `revision` | PostgreSQL 实现的 `RevisionLog`、`SnapshotStore`；同一事务写 outbox；修订历史的只读查询接口 | shared |
 | `ontology` | `ProjectRuntime` 注册表（Caffeine）；本体命令与查询；导入导出；修订历史与回滚的命令处理器 | bus, project, access, revision, shared, form |
 | `form` | 表单描述符与选择器持久化及管理命令 | bus, access, shared |
+| `discussion` | 实体讨论线程与评论 | bus, access, shared |
 | `search` | Lucene 实体索引；订阅修订提交事件做增量更新 | bus, ontology, ontology :: dto, access, shared |
-| `events` | 把修订翻译为高层事件（BS-11），通过 SSE 和长轮询推送 | bus, ontology, access, shared, project |
-| `migration` | 导入迁移包，生成带完整历史的项目 | bus, ontology, project, access, shared, form |
+| `events` | 把修订翻译为高层事件（BS-11），通过 SSE 和长轮询推送 | bus, ontology, access, shared, project, discussion |
+| `migration` | 导入迁移包，生成带完整历史的项目 | bus, ontology, project, access, shared, form, discussion |
 | `projection` | 由本体派生的只读投影表，供外部 SQL 查询（ADR-013） | ontology, revision, bus, access, shared |
 | `integration` | webhook 与消息发布等对外集成，消费 outbox | bus, access, revision, shared |
 | `web` | REST 控制器、OpenAPI、异常映射、安全配置（含 CORS） | 以上全部 |
