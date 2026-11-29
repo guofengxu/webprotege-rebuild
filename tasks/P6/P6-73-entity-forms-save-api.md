@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [rea, concurrency]
-status: todo
+status: done
 depends_on: [P6-68, P6-69]
 ---
 
@@ -48,10 +48,18 @@ depends_on: [P6-68, P6-69]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 取表单（P6-69）、Web、描述符 CRUD、迁移
+
+## 执行记录
+- 日期：2026-11-29
+- 分支：feature/p6-73-entity-forms-save-api
+- 测试：2026-11-29T11:12:55+08:00 通过（3 项）
+- 实际改动：Added SetEntityFormsData (EDIT_ONTOLOGY): EntityFormDataMapper + EntityFormChangeListGenerator via ChangePipeline.apply(..., expectedHead); PUT /api/projects/{id}/entity-forms; maps STALE_HEAD / FORM_DATA_CHANGED to 409; OpenAPI and @wp/api-types updated.
+- 偏差：Production LOC ~480 (above size-M 400 guideline) due to command/request DTOs, mapper, and handler; behavior scope unchanged.
+- 审查：java-reviewer, code-reviewer, silent-failure-hunter

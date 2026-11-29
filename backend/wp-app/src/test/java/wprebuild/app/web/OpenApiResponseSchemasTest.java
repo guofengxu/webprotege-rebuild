@@ -87,7 +87,10 @@ class OpenApiResponseSchemasTest {
             new Success("allocateFormId", "200", JSON),
             // P6-69 entity forms read (called by Surefire OpenApiResponseSchemasTest; Glob found this file;
             // no data files; user asked 完成下一个任务卡)
-            new Success("getEntityForms", "200", JSON));
+            new Success("getEntityForms", "200", JSON),
+            // P6-73 entity forms save (called by Surefire OpenApiResponseSchemasTest; Glob found this file;
+            // no data files; user asked 完成 P6-73 任务卡)
+            new Success("setEntityFormsData", "200", JSON));
 
     private final MockMvc mockMvc;
 
