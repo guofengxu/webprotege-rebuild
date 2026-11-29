@@ -100,9 +100,18 @@
 - 首期运行时匹配器只认 `EntityTypeIsOneOf` / `SubClassOf`（及嵌套 `CompositeCriteria`）。导出时若 criteria 树含其它节点，写入 `migration-report.json` 的 **warning**（该选择器导入后不会命中任何实体）。
 - `migration-report.json` 每个成功项目含 `formCount`、`formSelectorCount`。
 
+**消费者（wp-app / P6-72）行为：**
+
+- 两文件皆缺 → 跳过表单步骤（兼容旧包）；仅缺其一 → IC-9 失败。
+- 若存在则校验行形状（UUID、`ordinal`、`formDescriptor` / `criteria` 对象），损坏 JSON → IC-9 失败；写入时先清后写，使库与包一致。
+- 选择器 `formId` 不在 `forms.jsonl` 中 → **警告并跳过**该选择器（生产者 IC-9 对此失败；消费者更宽松）。
+- 再扫描 criteria：含未支持节点 → 警告（语义与生产者 / P6-71 相同），仍写入选择器。
+- 系统迁移路径，不经用户 `EDIT_FORMS`；不跑 MatchingEngine；不改修订日志。
+
 不导出表单**值**（值在公理修订中）。
 
 ## 6. 校验规则（P2、P3-10 都要实现）
+
 
 | 编号 | 规则 |
 |---|---|
@@ -114,6 +123,6 @@
 | IC-6 | 每个 `ofn` 都能被解析，失败时报告修订号和变更序号 |
 | IC-7 | 新系统重放全部修订后的内容，与 `head.ofn-lines.gz` 用 OWL API 5 解析出的内容**按 OWL 对象结构相等**（不比较渲染后的字符串，因为 OWL API 4 和 5 的渲染细节可能不同） |
 | IC-8 | 每个本体中各类公理（按 `AxiomType`）的数量，与 `head.ofn-lines.gz` 中的统计一致；不一致时报告差异最大的前 20 个公理类型 |
-| IC-9 | 若存在表单二文件：二者须同时存在；每行 `formId` 为 UUID；`forms.jsonl` 有整数 `ordinal` 与对象 `formDescriptor`；`form-selectors.jsonl` 有对象 `criteria`，且其 `formId` 出现在 `forms.jsonl`。二者皆缺视为旧包（跳过本条） |
+| IC-9 | 若存在表单二文件：二者须同时存在；每行 `formId` 为 UUID；`forms.jsonl` 有整数 `ordinal` 与对象 `formDescriptor`；`form-selectors.jsonl` 有对象 `criteria`。二者皆缺视为旧包（跳过本条）。生产者还要求选择器 `formId` 出现在 `forms.jsonl`；消费者对孤儿选择器警告并跳过（见上） |
 
 `head.ofn-lines.gz` 由迁移工具在 OWL API 4 下重放全部修订后输出（P2-05），它是 IC-7、IC-8 的比对基准。

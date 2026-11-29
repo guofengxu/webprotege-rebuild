@@ -2,14 +2,13 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 200 张卡：完成 153，进行中 0，阻塞 0，挂起 2，取消 5，待办 40。
+共 200 张卡：完成 154，进行中 0，阻塞 0，挂起 2，取消 5，待办 39。
 
 ## 现在可以开工的卡（按本地文件计算）
 
 - [P6-30](P6/P6-30-web-delete-user.md) Web 端：用户管理页删除用户，并标出已删除的用户
 - [P6-42](P6/P6-42-web-typescript-7-evaluation.md) Web 端：评估 TypeScript 7（原生编译器）与 vue-tsc、typescript-eslint 的兼容性，能升则升，不能升则记录阻塞点
 - [P6-59](P6/P6-59-instances-write-api.md) 实例库服务：REST 批量写入（调用方时间戳、规则校验、单租户）
-- [P6-72](P6/P6-72-forms-migration-import.md) 后端：导入迁移包中的表单描述符与选择器
 - [P6-73](P6/P6-73-entity-forms-save-api.md) 后端：保存实体表单接口（ChangePipeline、expectedHead 与 pristine 锚定）
 - [P6-74](P6/P6-74-discussion-schema.md) 讨论：entity_discussion_thread / comment 表结构（V11）、JDBC 仓储与 Modulith discussion 模块壳
 - [P6-75](P6/P6-75-discussion-permissions.md) 访问控制：填实 CAN_COMMENT 的讨论动作（VIEW/CREATE/EDIT_OWN/SET_STATUS）
@@ -224,7 +223,7 @@
 | [P6-69](P6/P6-69-entity-forms-api.md) | 后端：按实体取表单接口（选择器子集与 PROPERTY 投影） | wp-app/ontology | app-service | M | 完成 | P6-67 |
 | [P6-70](P6/P6-70-web-entity-forms.md) | Web 端：实体表单面板（TEXT/NUMBER 可编辑，其它控件只读占位） | wp-web | web | M | 待办 | P6-73 |
 | [P6-71](P6/P6-71-forms-migrator-export.md) | 迁移工具：从 Mongo 导出 Forms 与 FormSelectors 到迁移包 | wp-legacy-migrator | migrator | M | 完成 | P6-66 |
-| [P6-72](P6/P6-72-forms-migration-import.md) | 后端：导入迁移包中的表单描述符与选择器 | wp-app/migration | app-service | M | 待办（可开工） | P6-66、P6-71 |
+| [P6-72](P6/P6-72-forms-migration-import.md) | 后端：导入迁移包中的表单描述符与选择器 | wp-app/migration | app-service | M | 完成 | P6-66、P6-71 |
 | [P6-73](P6/P6-73-entity-forms-save-api.md) | 后端：保存实体表单接口（ChangePipeline、expectedHead 与 pristine 锚定） | wp-app/ontology | app-service | M | 待办（可开工） | P6-68、P6-69 |
 | [P6-74](P6/P6-74-discussion-schema.md) | 讨论：entity_discussion_thread / comment 表结构（V11）、JDBC 仓储与 Modulith discussion 模块壳 | wp-app/discussion | db | M | 待办（可开工） | P6-44、P6-66 |
 | [P6-75](P6/P6-75-discussion-permissions.md) | 访问控制：填实 CAN_COMMENT 的讨论动作（VIEW/CREATE/EDIT_OWN/SET_STATUS） | wp-app/access | app-security | S | 待办（可开工） | P6-44、P6-67 |

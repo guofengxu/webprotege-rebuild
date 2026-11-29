@@ -7,15 +7,22 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import wprebuild.app.access.JdbcRoleAssignmentRepository;
 import wprebuild.app.access.UserService;
+import wprebuild.app.form.FormDescriptorRepository;
+import wprebuild.app.form.FormDescriptorWrite;
+import wprebuild.app.form.FormSelectorRepository;
 import wprebuild.app.project.ProjectDetails;
 import wprebuild.app.project.ProjectRepository;
 import wprebuild.kernel.change.DeclareOntology;
@@ -30,11 +37,14 @@ import wprebuild.kernel.revision.RevisionLog;
 /**
  * Writes a migration package straight into {@link RevisionLog}. The legacy log is authoritative, so
  * this does not go through {@code ChangePipeline}. IC-7 or IC-8 failure rolls the project back.
+ * Forms (P6-72) are written via form repositories without {@code EDIT_FORMS}.
  */
 @Service
 public class ProjectMigrator {
 
     private static final Logger log = LoggerFactory.getLogger(ProjectMigrator.class);
+
+    private static final JsonMapper JSON = new JsonMapper();
 
     private final MigrationPackageReader reader;
 
@@ -48,6 +58,10 @@ public class ProjectMigrator {
 
     private final LegacySettingsConverter settings;
 
+    private final FormDescriptorRepository formDescriptors;
+
+    private final FormSelectorRepository formSelectors;
+
     private final JdbcClient jdbc;
 
     private final TransactionTemplate transactions;
@@ -59,6 +73,8 @@ public class ProjectMigrator {
             UserService users,
             JdbcRoleAssignmentRepository roleAssignments,
             LegacySettingsConverter settings,
+            FormDescriptorRepository formDescriptors,
+            FormSelectorRepository formSelectors,
             JdbcClient jdbc,
             PlatformTransactionManager transactions) {
         this.reader = Objects.requireNonNull(reader, "reader");
@@ -67,6 +83,8 @@ public class ProjectMigrator {
         this.users = Objects.requireNonNull(users, "users");
         this.roleAssignments = Objects.requireNonNull(roleAssignments, "roleAssignments");
         this.settings = Objects.requireNonNull(settings, "settings");
+        this.formDescriptors = Objects.requireNonNull(formDescriptors, "formDescriptors");
+        this.formSelectors = Objects.requireNonNull(formSelectors, "formSelectors");
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
         this.transactions = new TransactionTemplate(Objects.requireNonNull(transactions, "transactions"));
     }
@@ -133,6 +151,7 @@ public class ProjectMigrator {
             throw new InvalidMigrationPackageException(failures);
         }
         List<String> warnings = writeMetadata(project);
+        warnings.addAll(writeForms(project));
         return new Stored(history.size(), created, warnings);
     }
 
@@ -187,6 +206,56 @@ public class ProjectMigrator {
         insertSetting(project.projectId(), "new-entity", converted.newEntityJson());
         insertSetting(project.projectId(), "display-names", converted.displayNamesJson());
         return warnings;
+    }
+
+    /**
+     * System migration path: clears and rewrites form tables from the package. Skipped when both
+     * forms files are absent (pre-P6-71). Orphan selectors and unsupported criteria are warnings.
+     */
+    private List<String> writeForms(MigrationProject project) {
+        Optional<ImportedForms> payload = project.forms();
+        if (payload.isEmpty()) {
+            return List.of();
+        }
+        ImportedForms imported = payload.get();
+        List<FormDescriptorWrite> writes = new ArrayList<>(imported.forms().size());
+        Set<UUID> formIds = new HashSet<>();
+        for (ImportedForm form : imported.forms()) {
+            formIds.add(form.formId());
+            writes.add(new FormDescriptorWrite(form.formId(), form.descriptorJson()));
+        }
+        formDescriptors.replaceAll(project.projectId(), writes);
+        List<String> warnings = new ArrayList<>();
+        for (ImportedFormSelector selector : imported.selectors()) {
+            String where = project.location() + "/" + FormsMigrationReader.FORM_SELECTORS;
+            if (!formIds.contains(selector.formId())) {
+                warnings.add(where + ": form selector for form "
+                        + selector.formId()
+                        + " on project "
+                        + project.projectId()
+                        + " has no matching form descriptor; skipping");
+                continue;
+            }
+            formSelectors.save(project.projectId(), selector.formId(), selector.criteriaJson());
+            if (!criteriaSupported(selector.criteriaJson())) {
+                warnings.add(where + ": form selector for form "
+                        + selector.formId()
+                        + " on project "
+                        + project.projectId()
+                        + " contains unsupported criteria nodes (first-slice matcher only supports"
+                        + " EntityTypeIsOneOf and SubClassOf); it will not match any entity at runtime");
+            }
+        }
+        return warnings;
+    }
+
+    private static boolean criteriaSupported(String criteriaJson) {
+        try {
+            JsonNode root = JSON.readTree(criteriaJson);
+            return FormCriteriaSupport.fullySupported(root);
+        } catch (RuntimeException ex) {
+            return false;
+        }
     }
 
     private void insertSetting(ProjectId projectId, String key, String json) {
@@ -325,6 +394,12 @@ public class ProjectMigrator {
                 .param(projectId.value())
                 .update();
         jdbc.sql("delete from project_settings where project_id = ?")
+                .param(projectId.value())
+                .update();
+        jdbc.sql("delete from project_form_selector where project_id = ?")
+                .param(projectId.value())
+                .update();
+        jdbc.sql("delete from project_form where project_id = ?")
                 .param(projectId.value())
                 .update();
         jdbc.sql("delete from projects where project_id = ?")

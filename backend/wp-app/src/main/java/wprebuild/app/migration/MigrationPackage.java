@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.semanticweb.owlapi.model.IRI;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -93,7 +94,40 @@ record ProjectMetadata(
     }
 }
 
-/** One project directory after IC-1 through IC-6. */
+/** One {@code forms.jsonl} row after IC-9 shape checks. */
+record ImportedForm(UUID formId, int ordinal, String descriptorJson) {
+
+    ImportedForm {
+        Objects.requireNonNull(formId, "formId");
+        if (ordinal < 0) {
+            throw new IllegalArgumentException("ordinal must be non-negative");
+        }
+        Objects.requireNonNull(descriptorJson, "descriptorJson");
+    }
+}
+
+/** One {@code form-selectors.jsonl} row after IC-9 shape checks (orphan formId allowed). */
+record ImportedFormSelector(UUID formId, String criteriaJson) {
+
+    ImportedFormSelector {
+        Objects.requireNonNull(formId, "formId");
+        Objects.requireNonNull(criteriaJson, "criteriaJson");
+    }
+}
+
+/**
+ * Forms payload when both interchange files are present. Empty lists mean the package has no forms.
+ * Absent ({@link Optional#empty()}) means a pre-P6-71 package that omitted both files.
+ */
+record ImportedForms(List<ImportedForm> forms, List<ImportedFormSelector> selectors) {
+
+    ImportedForms {
+        forms = List.copyOf(Objects.requireNonNull(forms, "forms"));
+        selectors = List.copyOf(Objects.requireNonNull(selectors, "selectors"));
+    }
+}
+
+/** One project directory after IC-1 through IC-6 (and IC-9 when forms files are present). */
 record MigrationProject(
         ProjectId projectId,
         String location,
@@ -108,7 +142,8 @@ record MigrationProject(
         List<RegisteredOntology> ontologies,
         List<MigrationRevision> revisions,
         Path headFile,
-        ProjectMetadata metadata) {
+        ProjectMetadata metadata,
+        Optional<ImportedForms> forms) {
 
     MigrationProject {
         Objects.requireNonNull(projectId, "projectId");
@@ -124,6 +159,7 @@ record MigrationProject(
         revisions = List.copyOf(Objects.requireNonNull(revisions, "revisions"));
         Objects.requireNonNull(headFile, "headFile");
         metadata = Objects.requireNonNull(metadata, "metadata");
+        forms = Objects.requireNonNull(forms, "forms");
     }
 
     /** Usernames cited by the manifest or the revision log. Blank manifest fields are omitted. */

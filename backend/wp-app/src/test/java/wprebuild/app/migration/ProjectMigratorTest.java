@@ -171,7 +171,8 @@ class ProjectMigratorTest {
                 List.of(ontology),
                 List.of(),
                 head,
-                ProjectMetadata.empty());
+                ProjectMetadata.empty(),
+                Optional.empty());
 
         assertThat(HeadEquivalence.check(List.of(ontology.declare(), added, added.inverse()), project))
                 .isEmpty();

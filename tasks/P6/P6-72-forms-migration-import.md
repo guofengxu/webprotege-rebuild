@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-66, P6-71]
 ---
 
@@ -47,10 +47,18 @@ depends_on: [P6-66, P6-71]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 导出工具、实体表单运行时、Web 设计器
+
+## 执行记录
+- 日期：2026-11-29
+- 分支：feature/p6-72-forms-migration-import
+- 测试：2026-11-29T10:19:54+08:00 通过（3 项）
+- 实际改动：导入迁移包时校验并写入 forms.jsonl / form-selectors.jsonl（IC-9）；旧包无表单文件则跳过；孤儿选择器与未支持 criteria 写入导入警告；补充 interchange 消费者行为说明。
+- 偏差：包内 ordinal 仅用于排序，写入时经 replaceAll 稠密化为 0..n-1（与 P6-66 API / 导出约定一致）。
+- 审查：java-reviewer, code-reviewer
