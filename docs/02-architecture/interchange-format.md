@@ -15,11 +15,12 @@
       head.ofn-lines.gz            head 修订时的全部公理 / 注解 / 导入，每个物理行一条规范形式变更行（op 固定为 +，按 ADR-011 做行转义），按字符串排序
       forms.jsonl                  表单描述符（P6-71；导出始终写入，无数据则为空文件）
       form-selectors.jsonl         表单选择器（P6-71；导出始终写入，无数据则为空文件）
-      SHA256SUMS                   以上文件的 SHA-256（含 forms / form-selectors）
-  migration-report.json            迁移报告：成功 / 失败项目、警告、表单条数
+      discussion-threads.jsonl     实体讨论线程（P6-80；导出始终写入，无数据则为空文件）
+      SHA256SUMS                   以上文件的 SHA-256（含 forms / form-selectors / discussion-threads）
+  migration-report.json            迁移报告：成功 / 失败项目、警告、表单条数、讨论线程条数
 ```
 
-`formatVersion` 仍为 **1**（不升版）。旧包若缺少 `forms.jsonl` / `form-selectors.jsonl`，由消费者（P6-72）按“无表单”兼容；生产者（本工具）始终写出这两个文件。
+`formatVersion` 仍为 **1**（不升版）。旧包若缺少 `forms.jsonl` / `form-selectors.jsonl`，由消费者（P6-72）按“无表单”兼容；缺少 `discussion-threads.jsonl` 时由消费者（P6-81）按“无讨论”兼容。生产者（本工具）始终写出这些文件。
 
 ## 2. `users.json`
 
@@ -110,12 +111,40 @@
 
 不导出表单**值**（值在公理修订中）。
 
-## 6. 校验规则（P2、P3-10 都要实现）
+## 6. `discussion-threads.jsonl`（P6-80）
+
+每行一个线程对象，按 `threadId` 升序。字段对齐旧 Morphia 集合 `EntityDiscussionThreads`，但 id 使用迁移包惯用名：
+
+```json
+{"threadId":"aaaaaaaa-1111-1111-1111-111111111111","entity":{"type":"Class","iri":"http://example.org/AminoAcid"},"status":"OPEN","comments":[{"id":"cccccccc-3333-3333-3333-333333333333","createdBy":"alice","createdAt":1690000000000,"updatedAt":null,"body":"First **comment**","renderedBody":"<p>First <strong>comment</strong></p>"}]}
+```
+
+| 字段 | Morphia / Mongo | 说明 |
+|---|---|---|
+| `threadId` | 文档 `_id`（`ThreadId` 字符串） | UUID |
+| （不写 `projectId`） | `projectId` | 已由目录 `projects/<projectId>/` 表示 |
+| `entity` | `entity`：`{type, iri}` | `type` 为 OWL API `EntityType.getName()`（`Class`、`ObjectProperty`、…）；与 Morphia `OWLEntityConverter` 一致 |
+| `status` | `status` | `OPEN` / `CLOSED` |
+| `comments[].id` | 嵌入评论的 `_id`（Java 字段 `id`） | UUID；mongoexport 可能写作 `_id`，生产者读 `_id` 或 `id` |
+| `comments[].createdBy` | `createdBy` | 用户名字符串 |
+| `comments[].createdAt` / `updatedAt` | 同名字段 | epoch millis；`updatedAt` 可 `null` |
+| `comments[].body` | `body` | Markdown 原文 |
+| `comments[].renderedBody` | `renderedBody` | 旧库已渲染 HTML，可 `null`；**生产者原样保留**。消费者（P6-81）须按 `body` 重渲并消毒，不得信任此 HTML |
+
+`migration-report.json` 每个成功项目含 `discussionThreadCount`。
+
+**消费者（wp-app / P6-81）行为：**
+
+- 文件缺失 → 跳过讨论步骤（兼容旧包）。
+- 若存在则按 IC-10 校验行形状；写入时先清后写。
+- 导入时对每条评论用 P6-82 按 `body` 重渲并消毒后写入 `rendered_body`。
+
+## 7. 校验规则（P2、P3-10 都要实现）
 
 
 | 编号 | 规则 |
 |---|---|
-| IC-1 | `SHA256SUMS` 与文件内容一致（新包覆盖 `forms.jsonl` / `form-selectors.jsonl`） |
+| IC-1 | `SHA256SUMS` 与文件内容一致（新包覆盖 `forms.jsonl` / `form-selectors.jsonl` / `discussion-threads.jsonl`） |
 | IC-2 | `formatVersion == 1` |
 | IC-3 | 修订号连续，且 `stats.headRevision` 等于最后一行的 `rev` |
 | IC-4 | 所有变更的条数之和等于 `stats.changeCount` |
@@ -124,5 +153,6 @@
 | IC-7 | 新系统重放全部修订后的内容，与 `head.ofn-lines.gz` 用 OWL API 5 解析出的内容**按 OWL 对象结构相等**（不比较渲染后的字符串，因为 OWL API 4 和 5 的渲染细节可能不同） |
 | IC-8 | 每个本体中各类公理（按 `AxiomType`）的数量，与 `head.ofn-lines.gz` 中的统计一致；不一致时报告差异最大的前 20 个公理类型 |
 | IC-9 | 若存在表单二文件：二者须同时存在；每行 `formId` 为 UUID；`forms.jsonl` 有整数 `ordinal` 与对象 `formDescriptor`；`form-selectors.jsonl` 有对象 `criteria`。二者皆缺视为旧包（跳过本条）。生产者还要求选择器 `formId` 出现在 `forms.jsonl`；消费者对孤儿选择器警告并跳过（见上） |
+| IC-10 | 若存在 `discussion-threads.jsonl`：每行有 UUID `threadId`、对象 `entity`（`type` 为 OWL `EntityType.getName()`、非空 `iri`）、`status` 为 `OPEN`/`CLOSED`、数组 `comments`；每条评论有 UUID `id`、非空 `createdBy`/`body`、整数 `createdAt`，可选整数或 `null` 的 `updatedAt`，以及字符串或 `null` 的 `renderedBody`。文件缺失视为旧包（跳过本条） |
 
 `head.ofn-lines.gz` 由迁移工具在 OWL API 4 下重放全部修订后输出（P2-05），它是 IC-7、IC-8 的比对基准。

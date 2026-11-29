@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
-/** Loads mongoexport files and serves manifest / forms fragments for one project. */
+/** Loads mongoexport files and serves manifest / forms / discussion fragments for one project. */
 public final class MongoMetadata {
 
     private final Map<String, ProjectDetailsReader.Document> details;
@@ -24,6 +24,7 @@ public final class MongoMetadata {
     private final Map<String, List<Map<String, Object>>> roleAssignments;
     private final Map<String, List<Map<String, Object>>> forms;
     private final Map<String, List<Map<String, Object>>> formSelectors;
+    private final Map<String, List<Map<String, Object>>> discussionThreads;
     private final List<Map<String, Object>> users;
     private final List<String> warnings;
     private final boolean loaded;
@@ -35,6 +36,7 @@ public final class MongoMetadata {
             Map<String, List<Map<String, Object>>> roleAssignments,
             Map<String, List<Map<String, Object>>> forms,
             Map<String, List<Map<String, Object>>> formSelectors,
+            Map<String, List<Map<String, Object>>> discussionThreads,
             List<Map<String, Object>> users,
             List<String> warnings,
             boolean loaded) {
@@ -44,6 +46,7 @@ public final class MongoMetadata {
         this.roleAssignments = roleAssignments;
         this.forms = forms;
         this.formSelectors = formSelectors;
+        this.discussionThreads = discussionThreads;
         this.users = users;
         this.warnings = warnings;
         this.loaded = loaded;
@@ -51,7 +54,7 @@ public final class MongoMetadata {
 
     public static MongoMetadata empty() {
         return new MongoMetadata(
-                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(), false);
+                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(), false);
     }
 
     public static MongoMetadata load(Path directory) {
@@ -72,6 +75,8 @@ public final class MongoMetadata {
         List<FormsReader.Document> formDocuments = read(directory, FormsReader.FILE_NAME, warnings, FormsReader::read);
         List<FormSelectorsReader.Document> selectorDocuments =
                 read(directory, FormSelectorsReader.FILE_NAME, warnings, FormSelectorsReader::read);
+        List<EntityDiscussionThreadsReader.Document> discussionDocuments =
+                read(directory, EntityDiscussionThreadsReader.FILE_NAME, warnings, EntityDiscussionThreadsReader::read);
         return assemble(
                 projectDetails,
                 userDocuments,
@@ -80,6 +85,7 @@ public final class MongoMetadata {
                 crudDocuments,
                 formDocuments,
                 selectorDocuments,
+                discussionDocuments,
                 warnings);
     }
 
@@ -129,6 +135,10 @@ public final class MongoMetadata {
         return formSelectors.getOrDefault(projectId, List.of());
     }
 
+    public List<Map<String, Object>> discussionThreads(String projectId) {
+        return discussionThreads.getOrDefault(projectId, List.of());
+    }
+
     public List<Map<String, Object>> users() {
         return users;
     }
@@ -164,6 +174,7 @@ public final class MongoMetadata {
             List<EntityCrudKitSettingsReader.Document> crudDocuments,
             List<FormsReader.Document> formDocuments,
             List<FormSelectorsReader.Document> selectorDocuments,
+            List<EntityDiscussionThreadsReader.Document> discussionDocuments,
             List<String> warnings) {
         Map<String, ProjectDetailsReader.Document> details =
                 firstByProject(projectDetails, ProjectDetailsReader.Document::projectId, "ProjectDetails", warnings);
@@ -183,9 +194,38 @@ public final class MongoMetadata {
                 roles(assignments, warnings),
                 forms,
                 selectorsByProject(selectorDocuments, forms, warnings),
+                discussionsByProject(discussionDocuments, warnings),
                 users(userDocuments, warnings),
                 List.copyOf(warnings),
                 true);
+    }
+
+    private static Map<String, List<Map<String, Object>>> discussionsByProject(
+            List<EntityDiscussionThreadsReader.Document> documents, List<String> warnings) {
+        Map<String, LinkedHashMap<String, EntityDiscussionThreadsReader.Document>> byProject = new LinkedHashMap<>();
+        for (EntityDiscussionThreadsReader.Document document : documents) {
+            LinkedHashMap<String, EntityDiscussionThreadsReader.Document> threads =
+                    byProject.computeIfAbsent(document.projectId(), ignored -> new LinkedHashMap<>());
+            if (threads.containsKey(document.threadId())) {
+                warnings.add("duplicate EntityDiscussionThread '"
+                        + document.threadId()
+                        + "' for project "
+                        + document.projectId());
+                continue;
+            }
+            threads.put(document.threadId(), document);
+        }
+        Map<String, List<Map<String, Object>>> result = new LinkedHashMap<>();
+        byProject.forEach((projectId, threads) -> {
+            List<EntityDiscussionThreadsReader.Document> ordered = new ArrayList<>(threads.values());
+            ordered.sort(Comparator.comparing(EntityDiscussionThreadsReader.Document::threadId));
+            List<Map<String, Object>> lines = new ArrayList<>(ordered.size());
+            for (EntityDiscussionThreadsReader.Document document : ordered) {
+                lines.add(Collections.unmodifiableMap(document.interchangeLine()));
+            }
+            result.put(projectId, List.copyOf(lines));
+        });
+        return Map.copyOf(result);
     }
 
     private static Map<String, List<Map<String, Object>>> formsByProject(

@@ -66,6 +66,37 @@ final class MongoJson {
         return Optional.of(value);
     }
 
+    /**
+     * Text field that may be missing, JSON {@code null}, or blank (all become {@code null}).
+     * Non-text values are rejected.
+     */
+    static String nullableText(JsonNode parent, String field) {
+        JsonNode node = parent.get(field);
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        if (!node.isTextual()) {
+            throw new IllegalArgumentException(field + " is not a string");
+        }
+        String value = node.asText();
+        return value.isBlank() ? null : value;
+    }
+
+    /** Optional epoch millis; missing / JSON null → empty. */
+    static Optional<Long> optionalEpochMillis(JsonNode parent, String field) {
+        JsonNode node = parent.get(field);
+        if (node == null || node.isNull()) {
+            return Optional.empty();
+        }
+        return Optional.of(readEpoch(node, field));
+    }
+
+    /** Required epoch millis; missing / null is rejected. */
+    static long requiredEpochMillis(JsonNode parent, String field) {
+        return optionalEpochMillis(parent, field)
+                .orElseThrow(() -> new IllegalArgumentException(field + " is missing"));
+    }
+
     static boolean bool(JsonNode parent, String field) {
         JsonNode node = parent.get(field);
         if (node == null || node.isNull()) {

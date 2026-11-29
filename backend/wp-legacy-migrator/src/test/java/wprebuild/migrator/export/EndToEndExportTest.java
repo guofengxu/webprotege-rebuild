@@ -223,7 +223,12 @@ class EndToEndExportTest {
     private static void rewriteChecksums(Path projectDir) throws Exception {
         StringBuilder sums = new StringBuilder();
         for (String name : List.of(
-                "manifest.json", "revisions.jsonl", "head.ofn-lines.gz", "forms.jsonl", "form-selectors.jsonl")) {
+                "manifest.json",
+                "revisions.jsonl",
+                "head.ofn-lines.gz",
+                "forms.jsonl",
+                "form-selectors.jsonl",
+                "discussion-threads.jsonl")) {
             sums.append(sha256(projectDir.resolve(name)))
                     .append("  ")
                     .append(name)

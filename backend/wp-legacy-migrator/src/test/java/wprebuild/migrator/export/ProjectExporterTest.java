@@ -457,7 +457,9 @@ class ProjectExporterTest {
                 + sha256(projectDir.resolve("forms.jsonl"))
                 + "  forms.jsonl\n"
                 + sha256(projectDir.resolve("form-selectors.jsonl"))
-                + "  form-selectors.jsonl\n";
+                + "  form-selectors.jsonl\n"
+                + sha256(projectDir.resolve("discussion-threads.jsonl"))
+                + "  discussion-threads.jsonl\n";
         assertThat(Files.readString(projectDir.resolve("SHA256SUMS"), StandardCharsets.UTF_8))
                 .isEqualTo(expected);
     }
