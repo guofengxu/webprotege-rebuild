@@ -11,6 +11,7 @@ import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLObjectProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import wprebuild.app.access.Action;
 import wprebuild.app.bus.CommandContext;
@@ -31,8 +32,11 @@ public final class MergeEntitiesHandler implements CommandHandler<MergeEntities,
 
     private final ProjectRuntimeRegistry registry;
 
-    public MergeEntitiesHandler(ProjectRuntimeRegistry registry) {
+    private final ApplicationEventPublisher events;
+
+    public MergeEntitiesHandler(ProjectRuntimeRegistry registry, ApplicationEventPublisher events) {
         this.registry = Objects.requireNonNull(registry, "registry");
+        this.events = Objects.requireNonNull(events, "events");
     }
 
     @Override
@@ -69,6 +73,9 @@ public final class MergeEntitiesHandler implements CommandHandler<MergeEntities,
                 .map(number -> number.value())
                 .orElse(null);
         MergeEntities.Result result = new MergeEntities.Result(ref(target), revision);
+        // BS-13 / P6-79: discussion (and future listeners) compensate after the merge commit.
+        events.publishEvent(
+                new EntitiesMergedEvent(command.projectId(), command.sources(), result.target(), command.treatment()));
         log.info(
                 "merged {} entities into {} in project {} (revision {})",
                 command.sources().size(),

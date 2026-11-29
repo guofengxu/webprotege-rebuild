@@ -24,7 +24,9 @@ class ModularityTest {
             Map.entry(
                     "ontology", new ModuleDeclaration(false, "bus", "project", "access", "revision", "shared", "form")),
             Map.entry("form", new ModuleDeclaration(false, "bus", "access", "shared")),
-            Map.entry("discussion", new ModuleDeclaration(false, "bus", "access", "shared")),
+            Map.entry(
+                    "discussion",
+                    new ModuleDeclaration(false, "bus", "access", "shared", "ontology", "ontology :: dto")),
             Map.entry("search", new ModuleDeclaration(false, "bus", "ontology", "ontology :: dto", "access", "shared")),
             Map.entry(
                     "events",
