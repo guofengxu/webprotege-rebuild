@@ -24,11 +24,15 @@ class ModularityTest {
             Map.entry(
                     "ontology", new ModuleDeclaration(false, "bus", "project", "access", "revision", "shared", "form")),
             Map.entry("form", new ModuleDeclaration(false, "bus", "access", "shared")),
+            Map.entry("discussion", new ModuleDeclaration(false, "bus", "access", "shared")),
             Map.entry("search", new ModuleDeclaration(false, "bus", "ontology", "ontology :: dto", "access", "shared")),
-            Map.entry("events", new ModuleDeclaration(false, "bus", "ontology", "access", "shared", "project")),
+            Map.entry(
+                    "events",
+                    new ModuleDeclaration(false, "bus", "ontology", "access", "shared", "project", "discussion")),
             Map.entry(
                     "migration",
-                    new ModuleDeclaration(false, "bus", "ontology", "project", "access", "shared", "form")),
+                    new ModuleDeclaration(
+                            false, "bus", "ontology", "project", "access", "shared", "form", "discussion")),
             Map.entry("projection", new ModuleDeclaration(false, "ontology", "revision", "bus", "access", "shared")),
             Map.entry("integration", new ModuleDeclaration(false, "bus", "access", "revision", "shared")),
             Map.entry(
@@ -42,6 +46,7 @@ class ModularityTest {
                             "revision",
                             "ontology",
                             "form",
+                            "discussion",
                             "search",
                             "events",
                             "migration",
