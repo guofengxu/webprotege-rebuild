@@ -2,14 +2,13 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 200 张卡：完成 157，进行中 0，阻塞 0，挂起 2，取消 5，待办 36。
+共 200 张卡：完成 158，进行中 0，阻塞 0，挂起 2，取消 5，待办 35。
 
 ## 现在可以开工的卡（按本地文件计算）
 
 - [P6-30](P6/P6-30-web-delete-user.md) Web 端：用户管理页删除用户，并标出已删除的用户
 - [P6-42](P6/P6-42-web-typescript-7-evaluation.md) Web 端：评估 TypeScript 7（原生编译器）与 vue-tsc、typescript-eslint 的兼容性，能升则升，不能升则记录阻塞点
 - [P6-59](P6/P6-59-instances-write-api.md) 实例库服务：REST 批量写入（调用方时间戳、规则校验、单租户）
-- [P6-70](P6/P6-70-web-entity-forms.md) Web 端：实体表单面板（TEXT/NUMBER 可编辑，其它控件只读占位）
 - [P6-79](P6/P6-79-discussion-merge-transfer.md) 后端：合并实体（DELETE）后将讨论线程转移到目标实体
 - [P6-80](P6/P6-80-discussions-migrator-export.md) 迁移工具：从 Mongo 导出 EntityDiscussionThreads 到迁移包
 - [P6-82](P6/P6-82-comment-renderer.md) 讨论：服务端 CommentRenderer（CommonMark + 提及 span + HTML 消毒）
@@ -223,7 +222,7 @@
 | [P6-67](P6/P6-67-form-descriptor-api.md) | 后端：EDIT_FORMS 权限与表单描述符、选择器的增删改查接口 | wp-app/form | app-security | M | 完成 | P6-66、P6-51 |
 | [P6-68](P6/P6-68-form-change-generator.md) | 内核：实体表单数据转公理变更生成器（BS-18 首期子集 TEXT/NUMBER） | wp-kernel | kernel | M | 完成 | P1-11、P6-26 |
 | [P6-69](P6/P6-69-entity-forms-api.md) | 后端：按实体取表单接口（选择器子集与 PROPERTY 投影） | wp-app/ontology | app-service | M | 完成 | P6-67 |
-| [P6-70](P6/P6-70-web-entity-forms.md) | Web 端：实体表单面板（TEXT/NUMBER 可编辑，其它控件只读占位） | wp-web | web | M | 待办（可开工） | P6-73 |
+| [P6-70](P6/P6-70-web-entity-forms.md) | Web 端：实体表单面板（TEXT/NUMBER 可编辑，其它控件只读占位） | wp-web | web | M | 完成 | P6-73 |
 | [P6-71](P6/P6-71-forms-migrator-export.md) | 迁移工具：从 Mongo 导出 Forms 与 FormSelectors 到迁移包 | wp-legacy-migrator | migrator | M | 完成 | P6-66 |
 | [P6-72](P6/P6-72-forms-migration-import.md) | 后端：导入迁移包中的表单描述符与选择器 | wp-app/migration | app-service | M | 完成 | P6-66、P6-71 |
 | [P6-73](P6/P6-73-entity-forms-save-api.md) | 后端：保存实体表单接口（ChangePipeline、expectedHead 与 pristine 锚定） | wp-app/ontology | app-service | M | 完成 | P6-68、P6-69 |

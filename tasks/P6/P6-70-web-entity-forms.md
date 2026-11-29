@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: web
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-73]
 ---
 
@@ -48,10 +48,18 @@ pnpm -C frontend --filter wp-web run typecheck
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 表单设计器、描述符管理页、迁移、后端选择器扩展
+
+## 执行记录
+- 日期：2026-11-29
+- 分支：feature/p6-70-web-entity-forms
+- 测试：2026-11-29T15:05:07+08:00 通过（4 项）
+- 实际改动：Web 实体表单 detail tab：拉取适用表单、多 tab、TEXT/NUMBER 可编辑保存（带 expectedHead）、其它控件只读占位；无 EDIT_ONTOLOGY 整表只读；STALE_HEAD/FORM_DATA_CHANGED 提示重载。
+- 偏差：无
+- 审查：vue-reviewer, typescript-reviewer, a11y-architect

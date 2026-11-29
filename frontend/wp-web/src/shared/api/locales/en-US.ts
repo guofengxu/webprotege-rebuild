@@ -8,6 +8,9 @@ const enUS = {
     CONFLICT: "The action conflicts with the current state",
     PROJECT_TRASHED: "The project is in the trash",
     FRAME_CHANGED: "This entity was changed somewhere else",
+    STALE_HEAD: "The project was updated elsewhere; reload and try again",
+    FORM_DATA_CHANGED:
+      "Form data changed since you loaded it; reload and try again",
     LAST_MANAGER: "The last project manager cannot be removed",
     LAST_SYSTEM_ADMIN: "The last system administrator cannot be removed",
     UPLOAD_TOO_LARGE: "The upload exceeds the size limit",

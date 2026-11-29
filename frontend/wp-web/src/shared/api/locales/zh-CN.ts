@@ -6,6 +6,8 @@ const zhCN = {
     CONFLICT: "操作与当前状态冲突",
     PROJECT_TRASHED: "项目已在回收站中",
     FRAME_CHANGED: "该实体已被其他人修改",
+    STALE_HEAD: "项目已被其他人更新，请重新加载后再试",
+    FORM_DATA_CHANGED: "表单数据已变更，请重新加载后再试",
     LAST_MANAGER: "不能移除项目的最后一位管理者",
     LAST_SYSTEM_ADMIN: "不能移除最后一位系统管理员",
     UPLOAD_TOO_LARGE: "上传的文件超过大小限制",
