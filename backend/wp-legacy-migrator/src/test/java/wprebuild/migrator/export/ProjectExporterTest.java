@@ -453,7 +453,11 @@ class ProjectExporterTest {
                 + sha256(projectDir.resolve("revisions.jsonl"))
                 + "  revisions.jsonl\n"
                 + sha256(projectDir.resolve("head.ofn-lines.gz"))
-                + "  head.ofn-lines.gz\n";
+                + "  head.ofn-lines.gz\n"
+                + sha256(projectDir.resolve("forms.jsonl"))
+                + "  forms.jsonl\n"
+                + sha256(projectDir.resolve("form-selectors.jsonl"))
+                + "  form-selectors.jsonl\n";
         assertThat(Files.readString(projectDir.resolve("SHA256SUMS"), StandardCharsets.UTF_8))
                 .isEqualTo(expected);
     }
