@@ -15,8 +15,15 @@ final class PackageFiles {
     static final String MANIFEST = "manifest.json";
     static final String REVISIONS = "revisions.jsonl";
     static final String HEAD = "head.ofn-lines.gz";
+    static final String FORMS = "forms.jsonl";
+    static final String FORM_SELECTORS = "form-selectors.jsonl";
     static final String CHECKSUMS = "SHA256SUMS";
-    static final List<String> CHECKED = List.of(MANIFEST, REVISIONS, HEAD);
+    /** Always hashed by the exporter and required by IC-1. */
+    static final List<String> REQUIRED = List.of(MANIFEST, REVISIONS, HEAD);
+    /** Written by the exporter; IC-1 requires them only when present (pre-P6-71 packages omit them). */
+    static final List<String> FORMS_FILES = List.of(FORMS, FORM_SELECTORS);
+    /** Exporter checksum list: required files plus forms files. */
+    static final List<String> CHECKED = List.of(MANIFEST, REVISIONS, HEAD, FORMS, FORM_SELECTORS);
 
     private PackageFiles() {}
 

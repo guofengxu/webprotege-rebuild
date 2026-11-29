@@ -13,9 +13,13 @@
       manifest.json                项目元数据、本体登记表、统计、设置
       revisions.jsonl              每行一个修订，按修订号升序
       head.ofn-lines.gz            head 修订时的全部公理 / 注解 / 导入，每个物理行一条规范形式变更行（op 固定为 +，按 ADR-011 做行转义），按字符串排序
-      SHA256SUMS                   以上三个文件的 SHA-256
-  migration-report.json            迁移报告：成功 / 失败项目、警告
+      forms.jsonl                  表单描述符（P6-71；导出始终写入，无数据则为空文件）
+      form-selectors.jsonl         表单选择器（P6-71；导出始终写入，无数据则为空文件）
+      SHA256SUMS                   以上文件的 SHA-256（含 forms / form-selectors）
+  migration-report.json            迁移报告：成功 / 失败项目、警告、表单条数
 ```
+
+`formatVersion` 仍为 **1**（不升版）。旧包若缺少 `forms.jsonl` / `form-selectors.jsonl`，由消费者（P6-72）按“无表单”兼容；生产者（本工具）始终写出这两个文件。
 
 ## 2. `users.json`
 
@@ -74,11 +78,35 @@
 - `kind = IMPORT`：`ofn` 为被导入本体的 IRI，用尖括号括起来。
 - 修订号必须从 1 开始连续递增；出现空洞或乱序时，迁移工具报错退出。
 
-## 5. 校验规则（P2、P3-10 都要实现）
+## 5. `forms.jsonl` / `form-selectors.jsonl`（P6-71）
+
+`forms.jsonl` 每行一个对象，按 `ordinal` 升序：
+
+```json
+{"formId":"11111111-1111-1111-1111-111111111111","ordinal":0,"formDescriptor":{"formId":"11111111-1111-1111-1111-111111111111","label":{"en":"Amino acid"},"fields":[]}}
+```
+
+- `formId`：UUID 字符串；与 `formDescriptor.formId` 一致。
+- `ordinal`：非负整数；导出时按升序写出。
+- `formDescriptor`：旧 Mongo `Forms.formDescriptor` 的 JSON 原样保留（含多态 `type` 字段）。
+
+`form-selectors.jsonl` 每行一个对象：
+
+```json
+{"formId":"11111111-1111-1111-1111-111111111111","criteria":{"type":"CompositeCriteria","matchType":"ALL","criteria":[{"type":"EntityTypeIsOneOf","types":["Class"]}]}}
+```
+
+- `criteria`：旧 Mongo `FormSelectors.criteria` 原样保留。
+- 首期运行时匹配器只认 `EntityTypeIsOneOf` / `SubClassOf`（及嵌套 `CompositeCriteria`）。导出时若 criteria 树含其它节点，写入 `migration-report.json` 的 **warning**（该选择器导入后不会命中任何实体）。
+- `migration-report.json` 每个成功项目含 `formCount`、`formSelectorCount`。
+
+不导出表单**值**（值在公理修订中）。
+
+## 6. 校验规则（P2、P3-10 都要实现）
 
 | 编号 | 规则 |
 |---|---|
-| IC-1 | `SHA256SUMS` 与文件内容一致 |
+| IC-1 | `SHA256SUMS` 与文件内容一致（新包覆盖 `forms.jsonl` / `form-selectors.jsonl`） |
 | IC-2 | `formatVersion == 1` |
 | IC-3 | 修订号连续，且 `stats.headRevision` 等于最后一行的 `rev` |
 | IC-4 | 所有变更的条数之和等于 `stats.changeCount` |
@@ -86,5 +114,6 @@
 | IC-6 | 每个 `ofn` 都能被解析，失败时报告修订号和变更序号 |
 | IC-7 | 新系统重放全部修订后的内容，与 `head.ofn-lines.gz` 用 OWL API 5 解析出的内容**按 OWL 对象结构相等**（不比较渲染后的字符串，因为 OWL API 4 和 5 的渲染细节可能不同） |
 | IC-8 | 每个本体中各类公理（按 `AxiomType`）的数量，与 `head.ofn-lines.gz` 中的统计一致；不一致时报告差异最大的前 20 个公理类型 |
+| IC-9 | 若存在表单二文件：二者须同时存在；每行 `formId` 为 UUID；`forms.jsonl` 有整数 `ordinal` 与对象 `formDescriptor`；`form-selectors.jsonl` 有对象 `criteria`，且其 `formId` 出现在 `forms.jsonl`。二者皆缺视为旧包（跳过本条） |
 
 `head.ofn-lines.gz` 由迁移工具在 OWL API 4 下重放全部修订后输出（P2-05），它是 IC-7、IC-8 的比对基准。

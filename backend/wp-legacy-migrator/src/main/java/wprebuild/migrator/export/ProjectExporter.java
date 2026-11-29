@@ -275,6 +275,15 @@ public final class ProjectExporter {
                     revisionsJson(draft.revisions()),
                     StandardCharsets.UTF_8);
             Files.write(projectDir.resolve(PackageFiles.HEAD), draft.headGzip());
+            // P6-71: always write forms files (empty when the project has none).
+            Files.writeString(
+                    projectDir.resolve(PackageFiles.FORMS),
+                    jsonl(metadata.forms(draft.projectId())),
+                    StandardCharsets.UTF_8);
+            Files.writeString(
+                    projectDir.resolve(PackageFiles.FORM_SELECTORS),
+                    jsonl(metadata.formSelectors(draft.projectId())),
+                    StandardCharsets.UTF_8);
             Files.writeString(
                     projectDir.resolve(PackageFiles.CHECKSUMS), checksums(projectDir), StandardCharsets.UTF_8);
         } catch (IOException exception) {
@@ -315,7 +324,7 @@ public final class ProjectExporter {
         List<String> warnings = new ArrayList<>(metadata.warnings());
         List<Map<String, Object>> projects = new ArrayList<>();
         for (ExportOutcome outcome : outcomes) {
-            projects.add(projectReport(outcome));
+            projects.add(projectReport(outcome, metadata));
             if (metadata.loaded() && !metadata.hasDetails(outcome.projectId())) {
                 warnings.add("no ProjectDetails document for project " + outcome.projectId());
             }
@@ -326,7 +335,7 @@ public final class ProjectExporter {
         return report;
     }
 
-    private static Map<String, Object> projectReport(ExportOutcome outcome) {
+    private static Map<String, Object> projectReport(ExportOutcome outcome, MongoMetadata metadata) {
         Map<String, Object> project = new LinkedHashMap<>();
         project.put("projectId", outcome.projectId());
         if (outcome instanceof ProjectFailure failure) {
@@ -339,6 +348,9 @@ public final class ProjectExporter {
         project.put("revisionCount", draft.revisionCount());
         project.put("changeCount", draft.changeCount());
         project.put("axiomCounts", draft.axiomCounts());
+        project.put("formCount", metadata.forms(draft.projectId()).size());
+        project.put(
+                "formSelectorCount", metadata.formSelectors(draft.projectId()).size());
         return project;
     }
 
@@ -385,12 +397,16 @@ public final class ProjectExporter {
     }
 
     private static String revisionsJson(List<Map<String, Object>> revisions) throws JsonProcessingException {
-        if (revisions.isEmpty()) {
+        return jsonl(revisions);
+    }
+
+    private static String jsonl(List<Map<String, Object>> lines) throws JsonProcessingException {
+        if (lines.isEmpty()) {
             return "";
         }
         StringBuilder body = new StringBuilder();
-        for (Map<String, Object> revision : revisions) {
-            body.append(JSON.writeValueAsString(revision)).append('\n');
+        for (Map<String, Object> line : lines) {
+            body.append(JSON.writeValueAsString(line)).append('\n');
         }
         return body.toString();
     }

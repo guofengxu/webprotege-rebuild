@@ -19,11 +19,13 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.semanticweb.owlapi.model.IRI;
 
-/** Checks IC-1 through IC-6 for every project in a migration package. */
+/** Checks IC-1 through IC-6 and IC-9 (forms) for every project in a migration package. */
 public final class PackageVerifier {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
+    private static final Pattern UUID =
+            Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 
     public List<Failure> check(Path packageDirectory) {
         Objects.requireNonNull(packageDirectory, "packageDirectory");
@@ -72,6 +74,118 @@ public final class PackageVerifier {
         checkRevisionNumbers(failures, projectDir, manifest, revisions);
         checkChangeCount(failures, projectDir, manifest, revisions);
         checkChangeLines(failures, projectDir, manifest, revisions);
+        checkForms(failures, projectDir);
+    }
+
+    private static void checkForms(List<Failure> failures, Path projectDir) {
+        Path formsFile = projectDir.resolve(PackageFiles.FORMS);
+        Path selectorsFile = projectDir.resolve(PackageFiles.FORM_SELECTORS);
+        boolean formsPresent = Files.isRegularFile(formsFile);
+        boolean selectorsPresent = Files.isRegularFile(selectorsFile);
+        if (!formsPresent && !selectorsPresent) {
+            // Pre-P6-71 packages omit both files; P6-72 imports treat that as no forms.
+            return;
+        }
+        if (formsPresent != selectorsPresent) {
+            failures.add(new Failure(
+                    "IC-9",
+                    location(projectDir, formsPresent ? PackageFiles.FORM_SELECTORS : PackageFiles.FORMS),
+                    "forms.jsonl and form-selectors.jsonl must both be present or both absent"));
+            return;
+        }
+        Set<String> formIds = new HashSet<>();
+        List<JsonNode> forms = readJsonlObjects(failures, projectDir, PackageFiles.FORMS, "IC-9");
+        if (forms == null) {
+            return;
+        }
+        for (int index = 0; index < forms.size(); index++) {
+            checkFormLine(failures, projectDir, formIds, forms.get(index), index + 1);
+        }
+        List<JsonNode> selectors = readJsonlObjects(failures, projectDir, PackageFiles.FORM_SELECTORS, "IC-9");
+        if (selectors == null) {
+            return;
+        }
+        for (int index = 0; index < selectors.size(); index++) {
+            checkSelectorLine(failures, projectDir, formIds, selectors.get(index), index + 1);
+        }
+    }
+
+    private static void checkFormLine(
+            List<Failure> failures, Path projectDir, Set<String> formIds, JsonNode line, int lineNumber) {
+        String where = location(projectDir, PackageFiles.FORMS) + ":line " + lineNumber;
+        String formId = text(line.get("formId"));
+        if (formId == null || !UUID.matcher(formId).matches()) {
+            failures.add(new Failure("IC-9", where, "formId must be a UUID"));
+            return;
+        }
+        JsonNode ordinal = line.get("ordinal");
+        if (ordinal == null || !ordinal.isIntegralNumber() || !ordinal.canConvertToInt()) {
+            failures.add(new Failure("IC-9", where, "ordinal must be an integer"));
+        } else if (ordinal.intValue() < 0) {
+            failures.add(new Failure("IC-9", where, "ordinal must be non-negative"));
+        }
+        JsonNode descriptor = line.get("formDescriptor");
+        if (descriptor == null || !descriptor.isObject()) {
+            failures.add(new Failure("IC-9", where, "formDescriptor must be an object"));
+        } else {
+            String descriptorId = text(descriptor.get("formId"));
+            if (descriptorId == null || !formId.equals(descriptorId)) {
+                failures.add(new Failure("IC-9", where, "formId must equal formDescriptor.formId"));
+            }
+        }
+        if (!formIds.add(formId)) {
+            failures.add(new Failure("IC-9", where, "duplicate formId " + formId));
+        }
+    }
+
+    private static void checkSelectorLine(
+            List<Failure> failures, Path projectDir, Set<String> formIds, JsonNode line, int lineNumber) {
+        String where = location(projectDir, PackageFiles.FORM_SELECTORS) + ":line " + lineNumber;
+        String formId = text(line.get("formId"));
+        if (formId == null || !UUID.matcher(formId).matches()) {
+            failures.add(new Failure("IC-9", where, "formId must be a UUID"));
+            return;
+        }
+        JsonNode criteria = line.get("criteria");
+        if (criteria == null || !criteria.isObject()) {
+            failures.add(new Failure("IC-9", where, "criteria must be an object"));
+        }
+        if (!formIds.contains(formId)) {
+            failures.add(new Failure("IC-9", where, "formId " + formId + " is not listed in forms.jsonl"));
+        }
+    }
+
+    private static List<JsonNode> readJsonlObjects(List<Failure> failures, Path projectDir, String name, String rule) {
+        Path file = projectDir.resolve(name);
+        String location = location(projectDir, name);
+        List<String> lines = readLines(file);
+        List<JsonNode> objects = new ArrayList<>();
+        boolean readable = true;
+        for (int index = 0; index < lines.size(); index++) {
+            String line = lines.get(index);
+            if (line.isEmpty()) {
+                continue;
+            }
+            try {
+                JsonNode node = JSON.readTree(line);
+                if (!node.isObject()) {
+                    throw new IllegalArgumentException("not an object");
+                }
+                objects.add(node);
+            } catch (IOException | IllegalArgumentException exception) {
+                failures.add(new Failure(rule, location + ":line " + (index + 1), "not a JSON object"));
+                readable = false;
+            }
+        }
+        return readable ? objects : null;
+    }
+
+    private static String text(JsonNode node) {
+        if (node == null || node.isNull() || !node.isTextual()) {
+            return null;
+        }
+        String value = node.asText();
+        return value.isBlank() ? null : value;
     }
 
     private static void checkChecksums(List<Failure> failures, Path projectDir) {
@@ -86,8 +200,14 @@ public final class PackageVerifier {
         for (int index = 0; index < lines.size(); index++) {
             parseChecksumLine(failures, projectDir, location, listed, lines.get(index), index + 1);
         }
-        for (String name : PackageFiles.CHECKED) {
+        for (String name : PackageFiles.REQUIRED) {
             if (!listed.containsKey(name)) {
+                failures.add(new Failure("IC-1", location(projectDir, name), "missing from SHA256SUMS"));
+            }
+        }
+        // Pre-P6-71 packages omit forms files; require them in SHA256SUMS only when present on disk.
+        for (String name : PackageFiles.FORMS_FILES) {
+            if (Files.isRegularFile(projectDir.resolve(name)) && !listed.containsKey(name)) {
                 failures.add(new Failure("IC-1", location(projectDir, name), "missing from SHA256SUMS"));
             }
         }

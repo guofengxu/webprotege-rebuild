@@ -5,20 +5,25 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
-/** Loads the five mongoexport files and serves manifest fragments for one project. */
+/** Loads mongoexport files and serves manifest / forms fragments for one project. */
 public final class MongoMetadata {
 
     private final Map<String, ProjectDetailsReader.Document> details;
     private final Map<String, Map<String, String>> prefixes;
     private final Map<String, JsonNode> crudSettings;
     private final Map<String, List<Map<String, Object>>> roleAssignments;
+    private final Map<String, List<Map<String, Object>>> forms;
+    private final Map<String, List<Map<String, Object>>> formSelectors;
     private final List<Map<String, Object>> users;
     private final List<String> warnings;
     private final boolean loaded;
@@ -28,6 +33,8 @@ public final class MongoMetadata {
             Map<String, Map<String, String>> prefixes,
             Map<String, JsonNode> crudSettings,
             Map<String, List<Map<String, Object>>> roleAssignments,
+            Map<String, List<Map<String, Object>>> forms,
+            Map<String, List<Map<String, Object>>> formSelectors,
             List<Map<String, Object>> users,
             List<String> warnings,
             boolean loaded) {
@@ -35,13 +42,16 @@ public final class MongoMetadata {
         this.prefixes = prefixes;
         this.crudSettings = crudSettings;
         this.roleAssignments = roleAssignments;
+        this.forms = forms;
+        this.formSelectors = formSelectors;
         this.users = users;
         this.warnings = warnings;
         this.loaded = loaded;
     }
 
     public static MongoMetadata empty() {
-        return new MongoMetadata(Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(), false);
+        return new MongoMetadata(
+                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(), false);
     }
 
     public static MongoMetadata load(Path directory) {
@@ -59,7 +69,18 @@ public final class MongoMetadata {
                 read(directory, PrefixDeclarationsReader.FILE_NAME, warnings, PrefixDeclarationsReader::read);
         List<EntityCrudKitSettingsReader.Document> crudDocuments =
                 read(directory, EntityCrudKitSettingsReader.FILE_NAME, warnings, EntityCrudKitSettingsReader::read);
-        return assemble(projectDetails, userDocuments, assignments, prefixDocuments, crudDocuments, warnings);
+        List<FormsReader.Document> formDocuments = read(directory, FormsReader.FILE_NAME, warnings, FormsReader::read);
+        List<FormSelectorsReader.Document> selectorDocuments =
+                read(directory, FormSelectorsReader.FILE_NAME, warnings, FormSelectorsReader::read);
+        return assemble(
+                projectDetails,
+                userDocuments,
+                assignments,
+                prefixDocuments,
+                crudDocuments,
+                formDocuments,
+                selectorDocuments,
+                warnings);
     }
 
     public boolean loaded() {
@@ -100,6 +121,14 @@ public final class MongoMetadata {
         return roleAssignments.getOrDefault(projectId, List.of());
     }
 
+    public List<Map<String, Object>> forms(String projectId) {
+        return forms.getOrDefault(projectId, List.of());
+    }
+
+    public List<Map<String, Object>> formSelectors(String projectId) {
+        return formSelectors.getOrDefault(projectId, List.of());
+    }
+
     public List<Map<String, Object>> users() {
         return users;
     }
@@ -133,6 +162,8 @@ public final class MongoMetadata {
             List<RoleAssignmentsReader.Document> assignments,
             List<PrefixDeclarationsReader.Document> prefixDocuments,
             List<EntityCrudKitSettingsReader.Document> crudDocuments,
+            List<FormsReader.Document> formDocuments,
+            List<FormSelectorsReader.Document> selectorDocuments,
             List<String> warnings) {
         Map<String, ProjectDetailsReader.Document> details =
                 firstByProject(projectDetails, ProjectDetailsReader.Document::projectId, "ProjectDetails", warnings);
@@ -144,14 +175,109 @@ public final class MongoMetadata {
         prefixDocs.forEach((projectId, document) -> prefixes.put(projectId, document.prefixes()));
         Map<String, JsonNode> crud = new LinkedHashMap<>();
         crudDocs.forEach((projectId, document) -> crud.put(projectId, document.raw()));
+        Map<String, List<Map<String, Object>>> forms = formsByProject(formDocuments, warnings);
         return new MongoMetadata(
                 Map.copyOf(details),
                 freeze(prefixes),
                 Map.copyOf(crud),
                 roles(assignments, warnings),
+                forms,
+                selectorsByProject(selectorDocuments, forms, warnings),
                 users(userDocuments, warnings),
                 List.copyOf(warnings),
                 true);
+    }
+
+    private static Map<String, List<Map<String, Object>>> formsByProject(
+            List<FormsReader.Document> documents, List<String> warnings) {
+        Map<String, LinkedHashMap<String, FormsReader.Document>> byProject = new LinkedHashMap<>();
+        for (FormsReader.Document document : documents) {
+            LinkedHashMap<String, FormsReader.Document> forms =
+                    byProject.computeIfAbsent(document.projectId(), ignored -> new LinkedHashMap<>());
+            if (forms.containsKey(document.formId())) {
+                warnings.add("duplicate Form '" + document.formId() + "' for project " + document.projectId());
+                continue;
+            }
+            forms.put(document.formId(), document);
+        }
+        Map<String, List<Map<String, Object>>> result = new LinkedHashMap<>();
+        byProject.forEach((projectId, forms) -> {
+            List<FormsReader.Document> ordered = new ArrayList<>(forms.values());
+            ordered.sort(
+                    Comparator.comparingInt(FormsReader.Document::ordinal).thenComparing(FormsReader.Document::formId));
+            List<Map<String, Object>> lines = new ArrayList<>(ordered.size());
+            for (FormsReader.Document document : ordered) {
+                Map<String, Object> line = new LinkedHashMap<>();
+                line.put("formId", document.formId());
+                line.put("ordinal", document.ordinal());
+                line.put("formDescriptor", document.formDescriptor());
+                lines.add(Collections.unmodifiableMap(line));
+            }
+            result.put(projectId, List.copyOf(lines));
+        });
+        return Map.copyOf(result);
+    }
+
+    private static Map<String, List<Map<String, Object>>> selectorsByProject(
+            List<FormSelectorsReader.Document> documents,
+            Map<String, List<Map<String, Object>>> forms,
+            List<String> warnings) {
+        Map<String, Set<String>> formIdsByProject = formIds(forms);
+        Map<String, LinkedHashMap<String, FormSelectorsReader.Document>> byProject = new LinkedHashMap<>();
+        for (FormSelectorsReader.Document document : documents) {
+            Set<String> formIds = formIdsByProject.getOrDefault(document.projectId(), Set.of());
+            if (!formIds.contains(document.formId())) {
+                warnings.add("form selector for form "
+                        + document.formId()
+                        + " on project "
+                        + document.projectId()
+                        + " has no matching form descriptor; skipping");
+                continue;
+            }
+            LinkedHashMap<String, FormSelectorsReader.Document> selectors =
+                    byProject.computeIfAbsent(document.projectId(), ignored -> new LinkedHashMap<>());
+            if (selectors.containsKey(document.formId())) {
+                warnings.add("duplicate FormSelector '" + document.formId() + "' for project " + document.projectId());
+                continue;
+            }
+            selectors.put(document.formId(), document);
+            if (!FormCriteriaSupport.fullySupported(document.criteria())) {
+                // BS-17: first-slice matcher ignores selectors with unsupported criteria nodes.
+                warnings.add("form selector for form "
+                        + document.formId()
+                        + " on project "
+                        + document.projectId()
+                        + " contains unsupported criteria nodes (first-slice matcher only supports"
+                        + " EntityTypeIsOneOf and SubClassOf); it will not match any entity at runtime");
+            }
+        }
+        Map<String, List<Map<String, Object>>> result = new LinkedHashMap<>();
+        byProject.forEach((projectId, selectors) -> {
+            List<Map<String, Object>> lines = new ArrayList<>(selectors.size());
+            selectors.forEach((formId, document) -> {
+                Map<String, Object> line = new LinkedHashMap<>();
+                line.put("formId", formId);
+                line.put("criteria", document.criteria());
+                lines.add(Collections.unmodifiableMap(line));
+            });
+            result.put(projectId, List.copyOf(lines));
+        });
+        return Map.copyOf(result);
+    }
+
+    private static Map<String, Set<String>> formIds(Map<String, List<Map<String, Object>>> forms) {
+        Map<String, Set<String>> byProject = new LinkedHashMap<>();
+        forms.forEach((projectId, lines) -> {
+            Set<String> ids = new LinkedHashSet<>();
+            for (Map<String, Object> line : lines) {
+                Object formId = line.get("formId");
+                if (formId instanceof String text && !text.isBlank()) {
+                    ids.add(text);
+                }
+            }
+            byProject.put(projectId, Set.copyOf(ids));
+        });
+        return Map.copyOf(byProject);
     }
 
     private static List<Map<String, Object>> users(List<UsersReader.Document> documents, List<String> warnings) {

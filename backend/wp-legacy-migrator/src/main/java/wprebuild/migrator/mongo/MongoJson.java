@@ -77,6 +77,40 @@ final class MongoJson {
         return node.booleanValue();
     }
 
+    /** Forms.ordinal; missing → 0. */
+    static int intOrZero(JsonNode parent, String field) {
+        JsonNode node = parent.get(field);
+        if (node == null || node.isNull()) {
+            return 0;
+        }
+        if (node.isIntegralNumber() && node.canConvertToInt()) {
+            return node.intValue();
+        }
+        if (node.isObject()) {
+            JsonNode numberInt = node.get("$numberInt");
+            if (numberInt != null && numberInt.isTextual()) {
+                try {
+                    return Integer.parseInt(numberInt.asText().trim());
+                } catch (NumberFormatException exception) {
+                    throw new IllegalArgumentException(field + " is not an integer: " + numberInt.asText(), exception);
+                }
+            }
+            JsonNode numberLong = node.get("$numberLong");
+            if (numberLong != null && numberLong.isTextual()) {
+                try {
+                    long value = Long.parseLong(numberLong.asText().trim());
+                    if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+                        throw new IllegalArgumentException(field + " is not an integer: " + value);
+                    }
+                    return (int) value;
+                } catch (NumberFormatException exception) {
+                    throw new IllegalArgumentException(field + " is not an integer: " + numberLong.asText(), exception);
+                }
+            }
+        }
+        throw new IllegalArgumentException(field + " is not an integer");
+    }
+
     static long epochMillis(JsonNode parent, String field) {
         JsonNode node = parent.get(field);
         if (node == null || node.isNull()) {

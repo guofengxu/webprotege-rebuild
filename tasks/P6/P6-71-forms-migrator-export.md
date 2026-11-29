@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: migrator
 ecc_extra: [rea]
-status: todo
+status: done
 depends_on: [P6-66]
 ---
 
@@ -50,10 +50,18 @@ depends_on: [P6-66]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - wp-app 导入、运行时匹配、Web
+
+## 执行记录
+- 日期：2026-11-28
+- 分支：feature/p6-71-forms-migrator-export
+- 测试：2026-11-28T22:32:46+08:00 通过（3 项）
+- 实际改动：从 Mongo Forms/FormSelectors 导出到迁移包：始终写入 forms.jsonl 与 form-selectors.jsonl，SHA256SUMS 覆盖，migration-report 记条数并对未支持 criteria / 孤儿选择器告警；更新 interchange-format.md（不升 formatVersion，IC-9）。审查已处理 IC-1 旧包兼容与孤儿选择器跳过。
+- 偏差：改动含 docs/02-architecture/interchange-format.md（卡片产出要求）；行数略超 M 卡 400 预期（含 PackageVerifier IC-9 与 MongoMetadata 组装逻辑）。
+- 审查：java-reviewer, silent-failure-hunter
