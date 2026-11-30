@@ -20,6 +20,10 @@
         <springdoc.version>3.2.0</springdoc.version>
         <!-- P6-14: latest stable MCP Java SDK with Jackson 3 binding (no Spring AI). -->
         <mcp-sdk.version>2.2.0</mcp-sdk.version>
+        <!-- P6-82: CommonMark + extensions for CommentRenderer. -->
+        <commonmark.version>0.24.0</commonmark.version>
+        <!-- P6-82: HTML sanitizer for rendered comment bodies. -->
+        <owasp-java-html-sanitizer.version>20240325.1</owasp-java-html-sanitizer.version>
         <wp.openapi.update>false</wp.openapi.update>
     </properties>
 
@@ -177,6 +181,37 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
+        <!-- P6-82: Markdown render for discussion comments (BS-19). -->
+        <dependency>
+            <groupId>org.commonmark</groupId>
+            <artifactId>commonmark</artifactId>
+            <version>${commonmark.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.commonmark</groupId>
+            <artifactId>commonmark-ext-autolink</artifactId>
+            <version>${commonmark.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.commonmark</groupId>
+            <artifactId>commonmark-ext-gfm-strikethrough</artifactId>
+            <version>${commonmark.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.commonmark</groupId>
+            <artifactId>commonmark-ext-gfm-tables</artifactId>
+            <version>${commonmark.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.commonmark</groupId>
+            <artifactId>commonmark-ext-ins</artifactId>
+            <version>${commonmark.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.googlecode.owasp-java-html-sanitizer</groupId>
+            <artifactId>owasp-java-html-sanitizer</artifactId>
+            <version>${owasp-java-html-sanitizer.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
