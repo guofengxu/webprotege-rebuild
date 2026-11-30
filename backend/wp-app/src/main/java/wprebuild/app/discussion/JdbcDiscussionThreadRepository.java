@@ -148,9 +148,11 @@ public class JdbcDiscussionThreadRepository implements DiscussionThreadRepositor
     }
 
     @Override
-    public boolean deleteComment(UUID commentId) {
+    public boolean deleteComment(UUID threadId, UUID commentId) {
+        Objects.requireNonNull(threadId, "thread id");
         Objects.requireNonNull(commentId, "comment id");
-        return jdbc.sql("delete from entity_discussion_comment where comment_id = ?")
+        return jdbc.sql("delete from entity_discussion_comment where thread_id = ? and comment_id = ?")
+                        .param(threadId)
                         .param(commentId)
                         .update()
                 > 0;

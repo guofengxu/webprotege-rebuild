@@ -112,7 +112,7 @@ class DiscussionRepositoryTest {
         assertThat(afterEdit.comments().get(1).body()).isEqualTo("More edited");
         assertThat(afterEdit.comments().get(1).updatedAt()).contains(updatedAt);
 
-        assertThat(repository.deleteComment(replyId)).isTrue();
+        assertThat(repository.deleteComment(threadId, replyId)).isTrue();
         assertThat(repository.findComment(replyId)).isEmpty();
         assertThat(repository.findThread(threadId).orElseThrow().comments()).hasSize(1);
 
