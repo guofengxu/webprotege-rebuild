@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: app-service
 ecc_extra: [security, rea]
-status: todo
+status: done
 depends_on: [P6-74]
 ---
 
@@ -52,10 +52,18 @@ depends_on: [P6-74]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - REST、SSE、迁移、Web
+
+## 执行记录
+- 日期：2026-11-29
+- 分支：feature/p6-82-comment-renderer
+- 测试：2026-11-29T22:08:56+08:00 通过（3 项）
+- 实际改动：Added CommentRenderer (CommonMark + Autolink/Strikethrough/Tables/Ins + OWASP sanitizer). Mentions use placeholders until after sanitize to block forged spans. POM pins: commonmark 0.24.0, owasp-java-html-sanitizer 20240325.1.
+- 偏差：无
+- 审查：java-reviewer, code-reviewer, security-reviewer
