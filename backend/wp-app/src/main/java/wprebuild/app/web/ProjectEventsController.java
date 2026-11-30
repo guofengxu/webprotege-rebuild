@@ -32,6 +32,11 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tools.jackson.databind.json.JsonMapper;
 import wprebuild.app.bus.CommandBus;
 import wprebuild.app.events.BrowserTextChanged;
+import wprebuild.app.events.CommentDeleted;
+import wprebuild.app.events.CommentPosted;
+import wprebuild.app.events.CommentUpdated;
+import wprebuild.app.events.DiscussionThreadCreated;
+import wprebuild.app.events.DiscussionThreadStatusChanged;
 import wprebuild.app.events.EntityFrameChanged;
 import wprebuild.app.events.EntityHierarchyChanged;
 import wprebuild.app.events.GetProjectEvents;
@@ -94,6 +99,11 @@ public class ProjectEventsController {
                                                 EntityFrameChanged.class,
                                                 BrowserTextChanged.class,
                                                 PermissionsChanged.class,
+                                                DiscussionThreadCreated.class,
+                                                CommentPosted.class,
+                                                CommentUpdated.class,
+                                                CommentDeleted.class,
+                                                DiscussionThreadStatusChanged.class,
                                                 ResyncSignal.class
                                             })))
     @GetMapping(produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -119,6 +129,11 @@ public class ProjectEventsController {
                                                                 EntityFrameChanged.class,
                                                                 BrowserTextChanged.class,
                                                                 PermissionsChanged.class,
+                                                                DiscussionThreadCreated.class,
+                                                                CommentPosted.class,
+                                                                CommentUpdated.class,
+                                                                CommentDeleted.class,
+                                                                DiscussionThreadStatusChanged.class,
                                                                 ResyncSignal.class
                                                             }))))
     @GetMapping(path = "/poll", produces = MediaType.APPLICATION_JSON_VALUE)

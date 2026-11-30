@@ -340,25 +340,45 @@ public final class ProjectEventHub implements DisposableBean {
                 continue;
             }
             boolean newer = false;
-            boolean permissions = false;
+            boolean sharedHead = false;
             for (ProjectEvent event : events) {
                 if (event.revNo() > waiter.after) {
                     newer = true;
                 }
-                if (event instanceof PermissionsChanged && event.revNo() >= waiter.after) {
-                    permissions = true;
+                // Non-revision events reuse head (PermissionsChanged, discussion; BS-11 / BS-20).
+                if (sharesHead(event) && event.revNo() >= waiter.after) {
+                    sharedHead = true;
                 }
             }
             boolean gap = min > waiter.after + 1;
-            if (!newer && !permissions && !gap) {
+            if (!newer && !sharedHead && !gap) {
                 continue;
             }
-            // A role change shares the current head, so it is not a missing revision.
-            waiter.gap = gap && !permissions;
+            // Shared-head events are not a missing revision.
+            waiter.gap = gap && !sharedHead;
             ready.add(waiter);
             iterator.remove();
         }
         return ready;
+    }
+
+    /**
+     * Events that reuse the current project head without a new revision (BS-11 / BS-20). Exhaustive
+     * so tag events (P6-96) must opt in when added to the sealed hierarchy.
+     *
+     * <p>GateGuard facts: called by takeWaiters; existing hub file; no data files; user asked
+     * 完成下一个任务卡.
+     */
+    private static boolean sharesHead(ProjectEvent event) {
+        return switch (event) {
+            case PermissionsChanged _,
+                    DiscussionThreadCreated _,
+                    CommentPosted _,
+                    CommentUpdated _,
+                    CommentDeleted _,
+                    DiscussionThreadStatusChanged _ -> true;
+            case ProjectChanged _, EntityHierarchyChanged _, EntityFrameChanged _, BrowserTextChanged _ -> false;
+        };
     }
 
     private void remove(LiveSink sink) {
@@ -530,7 +550,11 @@ public final class ProjectEventHub implements DisposableBean {
 
         private final Deque<Slot> slots = new ArrayDeque<>();
 
-        /** Role changes at the current head, folded into the next recorded revision. */
+        /**
+         * Shared-head events (PermissionsChanged, discussion) at the current head, folded into the
+         * next recorded revision. Trimmed to {@code capacity} so frequent discussion posts cannot
+         * grow without bound between ontology revisions.
+         */
         private final List<ProjectEvent> carried = new ArrayList<>();
 
         private void add(long revNo, List<ProjectEvent> batch, int capacity) {
@@ -543,6 +567,9 @@ public final class ProjectEventHub implements DisposableBean {
             }
             if (!projectChanged) {
                 carried.addAll(batch);
+                while (carried.size() > capacity) {
+                    carried.removeFirst();
+                }
                 return;
             }
             for (Slot slot : slots) {

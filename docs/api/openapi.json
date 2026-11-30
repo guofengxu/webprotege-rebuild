@@ -255,6 +255,84 @@
         "required" : [ "frame", "revision" ],
         "type" : "object"
       },
+      "CommentDeleted" : {
+        "properties" : {
+          "commentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "entity" : {
+            "$ref" : "#/components/schemas/EventEntity"
+          },
+          "revNo" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "threadId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "CommentDeleted" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "commentId", "entity", "revNo", "threadId", "type" ],
+        "type" : "object"
+      },
+      "CommentPosted" : {
+        "properties" : {
+          "comment" : {
+            "$ref" : "#/components/schemas/DiscussionCommentResponse"
+          },
+          "entity" : {
+            "$ref" : "#/components/schemas/EventEntity"
+          },
+          "entityCommentCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "openThreadCommentCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "revNo" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "threadId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "CommentPosted" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "comment", "entity", "entityCommentCount", "openThreadCommentCount", "revNo", "threadId", "type" ],
+        "type" : "object"
+      },
+      "CommentUpdated" : {
+        "properties" : {
+          "comment" : {
+            "$ref" : "#/components/schemas/DiscussionCommentResponse"
+          },
+          "revNo" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "threadId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "CommentUpdated" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "comment", "revNo", "threadId", "type" ],
+        "type" : "object"
+      },
       "CommentedEntityPageResponse" : {
         "properties" : {
           "entities" : {
@@ -573,6 +651,30 @@
         "required" : [ "body", "commentId", "createdAt", "createdBy", "renderedBody" ],
         "type" : "object"
       },
+      "DiscussionThreadCreated" : {
+        "properties" : {
+          "entity" : {
+            "$ref" : "#/components/schemas/EventEntity"
+          },
+          "firstComment" : {
+            "$ref" : "#/components/schemas/DiscussionCommentResponse"
+          },
+          "revNo" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "threadId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "DiscussionThreadCreated" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "entity", "firstComment", "revNo", "threadId", "type" ],
+        "type" : "object"
+      },
       "DiscussionThreadResponse" : {
         "properties" : {
           "comments" : {
@@ -597,6 +699,35 @@
           }
         },
         "required" : [ "comments", "entity", "entityType", "status", "threadId" ],
+        "type" : "object"
+      },
+      "DiscussionThreadStatusChanged" : {
+        "properties" : {
+          "entity" : {
+            "$ref" : "#/components/schemas/EventEntity"
+          },
+          "openCommentCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "revNo" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "status" : {
+            "enum" : [ "OPEN", "CLOSED" ],
+            "type" : "string"
+          },
+          "threadId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "DiscussionThreadStatusChanged" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "entity", "openCommentCount", "revNo", "status", "threadId", "type" ],
         "type" : "object"
       },
       "DisplayNameSetting" : {
@@ -4296,6 +4427,11 @@
                   "discriminator" : {
                     "mapping" : {
                       "BrowserTextChanged" : "#/components/schemas/BrowserTextChanged",
+                      "CommentDeleted" : "#/components/schemas/CommentDeleted",
+                      "CommentPosted" : "#/components/schemas/CommentPosted",
+                      "CommentUpdated" : "#/components/schemas/CommentUpdated",
+                      "DiscussionThreadCreated" : "#/components/schemas/DiscussionThreadCreated",
+                      "DiscussionThreadStatusChanged" : "#/components/schemas/DiscussionThreadStatusChanged",
                       "EntityFrameChanged" : "#/components/schemas/EntityFrameChanged",
                       "EntityHierarchyChanged" : "#/components/schemas/EntityHierarchyChanged",
                       "PermissionsChanged" : "#/components/schemas/PermissionsChanged",
@@ -4314,6 +4450,16 @@
                     "$ref" : "#/components/schemas/BrowserTextChanged"
                   }, {
                     "$ref" : "#/components/schemas/PermissionsChanged"
+                  }, {
+                    "$ref" : "#/components/schemas/DiscussionThreadCreated"
+                  }, {
+                    "$ref" : "#/components/schemas/CommentPosted"
+                  }, {
+                    "$ref" : "#/components/schemas/CommentUpdated"
+                  }, {
+                    "$ref" : "#/components/schemas/CommentDeleted"
+                  }, {
+                    "$ref" : "#/components/schemas/DiscussionThreadStatusChanged"
                   }, {
                     "$ref" : "#/components/schemas/ResyncSignal"
                   } ]
@@ -4414,6 +4560,11 @@
                     "discriminator" : {
                       "mapping" : {
                         "BrowserTextChanged" : "#/components/schemas/BrowserTextChanged",
+                        "CommentDeleted" : "#/components/schemas/CommentDeleted",
+                        "CommentPosted" : "#/components/schemas/CommentPosted",
+                        "CommentUpdated" : "#/components/schemas/CommentUpdated",
+                        "DiscussionThreadCreated" : "#/components/schemas/DiscussionThreadCreated",
+                        "DiscussionThreadStatusChanged" : "#/components/schemas/DiscussionThreadStatusChanged",
                         "EntityFrameChanged" : "#/components/schemas/EntityFrameChanged",
                         "EntityHierarchyChanged" : "#/components/schemas/EntityHierarchyChanged",
                         "PermissionsChanged" : "#/components/schemas/PermissionsChanged",
@@ -4432,6 +4583,16 @@
                       "$ref" : "#/components/schemas/BrowserTextChanged"
                     }, {
                       "$ref" : "#/components/schemas/PermissionsChanged"
+                    }, {
+                      "$ref" : "#/components/schemas/DiscussionThreadCreated"
+                    }, {
+                      "$ref" : "#/components/schemas/CommentPosted"
+                    }, {
+                      "$ref" : "#/components/schemas/CommentUpdated"
+                    }, {
+                      "$ref" : "#/components/schemas/CommentDeleted"
+                    }, {
+                      "$ref" : "#/components/schemas/DiscussionThreadStatusChanged"
                     }, {
                       "$ref" : "#/components/schemas/ResyncSignal"
                     } ]

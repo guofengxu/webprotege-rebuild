@@ -1187,6 +1187,49 @@ export interface components {
             /** Format: int64 */
             revision: number;
         };
+        CommentDeleted: {
+            /** Format: uuid */
+            commentId: string;
+            entity: components["schemas"]["EventEntity"];
+            /** Format: int64 */
+            revNo: number;
+            /** Format: uuid */
+            threadId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "CommentDeleted";
+        };
+        CommentPosted: {
+            comment: components["schemas"]["DiscussionCommentResponse"];
+            entity: components["schemas"]["EventEntity"];
+            /** Format: int32 */
+            entityCommentCount: number;
+            /** Format: int32 */
+            openThreadCommentCount: number;
+            /** Format: int64 */
+            revNo: number;
+            /** Format: uuid */
+            threadId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "CommentPosted";
+        };
+        CommentUpdated: {
+            comment: components["schemas"]["DiscussionCommentResponse"];
+            /** Format: int64 */
+            revNo: number;
+            /** Format: uuid */
+            threadId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "CommentUpdated";
+        };
         CommentedEntityPageResponse: {
             entities: components["schemas"]["CommentedEntityResponse"][];
             /** Format: int32 */
@@ -1298,6 +1341,19 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string | null;
         };
+        DiscussionThreadCreated: {
+            entity: components["schemas"]["EventEntity"];
+            firstComment: components["schemas"]["DiscussionCommentResponse"];
+            /** Format: int64 */
+            revNo: number;
+            /** Format: uuid */
+            threadId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "DiscussionThreadCreated";
+        };
         DiscussionThreadResponse: {
             comments: components["schemas"]["DiscussionCommentResponse"][];
             entity: string;
@@ -1306,6 +1362,22 @@ export interface components {
             status: "OPEN" | "CLOSED";
             /** Format: uuid */
             threadId: string;
+        };
+        DiscussionThreadStatusChanged: {
+            entity: components["schemas"]["EventEntity"];
+            /** Format: int32 */
+            openCommentCount: number;
+            /** Format: int64 */
+            revNo: number;
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED";
+            /** Format: uuid */
+            threadId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "DiscussionThreadStatusChanged";
         };
         DisplayNameSetting: {
             annotationProperty: string;
@@ -3828,7 +3900,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": components["schemas"]["ProjectChanged"] | components["schemas"]["EntityHierarchyChanged"] | components["schemas"]["EntityFrameChanged"] | components["schemas"]["BrowserTextChanged"] | components["schemas"]["PermissionsChanged"] | components["schemas"]["ResyncSignal"];
+                    "text/event-stream": components["schemas"]["ProjectChanged"] | components["schemas"]["EntityHierarchyChanged"] | components["schemas"]["EntityFrameChanged"] | components["schemas"]["BrowserTextChanged"] | components["schemas"]["PermissionsChanged"] | components["schemas"]["DiscussionThreadCreated"] | components["schemas"]["CommentPosted"] | components["schemas"]["CommentUpdated"] | components["schemas"]["CommentDeleted"] | components["schemas"]["DiscussionThreadStatusChanged"] | components["schemas"]["ResyncSignal"];
                 };
             };
             /** @description Bad request */
@@ -3898,7 +3970,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["ProjectChanged"] | components["schemas"]["EntityHierarchyChanged"] | components["schemas"]["EntityFrameChanged"] | components["schemas"]["BrowserTextChanged"] | components["schemas"]["PermissionsChanged"] | components["schemas"]["ResyncSignal"])[];
+                    "application/json": (components["schemas"]["ProjectChanged"] | components["schemas"]["EntityHierarchyChanged"] | components["schemas"]["EntityFrameChanged"] | components["schemas"]["BrowserTextChanged"] | components["schemas"]["PermissionsChanged"] | components["schemas"]["DiscussionThreadCreated"] | components["schemas"]["CommentPosted"] | components["schemas"]["CommentUpdated"] | components["schemas"]["CommentDeleted"] | components["schemas"]["DiscussionThreadStatusChanged"] | components["schemas"]["ResyncSignal"])[];
                 };
             };
             /** @description Bad request */

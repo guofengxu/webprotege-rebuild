@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongFunction;
 import org.semanticweb.owlapi.model.EntityType;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLAnnotationProperty;
@@ -26,6 +29,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import wprebuild.app.access.RoleAssignmentsChanged;
+import wprebuild.app.discussion.CommentDeletedEvent;
+import wprebuild.app.discussion.CommentPostedEvent;
+import wprebuild.app.discussion.CommentUpdatedEvent;
+import wprebuild.app.discussion.DiscussionThreadCreatedEvent;
+import wprebuild.app.discussion.DiscussionThreadStatusChangedEvent;
 import wprebuild.app.ontology.HierarchyKind;
 import wprebuild.app.ontology.ProjectHandle;
 import wprebuild.app.ontology.ProjectRuntimeRegistry;
@@ -37,18 +45,24 @@ import wprebuild.kernel.hierarchy.DataPropertyHierarchyView;
 import wprebuild.kernel.hierarchy.HierarchyDelta;
 import wprebuild.kernel.hierarchy.HierarchyEdge;
 import wprebuild.kernel.hierarchy.ObjectPropertyHierarchyView;
+import wprebuild.kernel.id.ProjectId;
 import wprebuild.kernel.ontology.ProjectOntologies;
 import wprebuild.kernel.revision.Revision;
 import wprebuild.kernel.runtime.ProjectRuntime;
 import wprebuild.kernel.shortform.DisplayNameView;
 
 /**
- * Turns a committed revision into BS-11 events.
+ * Turns a committed revision into BS-11 events, and discussion domain events into BS-20 project
+ * events.
  *
- * <p>The listener is synchronous, so it still runs inside the generation lock (P1-11). View deltas
- * are copied here, before the lock is released. Delivery to subscribers is asynchronous.
- * {@code @EventListener} is required: an after-commit listener would run after that lock is gone.
- * A silent revision emits only {@link ProjectChanged} (BS-11).
+ * <p>The revision listener is synchronous, so it still runs inside the generation lock (P1-11).
+ * View deltas are copied here, before the lock is released. Delivery to subscribers is asynchronous.
+ * {@code @EventListener} is required for revisions: an after-commit listener would run after that
+ * lock is gone. A silent revision emits only {@link ProjectChanged} (BS-11). Discussion listeners
+ * take the generation lock themselves and publish with the current head as {@code revNo}.
+ *
+ * <p>Create-thread fires {@link DiscussionThreadCreatedEvent} then {@link CommentPostedEvent}. Those
+ * are paired into one {@code hub.publish} so a long-poll waiter at head receives both (BS-20).
  */
 @Component
 public final class EventTranslator {
@@ -67,6 +81,10 @@ public final class EventTranslator {
     private final ProjectEventHub hub;
 
     private final SubscriptionRevoker revoker;
+
+    /** Thread ids waiting for the matching first {@link CommentPostedEvent} after create. */
+    private final ConcurrentHashMap<UUID, DiscussionThreadCreatedEvent> pendingThreadCreated =
+            new ConcurrentHashMap<>();
 
     public EventTranslator(ProjectRuntimeRegistry registry, ProjectEventHub hub, SubscriptionRevoker revoker) {
         this.registry = Objects.requireNonNull(registry, "registry");
@@ -119,6 +137,90 @@ public final class EventTranslator {
             } catch (RuntimeException nested) {
                 log.error("failed to force-disconnect subscribers for {}", event.projectId(), nested);
             }
+        }
+    }
+
+    @EventListener
+    public void onDiscussionThreadCreated(DiscussionThreadCreatedEvent event) {
+        // Hold until CommentPostedEvent for the first comment so both share one hub.publish.
+        pendingThreadCreated.put(event.threadId(), event);
+    }
+
+    @EventListener
+    public void onCommentPosted(CommentPostedEvent event) {
+        DiscussionThreadCreatedEvent created = pendingThreadCreated.remove(event.threadId());
+        EventEntity entity = new EventEntity(event.entityIri(), event.entityType());
+        EventDiscussionComment comment = EventDiscussionComment.from(event.comment());
+        if (created != null) {
+            publishSharedHead(
+                    event.projectId(),
+                    revNo -> List.of(
+                            new DiscussionThreadCreated(
+                                    revNo,
+                                    created.threadId(),
+                                    new EventEntity(created.entityIri(), created.entityType()),
+                                    EventDiscussionComment.from(created.firstComment())),
+                            new CommentPosted(
+                                    revNo,
+                                    event.threadId(),
+                                    entity,
+                                    comment,
+                                    event.entityCommentCount(),
+                                    event.openThreadCommentCount())));
+            return;
+        }
+        publishSharedHead(
+                event.projectId(),
+                revNo -> List.of(new CommentPosted(
+                        revNo,
+                        event.threadId(),
+                        entity,
+                        comment,
+                        event.entityCommentCount(),
+                        event.openThreadCommentCount())));
+    }
+
+    @EventListener
+    public void onCommentUpdated(CommentUpdatedEvent event) {
+        publishSharedHead(
+                event.projectId(),
+                revNo -> List.of(
+                        new CommentUpdated(revNo, event.threadId(), EventDiscussionComment.from(event.comment()))));
+    }
+
+    @EventListener
+    public void onCommentDeleted(CommentDeletedEvent event) {
+        publishSharedHead(
+                event.projectId(),
+                revNo -> List.of(new CommentDeleted(
+                        revNo,
+                        event.threadId(),
+                        event.commentId(),
+                        new EventEntity(event.entityIri(), event.entityType()))));
+    }
+
+    @EventListener
+    public void onDiscussionThreadStatusChanged(DiscussionThreadStatusChangedEvent event) {
+        publishSharedHead(
+                event.projectId(),
+                revNo -> List.of(new DiscussionThreadStatusChanged(
+                        revNo,
+                        event.threadId(),
+                        new EventEntity(event.entityIri(), event.entityType()),
+                        event.status().name(),
+                        event.openCommentCount())));
+    }
+
+    private void publishSharedHead(ProjectId projectId, LongFunction<List<ProjectEvent>> factory) {
+        try {
+            ProjectHandle handle = registry.get(projectId);
+            handle.gate().generate(() -> {
+                long revNo = handle.runtime().head().value();
+                hub.publish(projectId, factory.apply(revNo));
+                return null;
+            });
+        } catch (RuntimeException ex) {
+            log.error("failed to publish shared-head event for {}", projectId, ex);
         }
     }
 

@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-76, P6-03]
 ---
 
@@ -48,10 +48,19 @@ pnpm -C frontend --filter @wp/api-types run check
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
+
 
 ## 不在本卡范围
 - Web UI 面板、讨论 REST 业务本身、邮件
+
+## 执行记录
+- 日期：2026-11-30
+- 分支：feature/p6-77-discussion-events
+- 测试：2026-11-30T17:03:17+08:00 通过（4 项）
+- 实际改动：Extended sealed ProjectEvent with five BS-20 discussion types; EventTranslator pairs create-thread events into one hub.publish; ProjectEventHub sharesHead wakes long-poll at head; OpenAPI and @wp/api-types ProjectEvent union updated.
+- 偏差：Create-thread DiscussionThreadCreated+CommentPosted are coalesced into one hub.publish so long-poll at head receives both; carried shared-head buffer trimmed to capacity.
+- 审查：java-reviewer, code-reviewer
