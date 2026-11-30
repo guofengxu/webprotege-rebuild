@@ -39,6 +39,8 @@ const KEYS = {
   search: queryKeys.search(projectId, "owl", ["CLASS"], 20),
   classHistory: queryKeys.entityHistory(projectId, child, 0, 20),
   individualHistory: queryKeys.entityHistory(projectId, individual, 0, 20),
+  entityThreads: queryKeys.entityThreads(projectId, child, "CLASS"),
+  commentedEntities: queryKeys.commentedEntities(projectId, 0, 20),
   settings: queryKeys.settings(projectId, "prefixes"),
   members: queryKeys.members(projectId),
   projects: queryKeys.projects(),
@@ -49,6 +51,8 @@ const KEYS = {
   otherClassPaths: queryKeys.hierarchyPaths(otherId, "class", child),
   otherIndividuals: queryKeys.individuals(otherId, child, 0, 50),
 } as const;
+
+const DISCUSSION_KEYS = ["entityThreads", "commentedEntities"] as const;
 
 const OUTSIDE_PROJECT = new Set([
   "projects",
@@ -280,6 +284,70 @@ test("a named individual frame change without an iri still refreshes the individ
 test("resync drops every query for this project and leaves other projects alone", () => {
   expectEffect({ type: "resync" }, PROJECT_KEYS, false);
 });
+
+test.each([
+  {
+    type: "DiscussionThreadCreated",
+    revNo: 20,
+    threadId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    entity: { iri: child, entityType: "CLASS" },
+    firstComment: {
+      commentId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+      createdBy: "alice",
+      createdAt: "2026-11-30T10:00:00Z",
+      body: "hello",
+      renderedBody: "<p>hello</p>",
+    },
+  },
+  {
+    type: "CommentPosted",
+    revNo: 21,
+    threadId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    comment: {
+      commentId: "cccccccc-cccc-cccc-cccc-cccccccccccc",
+      createdBy: "bob",
+      createdAt: "2026-11-30T10:01:00Z",
+      body: "reply",
+      renderedBody: "<p>reply</p>",
+    },
+    entity: { iri: child, entityType: "CLASS" },
+    entityCommentCount: 2,
+    openThreadCommentCount: 2,
+  },
+  {
+    type: "CommentUpdated",
+    revNo: 22,
+    threadId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    comment: {
+      commentId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+      createdBy: "alice",
+      createdAt: "2026-11-30T10:00:00Z",
+      updatedAt: "2026-11-30T10:02:00Z",
+      body: "edited",
+      renderedBody: "<p>edited</p>",
+    },
+  },
+  {
+    type: "CommentDeleted",
+    revNo: 23,
+    threadId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    commentId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+    entity: { iri: child, entityType: "CLASS" },
+  },
+  {
+    type: "DiscussionThreadStatusChanged",
+    revNo: 24,
+    threadId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    entity: { iri: child, entityType: "CLASS" },
+    status: "CLOSED",
+    openCommentCount: 0,
+  },
+] as const satisfies readonly ProjectStreamMessage[])(
+  "$type invalidates discussion queries only",
+  (event) => {
+    expectEffect(event, DISCUSSION_KEYS, false);
+  },
+);
 
 test("logs a failed invalidation and still returns", async () => {
   const client = new QueryClientImpl({ defaultOptions: { queries: { retry: false } } });

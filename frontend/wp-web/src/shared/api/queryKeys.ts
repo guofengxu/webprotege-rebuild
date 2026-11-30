@@ -65,6 +65,18 @@ export const queryKeys = {
   entityForms(id: string, iri: string) {
     return [...queryKeys.project(id), "entity-forms", iri] as const;
   },
+  discussionsAll(id: string) {
+    return [...queryKeys.project(id), "discussions"] as const;
+  },
+  entityThreads(id: string, iri: string, entityType: string) {
+    return [...queryKeys.discussionsAll(id), "threads", entityType, iri] as const;
+  },
+  commentedEntitiesAll(id: string) {
+    return [...queryKeys.discussionsAll(id), "commented-entities"] as const;
+  },
+  commentedEntities(id: string, page: number, size: number) {
+    return [...queryKeys.commentedEntitiesAll(id), page, size] as const;
+  },
   settings(id: string, key: string) {
     return [...queryKeys.project(id), "settings", key] as const;
   },

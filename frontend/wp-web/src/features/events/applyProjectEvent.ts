@@ -75,6 +75,13 @@ export function applyProjectEvent(
       invalidate(queryClient, queryKeys.project(projectId));
       invalidate(queryClient, queryKeys.projects());
       return { reconnect: true };
+    case "DiscussionThreadCreated":
+    case "CommentPosted":
+    case "CommentUpdated":
+    case "CommentDeleted":
+    case "DiscussionThreadStatusChanged":
+      invalidate(queryClient, queryKeys.discussionsAll(projectId));
+      return { reconnect: false };
     case "resync":
       invalidate(queryClient, queryKeys.project(projectId));
       return { reconnect: false };

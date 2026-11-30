@@ -7,6 +7,11 @@ type EventType =
   | "EntityFrameChanged"
   | "BrowserTextChanged"
   | "PermissionsChanged"
+  | "DiscussionThreadCreated"
+  | "CommentPosted"
+  | "CommentUpdated"
+  | "CommentDeleted"
+  | "DiscussionThreadStatusChanged"
   | "resync";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -20,6 +25,11 @@ function isEventType(value: string): value is EventType {
     case "EntityFrameChanged":
     case "BrowserTextChanged":
     case "PermissionsChanged":
+    case "DiscussionThreadCreated":
+    case "CommentPosted":
+    case "CommentUpdated":
+    case "CommentDeleted":
+    case "DiscussionThreadStatusChanged":
     case "resync":
       return true;
     default:
@@ -57,6 +67,28 @@ function isEventEntity(value: unknown): boolean {
   return iriOk && typeOk;
 }
 
+function isDiscussionComment(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const updatedOk =
+    value.updatedAt === undefined ||
+    value.updatedAt === null ||
+    isString(value.updatedAt);
+  return (
+    isString(value.commentId) &&
+    isString(value.createdBy) &&
+    isString(value.createdAt) &&
+    isString(value.body) &&
+    isString(value.renderedBody) &&
+    updatedOk
+  );
+}
+
+function isThreadStatus(value: unknown): value is "OPEN" | "CLOSED" {
+  return value === "OPEN" || value === "CLOSED";
+}
+
 function isProjectStreamMessage(value: unknown): value is ProjectStreamMessage {
   if (!isRecord(value) || !isString(value.type) || !isEventType(value.type)) {
     return false;
@@ -85,6 +117,43 @@ function isProjectStreamMessage(value: unknown): value is ProjectStreamMessage {
       return isFiniteNumber(value.revNo) && isString(value.displayName) && isEventEntity(value.entity);
     case "PermissionsChanged":
       return isFiniteNumber(value.revNo) && isString(value.projectId);
+    case "DiscussionThreadCreated":
+      return (
+        isFiniteNumber(value.revNo) &&
+        isString(value.threadId) &&
+        isEventEntity(value.entity) &&
+        isDiscussionComment(value.firstComment)
+      );
+    case "CommentPosted":
+      return (
+        isFiniteNumber(value.revNo) &&
+        isString(value.threadId) &&
+        isDiscussionComment(value.comment) &&
+        isEventEntity(value.entity) &&
+        isFiniteNumber(value.entityCommentCount) &&
+        isFiniteNumber(value.openThreadCommentCount)
+      );
+    case "CommentUpdated":
+      return (
+        isFiniteNumber(value.revNo) &&
+        isString(value.threadId) &&
+        isDiscussionComment(value.comment)
+      );
+    case "CommentDeleted":
+      return (
+        isFiniteNumber(value.revNo) &&
+        isString(value.threadId) &&
+        isString(value.commentId) &&
+        isEventEntity(value.entity)
+      );
+    case "DiscussionThreadStatusChanged":
+      return (
+        isFiniteNumber(value.revNo) &&
+        isString(value.threadId) &&
+        isEventEntity(value.entity) &&
+        isThreadStatus(value.status) &&
+        isFiniteNumber(value.openCommentCount)
+      );
     default:
       return false;
   }
