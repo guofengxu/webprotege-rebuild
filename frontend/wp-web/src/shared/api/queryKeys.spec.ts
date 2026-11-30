@@ -37,6 +37,10 @@ test("project data keys start with project(id)", () => {
     queryKeys.revisionDiff(id, 3, 100),
     queryKeys.entityHistoryAll(id, iri),
     queryKeys.entityHistory(id, iri, 0, 20),
+    queryKeys.discussionsAll(id),
+    queryKeys.entityThreads(id, iri, "CLASS"),
+    queryKeys.commentedEntitiesAll(id),
+    queryKeys.commentedEntities(id, 0, 20),
     queryKeys.settings(id, "prefixes"),
     queryKeys.members(id),
     queryKeys.memberCandidates(id, "ada"),
@@ -47,6 +51,38 @@ test("project data keys start with project(id)", () => {
   for (const key of keys) {
     expectPrefix(key, prefix);
   }
+});
+
+test("discussion keys nest under discussionsAll", () => {
+  expect(queryKeys.discussionsAll(id)).toEqual([
+    ...queryKeys.project(id),
+    "discussions",
+  ]);
+  expectPrefix(queryKeys.entityThreads(id, iri, "CLASS"), queryKeys.discussionsAll(id));
+  expect(queryKeys.entityThreads(id, iri, "CLASS")).toEqual([
+    ...queryKeys.discussionsAll(id),
+    "threads",
+    "CLASS",
+    iri,
+  ]);
+  expectPrefix(
+    queryKeys.commentedEntities(id, 0, 20),
+    queryKeys.commentedEntitiesAll(id),
+  );
+  expect(queryKeys.commentedEntities(id, 0, 20)).toEqual([
+    ...queryKeys.commentedEntitiesAll(id),
+    0,
+    20,
+  ]);
+  expect(queryKeys.entityThreads(id, iri, "CLASS")).not.toEqual(
+    queryKeys.entityThreads(id, "http://example.org/Other", "CLASS"),
+  );
+  expect(queryKeys.entityThreads(id, iri, "CLASS")).not.toEqual(
+    queryKeys.entityThreads(id, iri, "NAMED_INDIVIDUAL"),
+  );
+  expect(queryKeys.commentedEntities(id, 0, 20)).not.toEqual(
+    queryKeys.commentedEntities(id, 1, 20),
+  );
 });
 
 test("webhooks keys nest list under project and deliveries under list", () => {

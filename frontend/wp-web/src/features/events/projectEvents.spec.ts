@@ -1,5 +1,10 @@
 import type {
   BrowserTextChanged,
+  CommentDeleted,
+  CommentPosted,
+  CommentUpdated,
+  DiscussionThreadCreated,
+  DiscussionThreadStatusChanged,
   EntityFrameChanged,
   EntityHierarchyChanged,
   PermissionsChanged,
@@ -10,6 +15,14 @@ import type {
 import { expect, test, vi } from "vitest";
 import { parseProjectEvent } from "./projectEvents";
 import type { SseMessage } from "./sseParser";
+
+const sampleComment = {
+  commentId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+  createdBy: "alice",
+  createdAt: "2026-11-30T10:00:00Z",
+  body: "hello",
+  renderedBody: "<p>hello</p>",
+} as const;
 
 const projectChanged = {
   type: "ProjectChanged",
@@ -47,6 +60,53 @@ const permissionsChanged = {
   projectId: "11111111-1111-1111-1111-111111111111",
 } satisfies PermissionsChanged;
 
+const discussionThreadCreated = {
+  type: "DiscussionThreadCreated",
+  revNo: 20,
+  threadId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  entity: { iri: "http://example.org/Child", entityType: "CLASS" },
+  firstComment: sampleComment,
+} satisfies DiscussionThreadCreated;
+
+const commentPosted = {
+  type: "CommentPosted",
+  revNo: 21,
+  threadId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  comment: sampleComment,
+  entity: { iri: "http://example.org/Child", entityType: "CLASS" },
+  entityCommentCount: 1,
+  openThreadCommentCount: 1,
+} satisfies CommentPosted;
+
+const commentUpdated = {
+  type: "CommentUpdated",
+  revNo: 22,
+  threadId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  comment: {
+    ...sampleComment,
+    updatedAt: "2026-11-30T10:02:00Z",
+    body: "edited",
+    renderedBody: "<p>edited</p>",
+  },
+} satisfies CommentUpdated;
+
+const commentDeleted = {
+  type: "CommentDeleted",
+  revNo: 23,
+  threadId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  commentId: sampleComment.commentId,
+  entity: { iri: "http://example.org/Child", entityType: "CLASS" },
+} satisfies CommentDeleted;
+
+const discussionThreadStatusChanged = {
+  type: "DiscussionThreadStatusChanged",
+  revNo: 24,
+  threadId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  entity: { iri: "http://example.org/Child", entityType: "CLASS" },
+  status: "CLOSED",
+  openCommentCount: 0,
+} satisfies DiscussionThreadStatusChanged;
+
 const resync = { type: "resync" } satisfies ResyncSignal;
 
 const samples = [
@@ -55,6 +115,11 @@ const samples = [
   frameChanged,
   browserTextChanged,
   permissionsChanged,
+  discussionThreadCreated,
+  commentPosted,
+  commentUpdated,
+  commentDeleted,
+  discussionThreadStatusChanged,
   resync,
 ] satisfies ProjectStreamMessage[];
 
@@ -62,7 +127,7 @@ function message(event: string, data: string): SseMessage {
   return { event, data };
 }
 
-test("parses each of the six project stream messages", () => {
+test("parses each of the project stream messages including discussions", () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
   try {
     for (const sample of samples) {

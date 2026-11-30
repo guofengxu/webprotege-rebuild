@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: web
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-77]
 ---
 
@@ -49,10 +49,18 @@ pnpm -C frontend --filter wp-web run verify
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 邮件、移动端
+
+## 执行记录
+- 日期：2026-11-30
+- 分支：feature/p6-78-web-discussions
+- 测试：2026-11-30T19:14:06+08:00 通过（3 项）
+- 实际改动：新增 features/discussions（实体讨论面板、有评论实体列表、API/queryKeys/i18n）；applyProjectEvent 与 parseProjectEvent 穷尽处理 BS-20 五类讨论事件并失效讨论查询。
+- 偏差：生产代码约 1500 行（含 Vue 模板/样式与 api 封装），超过 M 卡预期 400 行；docs/INDEX 变更由 finish 自动更新。审查 HIGH 已修：实体 RouterLink 可访问名、entityThreads 含 entityType、entityType 导航守卫、评论操作 aria-label、live region。
+- 审查：vue-reviewer, typescript-reviewer, a11y-architect
