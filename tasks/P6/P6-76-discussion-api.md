@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [security, rea]
-status: todo
+status: done
 depends_on: [P6-74, P6-75, P6-73, P6-82]
 ---
 
@@ -49,10 +49,19 @@ depends_on: [P6-74, P6-75, P6-73, P6-82]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
+
 
 ## 不在本卡范围
 - CommentRenderer / POM 渲染依赖（P6-82）、SSE `ProjectEvent` 扩展、Web 面板、邮件、合并转移、迁移
+
+## 执行记录
+- 日期：2026-11-30
+- 分支：feature/p6-76-discussion-api
+- 测试：2026-11-30T09:17:30+08:00 通过（3 项）
+- 实际改动：Added discussion commands/handlers, web DiscussionController, after-commit domain events, OpenAPI/@wp/api-types for discussion REST; empty threads retained; blank bodies rejected; deleteComment scoped by thread_id.
+- 偏差：New production Java is ~1.4k lines across many small command/handler/event files plus DiscussionController (~381); above the usual 400-line guideline but matches the card's full REST+events surface.
+- 审查：java-reviewer, (no, CRITICAL/HIGH;, blank, body, +, deleteComment, thread_id, fixed), security-reviewer, (no, CRITICAL/HIGH;, same, hardening), code-reviewer, (covered, via, java-reviewer, on, handlers/controller)

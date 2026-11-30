@@ -90,7 +90,15 @@ class OpenApiResponseSchemasTest {
             new Success("getEntityForms", "200", JSON),
             // P6-73 entity forms save (called by Surefire OpenApiResponseSchemasTest; Glob found this file;
             // no data files; user asked 完成 P6-73 任务卡)
-            new Success("setEntityFormsData", "200", JSON));
+            new Success("setEntityFormsData", "200", JSON),
+            // P6-76 discussion REST (called by Surefire OpenApiResponseSchemasTest; Glob found this file;
+            // no data files; user asked 完成下一个任务卡)
+            new Success("listEntityDiscussionThreads", "200", JSON),
+            new Success("createEntityDiscussionThread", "201", JSON),
+            new Success("addEntityDiscussionComment", "201", JSON),
+            new Success("editEntityDiscussionComment", "200", JSON),
+            new Success("setDiscussionThreadStatus", "200", JSON),
+            new Success("listCommentedEntities", "200", JSON));
 
     private final MockMvc mockMvc;
 

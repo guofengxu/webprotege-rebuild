@@ -23,8 +23,8 @@ public interface DiscussionThreadRepository {
 
     void updateComment(DiscussionComment comment);
 
-    /** Returns {@code false} when no comment existed. */
-    boolean deleteComment(UUID commentId);
+    /** Returns {@code false} when no matching comment existed for the thread. */
+    boolean deleteComment(UUID threadId, UUID commentId);
 
     Optional<DiscussionThread> setStatus(UUID threadId, DiscussionStatus status);
 
