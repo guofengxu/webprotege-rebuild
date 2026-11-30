@@ -14,6 +14,9 @@ export type AuthUserResponse = Schemas["AuthUserResponse"];
 export type BrowserTextChanged = Schemas["BrowserTextChanged"];
 export type ClassFrame = Schemas["ClassFrame"];
 export type ClassFrameUpdateResult = Schemas["ClassFrameUpdateResult"];
+export type CommentDeleted = Schemas["CommentDeleted"];
+export type CommentPosted = Schemas["CommentPosted"];
+export type CommentUpdated = Schemas["CommentUpdated"];
 export type CreateApiKeyRequest = Schemas["CreateApiKeyRequest"];
 export type CreateEntitiesRequest = Schemas["CreateEntitiesRequest"];
 export type CreateProjectRequest = Schemas["CreateProjectRequest"];
@@ -24,6 +27,8 @@ export type DataPropertyFrame = Schemas["DataPropertyFrame"];
 export type DataPropertyFrameUpdateResult = Schemas["DataPropertyFrameUpdateResult"];
 export type DeleteEntitiesRequest = Schemas["DeleteEntitiesRequest"];
 export type DeviceSession = Schemas["DeviceSession"];
+export type DiscussionThreadCreated = Schemas["DiscussionThreadCreated"];
+export type DiscussionThreadStatusChanged = Schemas["DiscussionThreadStatusChanged"];
 export type DisplayNameSetting = Schemas["DisplayNameSetting"];
 export type EntityCrudKitSettings = Schemas["EntityCrudKitSettings"];
 export type EntityFrameChanged = Schemas["EntityFrameChanged"];
@@ -67,13 +72,18 @@ export type UpdateObjectPropertyFrameRequest = Schemas["UpdateObjectPropertyFram
 export type UpdateProjectRequest = Schemas["UpdateProjectRequest"];
 export type ValueNode = Schemas["ValueNode"];
 
-/** Five project events. Matches Java {@code ProjectEvent}; resync is not one of them. */
+/** Project events including discussion (BS-20). Matches Java {@code ProjectEvent}; resync is not one of them. */
 export type ProjectEvent =
   | ProjectChanged
   | EntityHierarchyChanged
   | EntityFrameChanged
   | BrowserTextChanged
-  | PermissionsChanged;
+  | PermissionsChanged
+  | DiscussionThreadCreated
+  | CommentPosted
+  | CommentUpdated
+  | CommentDeleted
+  | DiscussionThreadStatusChanged;
 
 /** `data` payload of the project event stream, including a resync signal. */
 export type ProjectStreamMessage = ProjectEvent | ResyncSignal;

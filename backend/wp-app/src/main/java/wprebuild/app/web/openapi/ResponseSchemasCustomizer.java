@@ -39,6 +39,11 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer {
             new EventType("EntityFrameChanged", "EntityFrameChanged"),
             new EventType("BrowserTextChanged", "BrowserTextChanged"),
             new EventType("PermissionsChanged", "PermissionsChanged"),
+            new EventType("DiscussionThreadCreated", "DiscussionThreadCreated"),
+            new EventType("CommentPosted", "CommentPosted"),
+            new EventType("CommentUpdated", "CommentUpdated"),
+            new EventType("CommentDeleted", "CommentDeleted"),
+            new EventType("DiscussionThreadStatusChanged", "DiscussionThreadStatusChanged"),
             new EventType("ResyncSignal", "resync"));
 
     private static final Map<String, List<String>> REQUIRED = requiredFields();
@@ -78,6 +83,22 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer {
         required.put("EntityFrameChanged", List.of("type", "revNo", "entity"));
         required.put("BrowserTextChanged", List.of("type", "revNo", "entity", "displayName"));
         required.put("PermissionsChanged", List.of("type", "revNo", "projectId"));
+        required.put("DiscussionThreadCreated", List.of("type", "revNo", "threadId", "entity", "firstComment"));
+        required.put(
+                "CommentPosted",
+                List.of(
+                        "type",
+                        "revNo",
+                        "threadId",
+                        "entity",
+                        "comment",
+                        "entityCommentCount",
+                        "openThreadCommentCount"));
+        required.put("CommentUpdated", List.of("type", "revNo", "threadId", "comment"));
+        required.put("CommentDeleted", List.of("type", "revNo", "threadId", "commentId", "entity"));
+        required.put(
+                "DiscussionThreadStatusChanged",
+                List.of("type", "revNo", "threadId", "entity", "status", "openCommentCount"));
         required.put("ResyncSignal", List.of("type"));
         required.put(
                 "NewEntitySettings", List.of("iriPrefix", "kit", "labelProperty", "defaultLang", "targetOntology"));
@@ -173,6 +194,7 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer {
             setEnum(schema(components, event.schema()), "type", List.of(event.jsonValue()));
             mapping.put(event.jsonValue(), pointer(event.schema()));
         }
+        setEnum(schema(components, "DiscussionThreadStatusChanged"), "status", List.of("OPEN", "CLOSED"));
         setSchema(api, "pollProjectEvents", "200", JSON, new ArraySchema().items(eventUnion(mapping)));
         setSchema(api, "streamProjectEvents", "200", EVENT_STREAM, eventUnion(mapping));
     }
