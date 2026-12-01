@@ -17,6 +17,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import wprebuild.app.access.ProjectRole;
 import wprebuild.app.discussion.DiscussionStatus;
+import wprebuild.app.watch.WatchType;
 import wprebuild.kernel.change.DeclareOntology;
 import wprebuild.kernel.change.OntologyChange;
 import wprebuild.kernel.change.OntologyKey;
@@ -169,6 +170,35 @@ record ImportedDiscussionThread(
     }
 }
 
+/** One {@code watches.jsonl} row after consumer-side shape checks (P6-91). */
+record ImportedWatch(String userId, String entityIri, String entityType, WatchType watchType) {
+
+    ImportedWatch {
+        if (userId == null || userId.isBlank()) {
+            throw new IllegalArgumentException("userId must not be blank");
+        }
+        if (entityIri == null || entityIri.isBlank()) {
+            throw new IllegalArgumentException("entityIri must not be blank");
+        }
+        if (entityType == null || entityType.isBlank()) {
+            throw new IllegalArgumentException("entityType must not be blank");
+        }
+        Objects.requireNonNull(watchType, "watchType");
+    }
+}
+
+/**
+ * Watches payload when the interchange file is present. Empty lists mean the package has no
+ * watches. Absent ({@link Optional#empty()}) means a pre-P6-90 package that omitted the file.
+ */
+record ImportedWatches(List<ImportedWatch> watches, List<String> skippedWarnings) {
+
+    ImportedWatches {
+        watches = List.copyOf(Objects.requireNonNull(watches, "watches"));
+        skippedWarnings = List.copyOf(Objects.requireNonNull(skippedWarnings, "skippedWarnings"));
+    }
+}
+
 /** One project directory after IC-1 through IC-6 (and IC-9 / IC-10 when those files are present). */
 record MigrationProject(
         ProjectId projectId,
@@ -186,7 +216,8 @@ record MigrationProject(
         Path headFile,
         ProjectMetadata metadata,
         Optional<ImportedForms> forms,
-        Optional<List<ImportedDiscussionThread>> discussions) {
+        Optional<List<ImportedDiscussionThread>> discussions,
+        Optional<ImportedWatches> watches) {
 
     MigrationProject {
         Objects.requireNonNull(projectId, "projectId");
@@ -205,6 +236,7 @@ record MigrationProject(
         forms = Objects.requireNonNull(forms, "forms");
         Objects.requireNonNull(discussions, "discussions");
         discussions = discussions.map(list -> List.copyOf(Objects.requireNonNull(list, "discussions list")));
+        watches = Objects.requireNonNull(watches, "watches");
     }
 
     /** Usernames cited by the manifest, revision log, or discussion comments. */
