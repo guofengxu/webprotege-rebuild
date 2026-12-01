@@ -346,7 +346,9 @@ class FormsExportTest {
                 + sha256(projectDir.resolve("form-selectors.jsonl"))
                 + "  form-selectors.jsonl\n"
                 + sha256(projectDir.resolve("discussion-threads.jsonl"))
-                + "  discussion-threads.jsonl\n";
+                + "  discussion-threads.jsonl\n"
+                + sha256(projectDir.resolve("watches.jsonl"))
+                + "  watches.jsonl\n";
         assertThat(sums).isEqualTo(expected);
     }
 
@@ -358,7 +360,8 @@ class FormsExportTest {
                 "head.ofn-lines.gz",
                 "forms.jsonl",
                 "form-selectors.jsonl",
-                "discussion-threads.jsonl")) {
+                "discussion-threads.jsonl",
+                "watches.jsonl")) {
             sums.append(sha256(projectDir.resolve(name)))
                     .append("  ")
                     .append(name)

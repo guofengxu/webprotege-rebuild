@@ -289,6 +289,11 @@ public final class ProjectExporter {
                     projectDir.resolve(PackageFiles.DISCUSSION_THREADS),
                     jsonl(metadata.discussionThreads(draft.projectId())),
                     StandardCharsets.UTF_8);
+            // P6-90: always write watches.jsonl (empty when the project has none).
+            Files.writeString(
+                    projectDir.resolve(PackageFiles.WATCHES),
+                    jsonl(metadata.watches(draft.projectId())),
+                    StandardCharsets.UTF_8);
             Files.writeString(
                     projectDir.resolve(PackageFiles.CHECKSUMS), checksums(projectDir), StandardCharsets.UTF_8);
         } catch (IOException exception) {

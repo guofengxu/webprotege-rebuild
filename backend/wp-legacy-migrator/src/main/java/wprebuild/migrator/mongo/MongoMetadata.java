@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
-/** Loads mongoexport files and serves manifest / forms / discussion fragments for one project. */
+/** Loads mongoexport files and serves manifest / forms / discussion / watch fragments for one project. */
 public final class MongoMetadata {
 
     private final Map<String, ProjectDetailsReader.Document> details;
@@ -25,6 +25,7 @@ public final class MongoMetadata {
     private final Map<String, List<Map<String, Object>>> forms;
     private final Map<String, List<Map<String, Object>>> formSelectors;
     private final Map<String, List<Map<String, Object>>> discussionThreads;
+    private final Map<String, List<Map<String, Object>>> watches;
     private final List<Map<String, Object>> users;
     private final List<String> warnings;
     private final boolean loaded;
@@ -37,6 +38,7 @@ public final class MongoMetadata {
             Map<String, List<Map<String, Object>>> forms,
             Map<String, List<Map<String, Object>>> formSelectors,
             Map<String, List<Map<String, Object>>> discussionThreads,
+            Map<String, List<Map<String, Object>>> watches,
             List<Map<String, Object>> users,
             List<String> warnings,
             boolean loaded) {
@@ -47,6 +49,7 @@ public final class MongoMetadata {
         this.forms = forms;
         this.formSelectors = formSelectors;
         this.discussionThreads = discussionThreads;
+        this.watches = watches;
         this.users = users;
         this.warnings = warnings;
         this.loaded = loaded;
@@ -54,7 +57,8 @@ public final class MongoMetadata {
 
     public static MongoMetadata empty() {
         return new MongoMetadata(
-                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(), false);
+                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(),
+                false);
     }
 
     public static MongoMetadata load(Path directory) {
@@ -77,6 +81,8 @@ public final class MongoMetadata {
                 read(directory, FormSelectorsReader.FILE_NAME, warnings, FormSelectorsReader::read);
         List<EntityDiscussionThreadsReader.Document> discussionDocuments =
                 read(directory, EntityDiscussionThreadsReader.FILE_NAME, warnings, EntityDiscussionThreadsReader::read);
+        List<WatchesReader.Document> watchDocuments =
+                read(directory, WatchesReader.FILE_NAME, warnings, WatchesReader::read);
         return assemble(
                 projectDetails,
                 userDocuments,
@@ -86,6 +92,7 @@ public final class MongoMetadata {
                 formDocuments,
                 selectorDocuments,
                 discussionDocuments,
+                watchDocuments,
                 warnings);
     }
 
@@ -139,6 +146,10 @@ public final class MongoMetadata {
         return discussionThreads.getOrDefault(projectId, List.of());
     }
 
+    public List<Map<String, Object>> watches(String projectId) {
+        return watches.getOrDefault(projectId, List.of());
+    }
+
     public List<Map<String, Object>> users() {
         return users;
     }
@@ -175,6 +186,7 @@ public final class MongoMetadata {
             List<FormsReader.Document> formDocuments,
             List<FormSelectorsReader.Document> selectorDocuments,
             List<EntityDiscussionThreadsReader.Document> discussionDocuments,
+            List<WatchesReader.Document> watchDocuments,
             List<String> warnings) {
         Map<String, ProjectDetailsReader.Document> details =
                 firstByProject(projectDetails, ProjectDetailsReader.Document::projectId, "ProjectDetails", warnings);
@@ -195,6 +207,7 @@ public final class MongoMetadata {
                 forms,
                 selectorsByProject(selectorDocuments, forms, warnings),
                 discussionsByProject(discussionDocuments, warnings),
+                watchesByProject(watchDocuments, warnings),
                 users(userDocuments, warnings),
                 List.copyOf(warnings),
                 true);
@@ -221,6 +234,41 @@ public final class MongoMetadata {
             ordered.sort(Comparator.comparing(EntityDiscussionThreadsReader.Document::threadId));
             List<Map<String, Object>> lines = new ArrayList<>(ordered.size());
             for (EntityDiscussionThreadsReader.Document document : ordered) {
+                lines.add(Collections.unmodifiableMap(document.interchangeLine()));
+            }
+            result.put(projectId, List.copyOf(lines));
+        });
+        return Map.copyOf(result);
+    }
+
+    private static Map<String, List<Map<String, Object>>> watchesByProject(
+            List<WatchesReader.Document> documents, List<String> warnings) {
+        Map<String, LinkedHashMap<String, WatchesReader.Document>> byProject = new LinkedHashMap<>();
+        for (WatchesReader.Document document : documents) {
+            LinkedHashMap<String, WatchesReader.Document> projectWatches =
+                    byProject.computeIfAbsent(document.projectId(), ignored -> new LinkedHashMap<>());
+            String key = document.duplicateKey();
+            if (projectWatches.containsKey(key)) {
+                warnings.add("duplicate Watch for user '"
+                        + document.userId()
+                        + "' entity "
+                        + document.entity().type()
+                        + " "
+                        + document.entity().iri()
+                        + " on project "
+                        + document.projectId());
+                continue;
+            }
+            projectWatches.put(key, document);
+        }
+        Map<String, List<Map<String, Object>>> result = new LinkedHashMap<>();
+        byProject.forEach((projectId, projectWatches) -> {
+            List<WatchesReader.Document> ordered = new ArrayList<>(projectWatches.values());
+            ordered.sort(Comparator.comparing(WatchesReader.Document::userId)
+                    .thenComparing(document -> document.entity().iri())
+                    .thenComparing(document -> document.entity().type()));
+            List<Map<String, Object>> lines = new ArrayList<>(ordered.size());
+            for (WatchesReader.Document document : ordered) {
                 lines.add(Collections.unmodifiableMap(document.interchangeLine()));
             }
             result.put(projectId, List.copyOf(lines));
