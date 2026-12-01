@@ -2,14 +2,13 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 200 张卡：完成 170，进行中 0，阻塞 0，挂起 2，取消 5，待办 23。
+共 200 张卡：完成 171，进行中 0，阻塞 0，挂起 2，取消 5，待办 22。
 
 ## 现在可以开工的卡（按本地文件计算）
 
 - [P6-30](P6/P6-30-web-delete-user.md) Web 端：用户管理页删除用户，并标出已删除的用户
 - [P6-42](P6/P6-42-web-typescript-7-evaluation.md) Web 端：评估 TypeScript 7（原生编译器）与 vue-tsc、typescript-eslint 的兼容性，能升则升，不能升则记录阻塞点
 - [P6-59](P6/P6-59-instances-write-api.md) 实例库服务：REST 批量写入（调用方时间戳、规则校验、单租户）
-- [P6-88](P6/P6-88-watch-outbox-notify.md) 关注通知 outbox 消费者：按修订匹配关注并登记邮件投递
 - [P6-89](P6/P6-89-web-watches.md) Web：实体右键菜单关注对话框与「我的关注」页面
 - [P6-90](P6/P6-90-watches-migrator-export.md) 迁移工具：导出 Mongo Watches 到交换包
 - [P6-92](P6/P6-92-tag-schema.md) 标签：project_tag / entity_tag 表结构（V14）、JDBC 仓储与 Modulith tag 模块壳
@@ -241,7 +240,7 @@
 | [P6-85](P6/P6-85-watch-permissions.md) | 访问控制：CAN_VIEW 增加 WATCH_CHANGES | wp-app/access | app-security | S | 完成 | P6-45、P6-75、P6-77 |
 | [P6-86](P6/P6-86-watch-api.md) | 关注 REST：按实体 get/set、列出当前用户关注（OpenAPI） | wp-app/watch | app-service | M | 完成 | P6-45、P6-84、P6-85、P6-77 |
 | [P6-87](P6/P6-87-mail-dispatcher.md) | 邮件投递线程：spring-boot-starter-mail、SMTP 配置与认领/重试发送 | wp-app/integration | app-service | M | 完成 | P6-45、P6-83 |
-| [P6-88](P6/P6-88-watch-outbox-notify.md) | 关注通知 outbox 消费者：按修订匹配关注并登记邮件投递 | wp-app/watch | app-service | M | 待办（可开工） | P6-45、P6-84、P6-83、P6-21 |
+| [P6-88](P6/P6-88-watch-outbox-notify.md) | 关注通知 outbox 消费者：按修订匹配关注并登记邮件投递 | wp-app/watch | app-service | M | 完成 | P6-45、P6-84、P6-83、P6-21 |
 | [P6-89](P6/P6-89-web-watches.md) | Web：实体右键菜单关注对话框与「我的关注」页面 | wp-web | web | M | 待办（可开工） | P6-45、P6-86 |
 | [P6-90](P6/P6-90-watches-migrator-export.md) | 迁移工具：导出 Mongo Watches 到交换包 | wp-legacy-migrator | migrator | S | 待办（可开工） | P6-45、P6-84、P6-81 |
 | [P6-91](P6/P6-91-watches-migration-import.md) | 后端：导入交换包中的 Watches | wp-app/migration | app-service | S | 待办 | P6-45、P6-84、P6-90 |
