@@ -2,14 +2,13 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 200 张卡：完成 164，进行中 0，阻塞 0，挂起 2，取消 5，待办 29。
+共 200 张卡：完成 165，进行中 0，阻塞 0，挂起 2，取消 5，待办 28。
 
 ## 现在可以开工的卡（按本地文件计算）
 
 - [P6-30](P6/P6-30-web-delete-user.md) Web 端：用户管理页删除用户，并标出已删除的用户
 - [P6-42](P6/P6-42-web-typescript-7-evaluation.md) Web 端：评估 TypeScript 7（原生编译器）与 vue-tsc、typescript-eslint 的兼容性，能升则升，不能升则记录阻塞点
 - [P6-59](P6/P6-59-instances-write-api.md) 实例库服务：REST 批量写入（调用方时间戳、规则校验、单租户）
-- [P6-81](P6/P6-81-discussions-migration-import.md) 后端：导入迁移包中的实体讨论线程
 - [P6-83](P6/P6-83-mail-delivery.md) 邮件投递登记：mail_deliveries（V12）、MailEnqueue 与 MailProperties
 - [P6-85](P6/P6-85-watch-permissions.md) 访问控制：CAN_VIEW 增加 WATCH_CHANGES
 - [P11-01](P11/P11-01-admin-user-test-isolation.md) 后端测试：AdminUserManagementTest 与其它测试类的数据隔离，修复 main 上 Java CI 的失败
@@ -232,7 +231,7 @@
 | [P6-78](P6/P6-78-web-discussions.md) | Web 端：实体讨论面板与讨论事件的 applyProjectEvent 处理 | wp-web | web | M | 完成 | P6-77 |
 | [P6-79](P6/P6-79-discussion-merge-transfer.md) | 后端：合并实体（DELETE）后将讨论线程转移到目标实体 | wp-app/discussion | app-service | S | 完成 | P6-74、P6-24 |
 | [P6-80](P6/P6-80-discussions-migrator-export.md) | 迁移工具：从 Mongo 导出 EntityDiscussionThreads 到迁移包 | wp-legacy-migrator | migrator | M | 完成 | P6-74 |
-| [P6-81](P6/P6-81-discussions-migration-import.md) | 后端：导入迁移包中的实体讨论线程 | wp-app/migration | app-service | M | 待办（可开工） | P6-74、P6-80、P6-82 |
+| [P6-81](P6/P6-81-discussions-migration-import.md) | 后端：导入迁移包中的实体讨论线程 | wp-app/migration | app-service | M | 完成 | P6-74、P6-80、P6-82 |
 | [P6-82](P6/P6-82-comment-renderer.md) | 讨论：服务端 CommentRenderer（CommonMark + 提及 span + HTML 消毒） | wp-app/discussion | app-service | S | 完成 | P6-74 |
 | [P6-83](P6/P6-83-mail-delivery.md) | 邮件投递登记：mail_deliveries（V12）、MailEnqueue 与 MailProperties | wp-app/integration | db | S | 待办（可开工） | P6-45、P6-74 |
 | [P6-84](P6/P6-84-watch-schema.md) | 关注：entity_watch 表结构（V13）、JDBC 仓储与 Modulith watch 模块壳 | wp-app/watch | db | M | 待办 | P6-45、P6-83 |

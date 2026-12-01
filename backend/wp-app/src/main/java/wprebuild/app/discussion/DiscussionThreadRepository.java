@@ -19,6 +19,12 @@ public interface DiscussionThreadRepository {
     /** Inserts the thread and its comments (positions must be unique within the thread). */
     void saveThread(DiscussionThread thread);
 
+    /**
+     * Deletes every thread for the project (comments cascade). Used by migration import replace /
+     * clear-then-write.
+     */
+    void deleteByProject(ProjectId projectId);
+
     void addComment(DiscussionComment comment);
 
     void updateComment(DiscussionComment comment);

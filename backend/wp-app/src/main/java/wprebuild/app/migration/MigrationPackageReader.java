@@ -34,7 +34,8 @@ import wprebuild.kernel.id.RevisionNumber;
 import wprebuild.kernel.id.UserId;
 
 /**
- * Reads a migration package and checks IC-1 through IC-6, plus IC-9 when forms files are present.
+ * Reads a migration package and checks IC-1 through IC-6, plus IC-9 / IC-10 when those files are
+ * present.
  *
  * <p>Change lines are decoded with {@link OfnLines#decodeLine}. Import IRIs are not fetched.
  * Checksum names must be bare file names, and every hashed file must stay inside the package.
@@ -146,6 +147,8 @@ public final class MigrationPackageReader {
         checkChangeCount(projectDir, manifest, draft, failures);
         ProjectMetadata metadata = MigrationMetadataReader.project(manifest, where, failures);
         Optional<ImportedForms> forms = FormsMigrationReader.read(root, projectDir, failures);
+        Optional<List<ImportedDiscussionThread>> discussions =
+                DiscussionsMigrationReader.read(root, projectDir, failures);
         if (failures.size() != before || !draft.complete()) {
             return Optional.empty();
         }
@@ -164,7 +167,8 @@ public final class MigrationPackageReader {
                 draft.revisions(),
                 projectDir.resolve(HEAD),
                 metadata,
-                forms));
+                forms,
+                discussions));
     }
 
     private void checkChecksums(Path root, Path projectDir, List<MigrationFailure> failures) {
@@ -188,12 +192,21 @@ public final class MigrationPackageReader {
                 failures.add(new MigrationFailure("IC-1", location(projectDir, name), "missing from SHA256SUMS"));
             }
         }
-        // Pre-P6-71 packages omit forms files; require them in SHA256SUMS only when present on disk.
+        // Pre-P6-71 / P6-80 packages omit optional files; require them in SHA256SUMS only when present.
         for (String name : FormsMigrationReader.FORMS_FILES) {
             Path file = projectDir.resolve(name);
             if (Files.isRegularFile(file) && contained(root, file) && !listed.containsKey(name)) {
                 failures.add(new MigrationFailure("IC-1", location(projectDir, name), "missing from SHA256SUMS"));
             }
+        }
+        Path discussions = projectDir.resolve(DiscussionsMigrationReader.DISCUSSION_THREADS);
+        if (Files.isRegularFile(discussions)
+                && contained(root, discussions)
+                && !listed.containsKey(DiscussionsMigrationReader.DISCUSSION_THREADS)) {
+            failures.add(new MigrationFailure(
+                    "IC-1",
+                    location(projectDir, DiscussionsMigrationReader.DISCUSSION_THREADS),
+                    "missing from SHA256SUMS"));
         }
     }
 

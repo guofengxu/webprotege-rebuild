@@ -16,6 +16,7 @@ import org.semanticweb.owlapi.model.IRI;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import wprebuild.app.access.ProjectRole;
+import wprebuild.app.discussion.DiscussionStatus;
 import wprebuild.kernel.change.DeclareOntology;
 import wprebuild.kernel.change.OntologyChange;
 import wprebuild.kernel.change.OntologyKey;
@@ -127,7 +128,48 @@ record ImportedForms(List<ImportedForm> forms, List<ImportedFormSelector> select
     }
 }
 
-/** One project directory after IC-1 through IC-6 (and IC-9 when forms files are present). */
+/** One {@code discussion-threads.jsonl} comment after IC-10 shape checks (package HTML ignored). */
+record ImportedDiscussionComment(
+        UUID commentId, String createdBy, Instant createdAt, Optional<Instant> updatedAt, String body, int position) {
+
+    ImportedDiscussionComment {
+        Objects.requireNonNull(commentId, "commentId");
+        if (createdBy == null || createdBy.isBlank()) {
+            throw new IllegalArgumentException("createdBy must not be blank");
+        }
+        Objects.requireNonNull(createdAt, "createdAt");
+        Objects.requireNonNull(updatedAt, "updatedAt");
+        if (body == null || body.isBlank()) {
+            throw new IllegalArgumentException("body must not be blank");
+        }
+        if (position < 0) {
+            throw new IllegalArgumentException("position must be non-negative");
+        }
+    }
+}
+
+/** One {@code discussion-threads.jsonl} thread after IC-10 shape checks. */
+record ImportedDiscussionThread(
+        UUID threadId,
+        String entityIri,
+        String entityType,
+        DiscussionStatus status,
+        List<ImportedDiscussionComment> comments) {
+
+    ImportedDiscussionThread {
+        Objects.requireNonNull(threadId, "threadId");
+        if (entityIri == null || entityIri.isBlank()) {
+            throw new IllegalArgumentException("entityIri must not be blank");
+        }
+        if (entityType == null || entityType.isBlank()) {
+            throw new IllegalArgumentException("entityType must not be blank");
+        }
+        Objects.requireNonNull(status, "status");
+        comments = List.copyOf(Objects.requireNonNull(comments, "comments"));
+    }
+}
+
+/** One project directory after IC-1 through IC-6 (and IC-9 / IC-10 when those files are present). */
 record MigrationProject(
         ProjectId projectId,
         String location,
@@ -143,7 +185,8 @@ record MigrationProject(
         List<MigrationRevision> revisions,
         Path headFile,
         ProjectMetadata metadata,
-        Optional<ImportedForms> forms) {
+        Optional<ImportedForms> forms,
+        Optional<List<ImportedDiscussionThread>> discussions) {
 
     MigrationProject {
         Objects.requireNonNull(projectId, "projectId");
@@ -160,9 +203,11 @@ record MigrationProject(
         Objects.requireNonNull(headFile, "headFile");
         metadata = Objects.requireNonNull(metadata, "metadata");
         forms = Objects.requireNonNull(forms, "forms");
+        Objects.requireNonNull(discussions, "discussions");
+        discussions = discussions.map(list -> List.copyOf(Objects.requireNonNull(list, "discussions list")));
     }
 
-    /** Usernames cited by the manifest or the revision log. Blank manifest fields are omitted. */
+    /** Usernames cited by the manifest, revision log, or discussion comments. */
     List<String> userNames() {
         Set<String> names = new LinkedHashSet<>();
         addUser(names, owner);
@@ -171,6 +216,13 @@ record MigrationProject(
         for (MigrationRevision revision : revisions) {
             names.add(revision.user().value());
         }
+        discussions.ifPresent(threads -> {
+            for (ImportedDiscussionThread thread : threads) {
+                for (ImportedDiscussionComment comment : thread.comments()) {
+                    names.add(comment.createdBy());
+                }
+            }
+        });
         return List.copyOf(names);
     }
 

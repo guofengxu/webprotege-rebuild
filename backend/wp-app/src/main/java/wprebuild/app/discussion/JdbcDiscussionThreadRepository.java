@@ -120,6 +120,15 @@ public class JdbcDiscussionThreadRepository implements DiscussionThreadRepositor
     }
 
     @Override
+    public void deleteByProject(ProjectId projectId) {
+        Objects.requireNonNull(projectId, "project id");
+        // Comments cascade via FK on thread delete.
+        jdbc.sql("delete from entity_discussion_thread where project_id = ?")
+                .param(projectId.value())
+                .update();
+    }
+
+    @Override
     public void addComment(DiscussionComment comment) {
         Objects.requireNonNull(comment, "comment");
         insertComment(comment, comment.threadId());
