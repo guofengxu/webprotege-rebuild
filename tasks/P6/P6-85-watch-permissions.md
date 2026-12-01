@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: app-security
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-45, P6-75, P6-77]
 ---
 
@@ -45,10 +45,18 @@ depends_on: [P6-45, P6-75, P6-77]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 关注 REST、Handler
+
+## 执行记录
+- 日期：2026-12-01
+- 分支：feature/p6-85-watch-permissions
+- 测试：2026-12-01T11:33:23+08:00 通过（3 项）
+- 实际改动：Added project-scoped WATCH_CHANGES to Action and ProjectRole.CAN_VIEW (higher roles inherit). Updated BS10 matrix, permissions/me OpenAPI enum, @wp/api-types, and OpenApiResponseSchemasTest.
+- 偏差：无
+- 审查：java-reviewer, security-reviewer

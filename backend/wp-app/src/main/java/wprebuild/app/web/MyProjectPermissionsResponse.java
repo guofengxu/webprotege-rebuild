@@ -31,6 +31,7 @@ public record MyProjectPermissionsResponse(
                                     "VIEW_PROJECT",
                                     "VIEW_CHANGES",
                                     "DOWNLOAD_PROJECT",
+                                    "WATCH_CHANGES",
                                     "VIEW_OBJECT_COMMENT",
                                     "CREATE_OBJECT_COMMENT",
                                     "EDIT_OWN_OBJECT_COMMENT",

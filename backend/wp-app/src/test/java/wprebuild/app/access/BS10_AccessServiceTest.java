@@ -28,7 +28,7 @@ import wprebuild.kernel.id.UserId;
 class BS10_AccessServiceTest {
 
     private static final Set<Action> VIEW =
-            EnumSet.of(Action.VIEW_PROJECT, Action.VIEW_CHANGES, Action.DOWNLOAD_PROJECT);
+            EnumSet.of(Action.VIEW_PROJECT, Action.VIEW_CHANGES, Action.DOWNLOAD_PROJECT, Action.WATCH_CHANGES);
 
     private static final Set<Action> COMMENT = including(
             VIEW,
