@@ -77,6 +77,15 @@ export const queryKeys = {
   commentedEntities(id: string, page: number, size: number) {
     return [...queryKeys.commentedEntitiesAll(id), page, size] as const;
   },
+  watchesAll(id: string) {
+    return [...queryKeys.project(id), "watches"] as const;
+  },
+  myWatches(id: string) {
+    return [...queryKeys.watchesAll(id), "mine"] as const;
+  },
+  entityWatch(id: string, entityType: string, iri: string) {
+    return [...queryKeys.watchesAll(id), "entity", entityType, iri] as const;
+  },
   settings(id: string, key: string) {
     return [...queryKeys.project(id), "settings", key] as const;
   },

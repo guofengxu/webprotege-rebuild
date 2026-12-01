@@ -19,3 +19,8 @@ test("zh-CN and en-US catalogs have the same top-level keys", () => {
     Object.keys(loadLocaleMessages("zh-CN")).sort(),
   );
 });
+
+test("watches messages are in both catalogs", () => {
+  expect(loadLocaleMessages("zh-CN")).toHaveProperty("watches");
+  expect(loadLocaleMessages("en-US")).toHaveProperty("watches");
+});

@@ -17,6 +17,7 @@ import {
   type WorkspaceKind,
 } from "@/features/workspace/hierarchyKinds";
 import { useWorkspaceRoute } from "@/features/workspace/useWorkspaceRoute";
+import WatchDialog from "@/features/watches/WatchDialog.vue";
 import { ApiError, problemMessage } from "@/shared/api/problem";
 import { useDeleteEntities } from "./api";
 import CreateEntitiesDialog from "./CreateEntitiesDialog.vue";
@@ -49,6 +50,7 @@ const createIndividualPermission = permission("CREATE_INDIVIDUAL");
 const deleteClassPermission = permission("DELETE_CLASS");
 const deletePropertyPermission = permission("DELETE_PROPERTY");
 const deleteIndividualPermission = permission("DELETE_INDIVIDUAL");
+const watchPermission = permission("WATCH_CHANGES");
 
 const dropdownRef = ref<{
   handleOpen: () => void;
@@ -64,13 +66,20 @@ const createParent = ref<{ iri: string; label: string } | undefined>(
   undefined,
 );
 const createEntityType = ref(kindToEntityType(props.kind));
+const watchOpen = ref(false);
+const watchTarget = ref<{
+  iri: string;
+  entityType: string;
+  displayName: string;
+} | null>(null);
 
-type MenuCommand = "create" | "delete";
+type MenuCommand = "create" | "delete" | "watch";
 
 type MenuItem = {
   readonly command: MenuCommand;
   readonly label: string;
   readonly disabled: boolean;
+  readonly description?: string;
 };
 
 const menuItems = computed((): MenuItem[] => {
@@ -83,19 +92,16 @@ const menuItems = computed((): MenuItem[] => {
   const items: MenuItem[] = [];
   if (props.kind === "individual" && target.source === "tree") {
     pushMenuItem(items, "create", t("entities.createIndividual"), createState);
-    return items;
-  }
-  if (props.kind === "individual" && target.source === "individual-row") {
+  } else if (props.kind === "individual" && target.source === "individual-row") {
     pushMenuItem(items, "delete", t("entities.delete"), deleteState);
-    return items;
-  }
-  if (props.kind === "class") {
+  } else if (props.kind === "class") {
     pushMenuItem(items, "create", t("entities.createChildClass"), createState);
     pushMenuItem(items, "delete", t("entities.delete"), deleteState);
-    return items;
+  } else {
+    pushMenuItem(items, "create", t("entities.createChildProperty"), createState);
+    pushMenuItem(items, "delete", t("entities.delete"), deleteState);
   }
-  pushMenuItem(items, "create", t("entities.createChildProperty"), createState);
-  pushMenuItem(items, "delete", t("entities.delete"), deleteState);
+  pushWatchItem(items);
   return items;
 });
 
@@ -141,6 +147,17 @@ function pushMenuItem(
   });
 }
 
+function pushWatchItem(items: MenuItem[]): void {
+  const allowed = watchPermission.value === "allowed";
+  items.push({
+    command: "watch",
+    label: t("watches.menuItem"),
+    disabled: !allowed,
+    description:
+      watchPermission.value === "denied" ? t("watches.forbidden") : undefined,
+  });
+}
+
 watch(
   () => props.target,
   async (target) => {
@@ -175,7 +192,7 @@ onBeforeUnmount(() => {
 function menuItemElements(): HTMLElement[] {
   return Array.from(
     document.body.querySelectorAll<HTMLElement>(".el-dropdown-menu__item"),
-  ).filter((item) => item.getAttribute("aria-disabled") !== "true");
+  );
 }
 
 function focusMenuItem(index: number): void {
@@ -227,8 +244,13 @@ function onDocumentKeydown(event: KeyboardEvent): void {
     if (current < 0) {
       return;
     }
+    const item = items[current];
+    if (item?.getAttribute("aria-disabled") === "true") {
+      event.preventDefault();
+      return;
+    }
     event.preventDefault();
-    items[current]?.click();
+    item?.click();
   }
 }
 
@@ -249,7 +271,23 @@ async function onCommand(command: string | number | object): Promise<void> {
   }
   if (command === "delete") {
     await runDelete(target.node);
+    return;
   }
+  if (command === "watch") {
+    openWatch(target);
+  }
+}
+
+function openWatch(target: ContextMenuTarget): void {
+  if (watchPermission.value !== "allowed") {
+    return;
+  }
+  watchTarget.value = {
+    iri: target.node.iri,
+    entityType: target.node.entityType,
+    displayName: target.node.displayName,
+  };
+  watchOpen.value = true;
 }
 
 function openCreate(target: ContextMenuTarget): void {
@@ -314,6 +352,8 @@ async function runDelete(node: EntityNode): Promise<void> {
           :key="item.command"
           :command="item.command"
           :disabled="item.disabled"
+          :title="item.description"
+          :aria-description="item.description"
         >
           {{ item.label }}
         </el-dropdown-item>
@@ -326,6 +366,14 @@ async function runDelete(node: EntityNode): Promise<void> {
     :project-id="projectId"
     :entity-type="createEntityType"
     :parent="createParent"
+  />
+
+  <WatchDialog
+    v-model="watchOpen"
+    :project-id="projectId"
+    :entity="watchTarget?.iri ?? ''"
+    :entity-type="watchTarget?.entityType ?? 'CLASS'"
+    :display-name="watchTarget?.displayName ?? ''"
   />
 </template>
 
