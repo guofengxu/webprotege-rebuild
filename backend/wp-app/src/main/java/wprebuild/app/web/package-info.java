@@ -13,6 +13,7 @@
             "events",
             "migration",
             "projection",
-            "integration"
+            "integration",
+            "watch"
         })
 package wprebuild.app.web;
