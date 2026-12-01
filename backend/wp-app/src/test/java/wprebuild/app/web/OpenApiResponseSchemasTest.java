@@ -279,6 +279,19 @@ class OpenApiResponseSchemasTest {
     }
 
     @Test
+    void my_project_permissions_actions_include_watch_changes() throws Exception {
+        JsonNode spec = fetchLiveSpec();
+        JsonNode actionsEnum = schema(spec, "MyProjectPermissionsResponse")
+                .path("properties")
+                .path("actions")
+                .path("items")
+                .path("enum");
+        List<String> actions = texts(actionsEnum);
+        assertThat(actions).contains("WATCH_CHANGES");
+        assertThat(actions.indexOf("WATCH_CHANGES")).isEqualTo(actions.indexOf("DOWNLOAD_PROJECT") + 1);
+    }
+
+    @Test
     void admin_user_delete_documents_deleted_at() throws Exception {
         JsonNode spec = fetchLiveSpec();
         assertThat(schema(spec, "AdminUserResponse").path("properties").propertyNames())

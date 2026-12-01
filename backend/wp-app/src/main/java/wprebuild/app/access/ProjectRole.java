@@ -7,7 +7,7 @@ import java.util.Set;
 
 /** BS-10 project roles. Each role includes every action of the role declared before it. */
 public enum ProjectRole {
-    CAN_VIEW(Action.VIEW_PROJECT, Action.VIEW_CHANGES, Action.DOWNLOAD_PROJECT),
+    CAN_VIEW(Action.VIEW_PROJECT, Action.VIEW_CHANGES, Action.DOWNLOAD_PROJECT, Action.WATCH_CHANGES),
     CAN_COMMENT(
             CAN_VIEW,
             Action.VIEW_OBJECT_COMMENT,

@@ -8,6 +8,8 @@ public enum Action {
     VIEW_PROJECT(true),
     VIEW_CHANGES(true),
     DOWNLOAD_PROJECT(true),
+    /** BS-10 / BS-21: read and write entity watches. */
+    WATCH_CHANGES(true),
     /** BS-10 / BS-19: read entity discussion threads and commented-entity lists. */
     VIEW_OBJECT_COMMENT(true),
     /** BS-10 / BS-19: create a thread or append a comment. */
