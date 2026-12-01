@@ -16,11 +16,12 @@
       forms.jsonl                  表单描述符（P6-71；导出始终写入，无数据则为空文件）
       form-selectors.jsonl         表单选择器（P6-71；导出始终写入，无数据则为空文件）
       discussion-threads.jsonl     实体讨论线程（P6-80；导出始终写入，无数据则为空文件）
-      SHA256SUMS                   以上文件的 SHA-256（含 forms / form-selectors / discussion-threads）
+      watches.jsonl                实体关注（P6-90；导出始终写入，无数据则为空文件）
+      SHA256SUMS                   以上文件的 SHA-256（含 forms / form-selectors / discussion-threads / watches）
   migration-report.json            迁移报告：成功 / 失败项目、警告、表单条数、讨论线程条数
 ```
 
-`formatVersion` 仍为 **1**（不升版）。旧包若缺少 `forms.jsonl` / `form-selectors.jsonl`，由消费者（P6-72）按“无表单”兼容；缺少 `discussion-threads.jsonl` 时由消费者（P6-81）按“无讨论”兼容。生产者（本工具）始终写出这些文件。
+`formatVersion` 仍为 **1**（不升版）。旧包若缺少 `forms.jsonl` / `form-selectors.jsonl`，由消费者（P6-72）按“无表单”兼容；缺少 `discussion-threads.jsonl` 时由消费者（P6-81）按“无讨论”兼容；缺少 `watches.jsonl` 时由消费者（P6-91）按“无关注”兼容。生产者（本工具）始终写出这些文件。
 
 ## 2. `users.json`
 
@@ -141,12 +142,36 @@
 - **`rendered_body` 一律**用 P6-82 `CommentRenderer` 对 `body` 重渲并消毒后写入；忽略源文件中的旧 `renderedBody`（旧库未消毒，禁止原样信任）。
 - 系统迁移路径，不经用户讨论权限；不发讨论域事件；不改修订日志。
 
-## 7. 校验规则（P2、P3-10 都要实现）
+## 7. `watches.jsonl`（P6-90）
+
+每行一个关注对象，按 `userId`、`entityIri`、`entityType` 升序。字段对齐旧 Morphia 集合 `Watches`，但实体展平为与 P6-84 `entity_watch` 相同的列名：
+
+```json
+{"userId":"alice","entityIri":"http://example.org/AminoAcid","entityType":"Class","watchType":"ENTITY"}
+```
+
+| 字段 | Morphia / Mongo | 说明 |
+|---|---|---|
+| （不写 `projectId`） | `projectId` | 已由目录 `projects/<projectId>/` 表示 |
+| `userId` | `userId`（Morphia `UserId` 存用户名字符串） | 非空 |
+| `entityIri` | `entity.iri` | 非空 IRI 字符串 |
+| `entityType` | `entity.type` | OWL API `EntityType.getName()`：`Class`、`ObjectProperty`、`DataProperty`、`AnnotationProperty`、`NamedIndividual`、`Datatype` |
+| `watchType` | `type` | `ENTITY` / `BRANCH` |
+
+同一用户对同一实体至多一条（后出现的重复键写入 `migration-report.json` 警告并跳过，保留先出现的记录）。不导出 Morphia 自动 `_id`。
+
+**消费者（wp-app / P6-91）行为：**
+
+- 文件缺失 → 跳过关注步骤（兼容旧包）；空文件视为零关注。
+- 若存在：非法 `watchType` / 缺字段 / 匿名个体 / `entityType` 不在上表 / IRI 非法 / 用户不在 `users` 表 → **警告、跳过该行并计数，整文件不失败**（比生产者 IC-11 宽松）。
+- 写入时按唯一键 `(project_id, user_id, entity_iri, entity_type)` upsert；系统迁移路径，不经 `WATCH_CHANGES`；不发项目事件；不改修订日志。
+
+## 8. 校验规则（P2、P3-10 都要实现）
 
 
 | 编号 | 规则 |
 |---|---|
-| IC-1 | `SHA256SUMS` 与文件内容一致（新包覆盖 `forms.jsonl` / `form-selectors.jsonl` / `discussion-threads.jsonl`） |
+| IC-1 | `SHA256SUMS` 与文件内容一致（新包覆盖 `forms.jsonl` / `form-selectors.jsonl` / `discussion-threads.jsonl` / `watches.jsonl`） |
 | IC-2 | `formatVersion == 1` |
 | IC-3 | 修订号连续，且 `stats.headRevision` 等于最后一行的 `rev` |
 | IC-4 | 所有变更的条数之和等于 `stats.changeCount` |
@@ -156,5 +181,6 @@
 | IC-8 | 每个本体中各类公理（按 `AxiomType`）的数量，与 `head.ofn-lines.gz` 中的统计一致；不一致时报告差异最大的前 20 个公理类型 |
 | IC-9 | 若存在表单二文件：二者须同时存在；每行 `formId` 为 UUID；`forms.jsonl` 有整数 `ordinal` 与对象 `formDescriptor`；`form-selectors.jsonl` 有对象 `criteria`。二者皆缺视为旧包（跳过本条）。生产者还要求选择器 `formId` 出现在 `forms.jsonl`；消费者对孤儿选择器警告并跳过（见上） |
 | IC-10 | 若存在 `discussion-threads.jsonl`：每行有 UUID `threadId`、对象 `entity`（`type` 为 OWL `EntityType.getName()`、非空 `iri`）、`status` 为 `OPEN`/`CLOSED`、数组 `comments`；每条评论有 UUID `id`、非空 `createdBy`/`body`、整数 `createdAt`，可选整数或 `null` 的 `updatedAt`，以及字符串或 `null` 的 `renderedBody`。文件缺失视为旧包（跳过本条） |
+| IC-11 | 若存在 `watches.jsonl`：每行有非空 `userId`、非空 `entityIri`、`entityType` 为 OWL `EntityType.getName()`、`watchType` 为 `ENTITY`/`BRANCH`；(userId, entityIri, entityType) 不重复。文件缺失视为旧包（跳过本条）。生产者按此失败；消费者对非法行警告并跳过（见上） |
 
 `head.ofn-lines.gz` 由迁移工具在 OWL API 4 下重放全部修订后输出（P2-05），它是 IC-7、IC-8 的比对基准。

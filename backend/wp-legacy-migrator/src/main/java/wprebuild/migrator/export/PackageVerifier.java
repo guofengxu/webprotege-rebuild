@@ -20,14 +20,15 @@ import java.util.stream.Stream;
 import org.semanticweb.owlapi.model.IRI;
 
 /**
- * Checks IC-1 through IC-6, IC-9 (forms), and IC-10 (discussion threads) for every project in a
- * migration package.
+ * Checks IC-1 through IC-6, IC-9 (forms), IC-10 (discussion threads), and IC-11 (watches) for every
+ * project in a migration package.
  */
 public final class PackageVerifier {
 
-    private static final Set<String> DISCUSSION_ENTITY_TYPES =
+    private static final Set<String> OWL_ENTITY_TYPES =
             Set.of("Class", "ObjectProperty", "DataProperty", "AnnotationProperty", "NamedIndividual", "Datatype");
     private static final Set<String> DISCUSSION_STATUSES = Set.of("OPEN", "CLOSED");
+    private static final Set<String> WATCH_TYPES = Set.of("ENTITY", "BRANCH");
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
@@ -83,6 +84,7 @@ public final class PackageVerifier {
         checkChangeLines(failures, projectDir, manifest, revisions);
         checkForms(failures, projectDir);
         checkDiscussions(failures, projectDir);
+        checkWatches(failures, projectDir);
     }
 
     private static void checkDiscussions(List<Failure> failures, Path projectDir) {
@@ -117,7 +119,7 @@ public final class PackageVerifier {
             failures.add(new Failure("IC-10", where, "entity must be an object"));
         } else {
             String type = text(entity.get("type"));
-            if (type == null || !DISCUSSION_ENTITY_TYPES.contains(type)) {
+            if (type == null || !OWL_ENTITY_TYPES.contains(type)) {
                 failures.add(new Failure("IC-10", where, "entity.type must be an OWL EntityType.getName() value"));
             }
             if (text(entity.get("iri")) == null) {
@@ -136,6 +138,52 @@ public final class PackageVerifier {
         Set<String> commentIds = new HashSet<>();
         for (int index = 0; index < comments.size(); index++) {
             checkDiscussionComment(failures, where, commentIds, comments.get(index), index);
+        }
+    }
+
+    private static void checkWatches(List<Failure> failures, Path projectDir) {
+        Path file = projectDir.resolve(PackageFiles.WATCHES);
+        if (!Files.isRegularFile(file)) {
+            // Pre-P6-90 packages omit the file; P6-91 imports treat that as no watches.
+            return;
+        }
+        List<JsonNode> watches = readJsonlObjects(failures, projectDir, PackageFiles.WATCHES, "IC-11");
+        if (watches == null) {
+            return;
+        }
+        Set<String> keys = new HashSet<>();
+        for (int index = 0; index < watches.size(); index++) {
+            checkWatchLine(failures, projectDir, keys, watches.get(index), index + 1);
+        }
+    }
+
+    private static void checkWatchLine(
+            List<Failure> failures, Path projectDir, Set<String> keys, JsonNode line, int lineNumber) {
+        String where = location(projectDir, PackageFiles.WATCHES) + ":line " + lineNumber;
+        String userId = text(line.get("userId"));
+        if (userId == null) {
+            failures.add(new Failure("IC-11", where, "userId must be a non-blank string"));
+        }
+        String entityIri = text(line.get("entityIri"));
+        if (entityIri == null) {
+            failures.add(new Failure("IC-11", where, "entityIri must be a non-blank string"));
+        }
+        String entityType = text(line.get("entityType"));
+        if (entityType == null || !OWL_ENTITY_TYPES.contains(entityType)) {
+            failures.add(new Failure("IC-11", where, "entityType must be an OWL EntityType.getName() value"));
+        }
+        String watchType = text(line.get("watchType"));
+        if (watchType == null || !WATCH_TYPES.contains(watchType)) {
+            failures.add(new Failure("IC-11", where, "watchType must be ENTITY or BRANCH"));
+        }
+        if (userId != null && entityIri != null && entityType != null) {
+            String key = userId + '\0' + entityIri + '\0' + entityType;
+            if (!keys.add(key)) {
+                failures.add(new Failure(
+                        "IC-11",
+                        where,
+                        "duplicate watch for user " + userId + " entity " + entityType + " " + entityIri));
+            }
         }
     }
 

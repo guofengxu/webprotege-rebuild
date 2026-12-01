@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: migrator
 ecc_extra: [rea]
-status: todo
+status: done
 depends_on: [P6-45, P6-84, P6-81]
 ---
 
@@ -47,10 +47,18 @@ depends_on: [P6-45, P6-84, P6-81]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 后端导入（P6-91）
+
+## 执行记录
+- 日期：2026-12-01
+- 分支：feature/p6-90-watches-migrator-export
+- 测试：2026-12-01T20:58:31+08:00 通过（3 项）
+- 实际改动：从 Mongo Watches 导出到 projects/<id>/watches.jsonl（始终写文件，可空）；展平 Morphia 字段；SHA256SUMS 与 IC-11；不升 formatVersion。
+- 偏差：无
+- 审查：java-reviewer, silent-failure-hunter
