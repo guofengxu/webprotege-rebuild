@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-45, P6-84, P6-85, P6-77]
 ---
 
@@ -47,10 +47,18 @@ depends_on: [P6-45, P6-84, P6-85, P6-77]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 项目事件（关注不发事件）、邮件匹配、Web UI、迁移
+
+## 执行记录
+- 日期：2026-12-01
+- 分支：feature/p6-86-watch-api
+- 测试：2026-12-01T12:21:11+08:00 通过（3 项）
+- 实际改动：登录用户可 get/set/list 自己对命名实体的关注；命令总线校验 WATCH_CHANGES；写路径不发 Spring/项目事件；OpenAPI 与 @wp/api-types 已更新。AuthFlowTest.emptyUsers 在删 projects 前先清 entity_watch。
+- 偏差：生产 Java 新文件约 650 行加仓储方法，超过 size M 的 400 行指引，但卡片产出要求命令、Handler、Controller 与 OpenAPI，未再拆卡。审查仅 LOW 未改代码。
+- 审查：java-reviewer, code-reviewer

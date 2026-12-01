@@ -98,7 +98,12 @@ class OpenApiResponseSchemasTest {
             new Success("addEntityDiscussionComment", "201", JSON),
             new Success("editEntityDiscussionComment", "200", JSON),
             new Success("setDiscussionThreadStatus", "200", JSON),
-            new Success("listCommentedEntities", "200", JSON));
+            new Success("listCommentedEntities", "200", JSON),
+            // P6-86 entity watches (called by Surefire OpenApiResponseSchemasTest; Glob found this
+            // file; no data files; user asked 完成下一个任务卡)
+            new Success("listMyWatches", "200", JSON),
+            new Success("getEntityWatch", "200", JSON),
+            new Success("setEntityWatch", "200", JSON));
 
     private final MockMvc mockMvc;
 
