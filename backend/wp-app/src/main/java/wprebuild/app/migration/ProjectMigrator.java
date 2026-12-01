@@ -29,6 +29,7 @@ import wprebuild.app.form.FormDescriptorWrite;
 import wprebuild.app.form.FormSelectorRepository;
 import wprebuild.app.project.ProjectDetails;
 import wprebuild.app.project.ProjectRepository;
+import wprebuild.app.watch.WatchRepository;
 import wprebuild.kernel.change.DeclareOntology;
 import wprebuild.kernel.change.OntologyChange;
 import wprebuild.kernel.change.OntologyKey;
@@ -42,7 +43,8 @@ import wprebuild.kernel.revision.RevisionLog;
  * Writes a migration package straight into {@link RevisionLog}. The legacy log is authoritative, so
  * this does not go through {@code ChangePipeline}. IC-7 or IC-8 failure rolls the project back.
  * Forms (P6-72) are written via form repositories without {@code EDIT_FORMS}. Discussions (P6-81)
- * re-render comment bodies with {@link CommentRenderer} and never trust package HTML.
+ * re-render comment bodies with {@link CommentRenderer} and never trust package HTML. Watches
+ * (P6-91) upsert after users exist; illegal rows are skipped with warnings.
  */
 @Service
 public class ProjectMigrator {
@@ -69,6 +71,8 @@ public class ProjectMigrator {
 
     private final DiscussionThreadRepository discussionThreads;
 
+    private final WatchRepository watchRepository;
+
     private final CommentRenderer commentRenderer;
 
     private final JdbcClient jdbc;
@@ -85,6 +89,7 @@ public class ProjectMigrator {
             FormDescriptorRepository formDescriptors,
             FormSelectorRepository formSelectors,
             DiscussionThreadRepository discussionThreads,
+            WatchRepository watchRepository,
             CommentRenderer commentRenderer,
             JdbcClient jdbc,
             PlatformTransactionManager transactions) {
@@ -97,6 +102,7 @@ public class ProjectMigrator {
         this.formDescriptors = Objects.requireNonNull(formDescriptors, "formDescriptors");
         this.formSelectors = Objects.requireNonNull(formSelectors, "formSelectors");
         this.discussionThreads = Objects.requireNonNull(discussionThreads, "discussionThreads");
+        this.watchRepository = Objects.requireNonNull(watchRepository, "watchRepository");
         this.commentRenderer = Objects.requireNonNull(commentRenderer, "commentRenderer");
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
         this.transactions = new TransactionTemplate(Objects.requireNonNull(transactions, "transactions"));
@@ -166,6 +172,7 @@ public class ProjectMigrator {
         List<String> warnings = writeMetadata(project);
         warnings.addAll(writeForms(project));
         writeDiscussions(project);
+        warnings.addAll(writeWatches(project));
         return new Stored(history.size(), created, warnings);
     }
 
@@ -306,6 +313,40 @@ public class ProjectMigrator {
         }
     }
 
+    /**
+     * System migration path: upserts watches after users exist. Skipped when the file is absent
+     * (pre-P6-90). Illegal rows and missing users are warnings; the file does not fail.
+     */
+    private List<String> writeWatches(MigrationProject project) {
+        Optional<ImportedWatches> payload = project.watches();
+        if (payload.isEmpty()) {
+            return List.of();
+        }
+        ImportedWatches imported = payload.get();
+        List<String> warnings = new ArrayList<>(imported.skippedWarnings());
+        int skipped = imported.skippedWarnings().size();
+        for (ImportedWatch watch : imported.watches()) {
+            UserId userId = new UserId(watch.userId());
+            if (users.findById(userId).isEmpty()) {
+                warnings.add(project.location()
+                        + "/"
+                        + WatchesMigrationReader.WATCHES
+                        + ": user "
+                        + watch.userId()
+                        + " is not in users table");
+                skipped++;
+                continue;
+            }
+            watchRepository.upsert(
+                    project.projectId(), userId, watch.entityIri(), watch.entityType(), watch.watchType());
+        }
+        if (skipped > 0) {
+            warnings.add(project.location() + "/" + WatchesMigrationReader.WATCHES + ": skipped " + skipped
+                    + " watch line(s)");
+        }
+        return warnings;
+    }
+
     private void insertSetting(ProjectId projectId, String key, String json) {
         int stored =
                 jdbc.sql("""
@@ -426,6 +467,9 @@ public class ProjectMigrator {
     }
 
     private void deleteProject(ProjectId projectId) {
+        jdbc.sql("delete from entity_watch where project_id = ?")
+                .param(projectId.value())
+                .update();
         discussionThreads.deleteByProject(projectId);
         jdbc.sql("delete from outbox where project_id = ?")
                 .param(projectId.value())

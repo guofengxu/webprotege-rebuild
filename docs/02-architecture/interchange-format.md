@@ -162,9 +162,9 @@
 
 **消费者（wp-app / P6-91）行为：**
 
-- 文件缺失 → 跳过关注步骤（兼容旧包）；空文件视为零关注。
-- 若存在：非法 `watchType` / 缺字段 / 匿名个体 / `entityType` 不在上表 / IRI 非法 / 用户不在 `users` 表 → **警告、跳过该行并计数，整文件不失败**（比生产者 IC-11 宽松）。
-- 写入时按唯一键 `(project_id, user_id, entity_iri, entity_type)` upsert；系统迁移路径，不经 `WATCH_CHANGES`；不发项目事件；不改修订日志。
+- 文件缺失 → 跳过关注步骤（兼容旧包）；空文件视为零关注，导入成功。
+- 若存在：损坏 JSON / 非法 `watchType` / 缺字段 / 匿名个体（`entityIri` 以 `_:` 开头）/ `entityType` 不在上表 / IRI 非法（非绝对 IRI）/ 用户不在 `users` 表（在用户与项目导入**之后**检查，不为此创建账户）→ **警告、跳过该行并计数，整文件不失败**（比生产者 IC-11 宽松）。文件存在时仍须列入 `SHA256SUMS`（IC-1）。
+- 写入时按唯一键 `(project_id, user_id, entity_iri, entity_type)` upsert（重复导入幂等，后写覆盖 `watchType`）；系统迁移路径，不经 `WATCH_CHANGES`；不发项目事件；不改修订日志。
 
 ## 8. 校验规则（P2、P3-10 都要实现）
 

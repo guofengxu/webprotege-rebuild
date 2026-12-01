@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: app-service
 ecc_extra: [rea]
-status: todo
+status: done
 depends_on: [P6-45, P6-84, P6-90]
 ---
 
@@ -44,10 +44,18 @@ depends_on: [P6-45, P6-84, P6-90]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 导出工具；邮件；Web
+
+## 执行记录
+- 日期：2026-12-01
+- 分支：feature/p6-91-watches-migration-import
+- 测试：2026-12-01T22:21:11+08:00 通过（3 项）
+- 实际改动：导入 watches.jsonl：用户与项目之后 upsert；非法行警告跳过并计数；缺文件兼容旧包；空文件与二次导入幂等。审查后补 sibling 测试的 entity_watch 清理。
+- 偏差：无
+- 审查：java-reviewer, code-reviewer

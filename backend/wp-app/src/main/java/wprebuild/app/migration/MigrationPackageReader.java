@@ -149,6 +149,7 @@ public final class MigrationPackageReader {
         Optional<ImportedForms> forms = FormsMigrationReader.read(root, projectDir, failures);
         Optional<List<ImportedDiscussionThread>> discussions =
                 DiscussionsMigrationReader.read(root, projectDir, failures);
+        Optional<ImportedWatches> watches = WatchesMigrationReader.read(root, projectDir);
         if (failures.size() != before || !draft.complete()) {
             return Optional.empty();
         }
@@ -168,7 +169,8 @@ public final class MigrationPackageReader {
                 projectDir.resolve(HEAD),
                 metadata,
                 forms,
-                discussions));
+                discussions,
+                watches));
     }
 
     private void checkChecksums(Path root, Path projectDir, List<MigrationFailure> failures) {
@@ -207,6 +209,13 @@ public final class MigrationPackageReader {
                     "IC-1",
                     location(projectDir, DiscussionsMigrationReader.DISCUSSION_THREADS),
                     "missing from SHA256SUMS"));
+        }
+        Path watches = projectDir.resolve(WatchesMigrationReader.WATCHES);
+        if (Files.isRegularFile(watches)
+                && contained(root, watches)
+                && !listed.containsKey(WatchesMigrationReader.WATCHES)) {
+            failures.add(new MigrationFailure(
+                    "IC-1", location(projectDir, WatchesMigrationReader.WATCHES), "missing from SHA256SUMS"));
         }
     }
 
