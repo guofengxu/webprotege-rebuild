@@ -9,6 +9,8 @@ import { renderWithProviders } from "@/shared/testing/renderWithProviders";
 import EntityContextMenu, {
   type ContextMenuTarget,
 } from "./EntityContextMenu.vue";
+import watchesEn from "@/features/watches/locales/en-US";
+import watchesZh from "@/features/watches/locales/zh-CN";
 import entitiesEn from "./locales/en-US";
 import entitiesZh from "./locales/zh-CN";
 
@@ -18,8 +20,10 @@ const VIEW_ACTIONS = [
   "DOWNLOAD_PROJECT",
 ] as const;
 
+const WATCH_ACTIONS = [...VIEW_ACTIONS, "WATCH_CHANGES"] as const;
+
 const EDIT_ACTIONS = [
-  ...VIEW_ACTIONS,
+  ...WATCH_ACTIONS,
   "EDIT_ONTOLOGY",
   "EDIT_ONTOLOGY_ANNOTATIONS",
   "CREATE_CLASS",
@@ -53,6 +57,9 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   localStorage.removeItem("wp.locale");
+  document.body
+    .querySelectorAll(".el-overlay, .el-dropdown__popper, .el-popper")
+    .forEach((node) => node.remove());
 });
 
 test("right-click class node shows 新建子类", async () => {
@@ -149,7 +156,59 @@ test("CAN_VIEW hides create and delete menu items", async () => {
 
   expect(findMenuItem("新建子类")).toBeNull();
   expect(findMenuItem("删除")).toBeNull();
-  expect(target.value).toBeNull();
+  const watch = findMenuItem("关注…");
+  expect(watch).not.toBeNull();
+  expect(watch!.getAttribute("aria-disabled")).toBe("true");
+  expect(watch!.getAttribute("title")).toBe("没有设置关注的权限");
+  watch!.focus();
+  expect(document.activeElement).toBe(watch);
+  expect(target.value).not.toBeNull();
+  wrapper.unmount();
+});
+
+test("WATCH_CHANGES enables the 关注… menu item", async () => {
+  const { wrapper, openMenu } = await mountMenu("class", undefined, {
+    "GET /api/projects/{id}/permissions/me": () => ({
+      json: {
+        projectId: "p1",
+        role: "CAN_VIEW",
+        systemAdmin: false,
+        actions: [...WATCH_ACTIONS],
+      },
+    }),
+  });
+  await openMenu({
+    node: CLASS_NODE,
+    clientX: 120,
+    clientY: 80,
+    source: "tree",
+  });
+  await flushPromises();
+
+  const watch = findMenuItem("关注…");
+  expect(watch).not.toBeNull();
+  expect(watch!.getAttribute("aria-disabled")).not.toBe("true");
+  wrapper.unmount();
+});
+
+test("clicking 关注… opens the watch dialog for the entity", async () => {
+  const { wrapper, openMenu } = await mountMenu("class");
+  await openMenu({
+    node: CLASS_NODE,
+    clientX: 120,
+    clientY: 80,
+    source: "tree",
+  });
+  await flushPromises();
+
+  const watch = findMenuItem("关注…");
+  expect(watch).not.toBeNull();
+  watch!.click();
+  await flushPromises();
+  await nextTick();
+
+  expect(document.body.textContent ?? "").toContain("设置关注");
+  expect(document.body.textContent ?? "").toContain("Pizza");
   wrapper.unmount();
 });
 
@@ -189,6 +248,10 @@ test("pending permissions disable menu items", async () => {
   expect(remove).not.toBeNull();
   expect(create!.getAttribute("aria-disabled")).toBe("true");
   expect(remove!.getAttribute("aria-disabled")).toBe("true");
+  const watch = findMenuItem("关注…");
+  expect(watch).not.toBeNull();
+  expect(watch!.getAttribute("aria-disabled")).toBe("true");
+  expect(watch!.getAttribute("title")).toBeNull();
 
   for (let attempt = 0; attempt < 20 && resolveResponse === undefined; attempt += 1) {
     await flushPromises();
@@ -268,6 +331,14 @@ async function mountMenu(
           actions: [...EDIT_ACTIONS],
         },
       }),
+      "GET /api/projects/{projectId}/watches/entity": (req) => ({
+        json: {
+          entity: req.query.get("entity") ?? CLASS_NODE.iri,
+          entityType: req.query.get("entityType") ?? "CLASS",
+          displayName: CLASS_NODE.displayName,
+          watchType: null,
+        },
+      }),
       ...handlers,
     },
     routes: [
@@ -299,6 +370,8 @@ function mergeEntitiesLocales(wrapper: VueWrapper): void {
   const i18n = resolveI18n(wrapper);
   i18n.global.mergeLocaleMessage("zh-CN", entitiesZh);
   i18n.global.mergeLocaleMessage("en-US", entitiesEn);
+  i18n.global.mergeLocaleMessage("zh-CN", watchesZh);
+  i18n.global.mergeLocaleMessage("en-US", watchesEn);
 }
 
 function resolveI18n(wrapper: VueWrapper): {

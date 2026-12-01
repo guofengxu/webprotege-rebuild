@@ -41,6 +41,9 @@ test("project data keys start with project(id)", () => {
     queryKeys.entityThreads(id, iri, "CLASS"),
     queryKeys.commentedEntitiesAll(id),
     queryKeys.commentedEntities(id, 0, 20),
+    queryKeys.watchesAll(id),
+    queryKeys.myWatches(id),
+    queryKeys.entityWatch(id, "CLASS", iri),
     queryKeys.settings(id, "prefixes"),
     queryKeys.members(id),
     queryKeys.memberCandidates(id, "ada"),
@@ -83,6 +86,26 @@ test("discussion keys nest under discussionsAll", () => {
   expect(queryKeys.commentedEntities(id, 0, 20)).not.toEqual(
     queryKeys.commentedEntities(id, 1, 20),
   );
+});
+
+test("watch keys nest under watchesAll", () => {
+  expect(queryKeys.watchesAll(id)).toEqual([...queryKeys.project(id), "watches"]);
+  expectPrefix(queryKeys.myWatches(id), queryKeys.watchesAll(id));
+  expect(queryKeys.myWatches(id)).toEqual([...queryKeys.watchesAll(id), "mine"]);
+  expectPrefix(queryKeys.entityWatch(id, "CLASS", iri), queryKeys.watchesAll(id));
+  expect(queryKeys.entityWatch(id, "CLASS", iri)).toEqual([
+    ...queryKeys.watchesAll(id),
+    "entity",
+    "CLASS",
+    iri,
+  ]);
+  expect(queryKeys.entityWatch(id, "CLASS", iri)).not.toEqual(
+    queryKeys.entityWatch(id, "NAMED_INDIVIDUAL", iri),
+  );
+  expect(queryKeys.entityWatch(id, "CLASS", iri)).not.toEqual(
+    queryKeys.entityWatch(id, "CLASS", "http://example.org/Other"),
+  );
+  expect(queryKeys.myWatches(id)).not.toEqual(queryKeys.myWatches("other"));
 });
 
 test("webhooks keys nest list under project and deliveries under list", () => {
