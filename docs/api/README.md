@@ -12,6 +12,34 @@ Outbox → Kafka revision publishing (topic, message format, at-least-once) is d
 
 Instance-store HTTP service (`wp-instances-app`) authentication and ops notes are in [`instances.md`](instances.md).
 
+## Mail
+
+Outbound mail is queued in `mail_deliveries` (`MailEnqueue`) and sent by `MailDispatcher` (P6-87 / BS-22). SMTP is configured only through `wp.mail.*`; `spring.mail.*` auto-configuration is disabled.
+
+### Configuration (`wp.mail.*`)
+
+| Property | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `false` | Master switch |
+| `host` | — | SMTP host; blank disables sending |
+| `port` | `587` | SMTP port |
+| `username` | — | SMTP auth user (optional) |
+| `password` | — | SMTP password from environment only; never logged or written to repository config files |
+| `starttls` | `true` | Enable SMTP STARTTLS |
+| `from` | — | Single envelope From |
+| `link-base-url` | — | Used by business mail to build links (trailing `/` stripped) |
+| `poll-interval` | `1s` | Dispatcher poll period |
+| `lease` | `60s` | Claim lease; expired claims can be retried |
+| `max-attempts` | `8` | Give up after this many send attempts |
+| `backoff.initial` | `1s` | First retry delay |
+| `backoff.max` | `1h` | Cap for exponential backoff `min(initial × 2^(attempts-1), max)` |
+
+When `enabled=false` or `host` is empty, enqueue records `SKIPPED` (and sets `finished_at`); the send bean and dispatcher thread are not started. Outbox consumers must not block on mail being off.
+
+### At-least-once
+
+Each row has a single `To`. A delivery may be sent more than once if the process crashes after SMTP success but before the row is marked `SUCCEEDED`, or if the lease expires during a slow send. Failed sends retry until `max-attempts`, then become `FAILED` with `last_error`. `SKIPPED` rows are never sent. Logs and `MailProperties.toString()` omit the SMTP password.
+
 ## Generate TypeScript types
 
 Frontend packages must not hand-write request or response types (ADR-008). Point `openapi-typescript` 7.x at this snapshot:

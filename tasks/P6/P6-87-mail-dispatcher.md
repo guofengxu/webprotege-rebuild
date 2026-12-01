@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [security]
-status: todo
+status: done
 depends_on: [P6-45, P6-83]
 ---
 
@@ -50,10 +50,18 @@ depends_on: [P6-45, P6-83]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - `mail_deliveries` 表结构与 `MailEnqueue`（P6-83）；关注匹配与邮件正文（P6-88）；讨论邮件；历史行清理
+
+## 执行记录
+- 日期：2026-12-01
+- 分支：feature/p6-87-mail-dispatcher
+- 测试：2026-12-01T14:25:46+08:00 通过（3 项）
+- 实际改动：增加 spring-boot-starter-mail 与 MailDispatcher：按 wp.mail.* 构造 JavaMailSender，认领 PENDING 投递后在事务外发送，失败按指数退避直至放弃；口令不进日志与 toString。
+- 偏差：无
+- 审查：java-reviewer, code-reviewer, security-reviewer
