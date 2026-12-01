@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [concurrency, security]
-status: todo
+status: done
 depends_on: [P6-45, P6-84, P6-83, P6-21]
 ---
 
@@ -57,10 +57,18 @@ depends_on: [P6-45, P6-84, P6-83, P6-21]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - SMTP 发送与重试（P6-87）；邮件队列表结构（P6-83）；Web；讨论邮件；关注变更历史 API
+
+## 执行记录
+- 日期：2026-12-01
+- 分支：feature/p6-88-watch-outbox-notify
+- 测试：2026-12-01T15:32:13+08:00 通过（3 项）
+- 实际改动：Added WatchMatcher (ENTITY/BRANCH, individual types via referencingAxioms) and watch-mail OutboxConsumer: match under project read lock, enqueue one mail per recipient with HTML-escaped names and encoded entity links; lagging head retries or partial-acks; mail-off SKIPPED still confirms.
+- 偏差：无
+- 审查：java-reviewer, code-reviewer, silent-failure-hunter, security-reviewer
