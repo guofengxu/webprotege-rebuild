@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -59,6 +60,24 @@ public class JdbcWatchRepository implements WatchRepository {
                 .param(entityType)
                 .query(this::mapWatch)
                 .list());
+    }
+
+    @Override
+    public Optional<EntityWatch> findByUserAndEntity(
+            ProjectId projectId, UserId userId, String entityIri, String entityType) {
+        Objects.requireNonNull(projectId, "project id");
+        Objects.requireNonNull(userId, "user id");
+        Objects.requireNonNull(entityIri, "entity iri");
+        Objects.requireNonNull(entityType, "entity type");
+        return jdbc.sql(SELECT_COLUMNS + """
+                        where project_id = ? and user_id = ? and entity_iri = ? and entity_type = ?
+                        """)
+                .param(projectId.value())
+                .param(userId.value())
+                .param(entityIri)
+                .param(entityType)
+                .query(this::mapWatch)
+                .optional();
     }
 
     @Override
@@ -126,6 +145,27 @@ public class JdbcWatchRepository implements WatchRepository {
                         .param(entityIri)
                         .param(entityType)
                         .param(watchType.name())
+                        .update()
+                > 0;
+    }
+
+    @Override
+    public boolean deleteByUserAndEntity(ProjectId projectId, UserId userId, String entityIri, String entityType) {
+        Objects.requireNonNull(projectId, "project id");
+        Objects.requireNonNull(userId, "user id");
+        Objects.requireNonNull(entityIri, "entity iri");
+        Objects.requireNonNull(entityType, "entity type");
+        return jdbc.sql("""
+                        delete from entity_watch
+                        where project_id = ?
+                          and user_id = ?
+                          and entity_iri = ?
+                          and entity_type = ?
+                        """)
+                        .param(projectId.value())
+                        .param(userId.value())
+                        .param(entityIri)
+                        .param(entityType)
                         .update()
                 > 0;
     }

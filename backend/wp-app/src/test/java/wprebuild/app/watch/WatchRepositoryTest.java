@@ -108,6 +108,20 @@ class WatchRepositoryTest {
     }
 
     @Test
+    void find_and_delete_by_user_and_entity_ignore_watch_type() {
+        repository.upsert(projectId, userId, CLASS_IRI, CLASS_TYPE, WatchType.BRANCH);
+        assertThat(repository.findByUserAndEntity(projectId, userId, CLASS_IRI, CLASS_TYPE))
+                .map(EntityWatch::watchType)
+                .contains(WatchType.BRANCH);
+        assertThat(repository.deleteByUserAndEntity(projectId, userId, CLASS_IRI, CLASS_TYPE))
+                .isTrue();
+        assertThat(repository.findByUserAndEntity(projectId, userId, CLASS_IRI, CLASS_TYPE))
+                .isEmpty();
+        assertThat(repository.deleteByUserAndEntity(projectId, userId, CLASS_IRI, CLASS_TYPE))
+                .isFalse();
+    }
+
+    @Test
     void rejects_missing_user_as_foreign_key() {
         UserId missing = new UserId("missing-" + UUID.randomUUID());
         assertThatThrownBy(() -> repository.upsert(projectId, missing, CLASS_IRI, CLASS_TYPE, WatchType.ENTITY))
