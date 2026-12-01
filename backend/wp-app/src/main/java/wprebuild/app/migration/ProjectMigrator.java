@@ -20,6 +20,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import wprebuild.app.access.JdbcRoleAssignmentRepository;
 import wprebuild.app.access.UserService;
+import wprebuild.app.discussion.CommentRenderer;
+import wprebuild.app.discussion.DiscussionComment;
+import wprebuild.app.discussion.DiscussionThread;
+import wprebuild.app.discussion.DiscussionThreadRepository;
 import wprebuild.app.form.FormDescriptorRepository;
 import wprebuild.app.form.FormDescriptorWrite;
 import wprebuild.app.form.FormSelectorRepository;
@@ -37,7 +41,8 @@ import wprebuild.kernel.revision.RevisionLog;
 /**
  * Writes a migration package straight into {@link RevisionLog}. The legacy log is authoritative, so
  * this does not go through {@code ChangePipeline}. IC-7 or IC-8 failure rolls the project back.
- * Forms (P6-72) are written via form repositories without {@code EDIT_FORMS}.
+ * Forms (P6-72) are written via form repositories without {@code EDIT_FORMS}. Discussions (P6-81)
+ * re-render comment bodies with {@link CommentRenderer} and never trust package HTML.
  */
 @Service
 public class ProjectMigrator {
@@ -62,6 +67,10 @@ public class ProjectMigrator {
 
     private final FormSelectorRepository formSelectors;
 
+    private final DiscussionThreadRepository discussionThreads;
+
+    private final CommentRenderer commentRenderer;
+
     private final JdbcClient jdbc;
 
     private final TransactionTemplate transactions;
@@ -75,6 +84,8 @@ public class ProjectMigrator {
             LegacySettingsConverter settings,
             FormDescriptorRepository formDescriptors,
             FormSelectorRepository formSelectors,
+            DiscussionThreadRepository discussionThreads,
+            CommentRenderer commentRenderer,
             JdbcClient jdbc,
             PlatformTransactionManager transactions) {
         this.reader = Objects.requireNonNull(reader, "reader");
@@ -85,6 +96,8 @@ public class ProjectMigrator {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.formDescriptors = Objects.requireNonNull(formDescriptors, "formDescriptors");
         this.formSelectors = Objects.requireNonNull(formSelectors, "formSelectors");
+        this.discussionThreads = Objects.requireNonNull(discussionThreads, "discussionThreads");
+        this.commentRenderer = Objects.requireNonNull(commentRenderer, "commentRenderer");
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
         this.transactions = new TransactionTemplate(Objects.requireNonNull(transactions, "transactions"));
     }
@@ -152,6 +165,7 @@ public class ProjectMigrator {
         }
         List<String> warnings = writeMetadata(project);
         warnings.addAll(writeForms(project));
+        writeDiscussions(project);
         return new Stored(history.size(), created, warnings);
     }
 
@@ -255,6 +269,40 @@ public class ProjectMigrator {
             return FormCriteriaSupport.fullySupported(root);
         } catch (RuntimeException ex) {
             return false;
+        }
+    }
+
+    /**
+     * System migration path: clears and rewrites discussion tables from the package. Skipped when
+     * the file is absent (pre-P6-80). Always re-renders {@code body} with {@link CommentRenderer}.
+     */
+    private void writeDiscussions(MigrationProject project) {
+        Optional<List<ImportedDiscussionThread>> payload = project.discussions();
+        if (payload.isEmpty()) {
+            return;
+        }
+        discussionThreads.deleteByProject(project.projectId());
+        for (ImportedDiscussionThread imported : payload.get()) {
+            List<DiscussionComment> comments =
+                    new ArrayList<>(imported.comments().size());
+            for (ImportedDiscussionComment comment : imported.comments()) {
+                comments.add(new DiscussionComment(
+                        comment.commentId(),
+                        imported.threadId(),
+                        new UserId(comment.createdBy()),
+                        comment.createdAt(),
+                        comment.updatedAt(),
+                        comment.body(),
+                        commentRenderer.render(comment.body()),
+                        comment.position()));
+            }
+            discussionThreads.saveThread(new DiscussionThread(
+                    imported.threadId(),
+                    project.projectId(),
+                    imported.entityIri(),
+                    imported.entityType(),
+                    imported.status(),
+                    comments));
         }
     }
 
@@ -378,6 +426,7 @@ public class ProjectMigrator {
     }
 
     private void deleteProject(ProjectId projectId) {
+        discussionThreads.deleteByProject(projectId);
         jdbc.sql("delete from outbox where project_id = ?")
                 .param(projectId.value())
                 .update();

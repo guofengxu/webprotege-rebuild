@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [security]
-status: todo
+status: done
 depends_on: [P6-74, P6-80, P6-82]
 ---
 
@@ -46,10 +46,18 @@ depends_on: [P6-74, P6-80, P6-82]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 迁移工具导出、讨论 REST、Web
+
+## 执行记录
+- 日期：2026-11-30
+- 分支：feature/p6-81-discussions-migration-import
+- 测试：2026-11-30T22:09:43+08:00 通过（3 项）
+- 实际改动：导入 discussion-threads.jsonl：IC-10 校验、CommentRenderer 重渲消毒写入、缺文件兼容旧包；更新 interchange 消费者说明与 DiscussionsImportTest。
+- 偏差：无
+- 审查：java-reviewer, code-reviewer, security-reviewer
