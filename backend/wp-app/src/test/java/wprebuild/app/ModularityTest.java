@@ -34,9 +34,13 @@ class ModularityTest {
             Map.entry(
                     "migration",
                     new ModuleDeclaration(
-                            false, "bus", "ontology", "project", "access", "shared", "form", "discussion")),
+                            false, "bus", "ontology", "project", "access", "shared", "form", "discussion", "watch")),
             Map.entry("projection", new ModuleDeclaration(false, "ontology", "revision", "bus", "access", "shared")),
             Map.entry("integration", new ModuleDeclaration(false, "bus", "access", "revision", "shared")),
+            Map.entry(
+                    "watch",
+                    new ModuleDeclaration(
+                            false, "bus", "access", "shared", "project", "revision", "ontology", "integration")),
             Map.entry(
                     "web",
                     new ModuleDeclaration(
@@ -53,7 +57,8 @@ class ModularityTest {
                             "events",
                             "migration",
                             "projection",
-                            "integration")));
+                            "integration",
+                            "watch")));
 
     private static final ApplicationModules MODULES = ApplicationModules.of(WpApplication.class);
 
