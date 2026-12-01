@@ -182,6 +182,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-kafka</artifactId>
         </dependency>
+        <!-- P6-87: SMTP send for mail_deliveries. Version from Spring Boot BOM. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
         <!-- P6-82: Markdown render for discussion comments (BS-19). -->
         <dependency>
             <groupId>org.commonmark</groupId>

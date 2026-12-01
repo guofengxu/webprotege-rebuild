@@ -130,7 +130,8 @@ class MailEnqueueTest {
 
     private MailEnqueue mail(boolean enabled, String host) {
         return new MailEnqueue(
-                repository, new MailProperties(enabled, host, "noreply@example.org", "https://example.org/wp/"));
+                repository,
+                MailProperties.enqueueOnly(enabled, host, "noreply@example.org", "https://example.org/wp/"));
     }
 
     private static String newKey() {
