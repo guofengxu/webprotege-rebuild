@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-46, P6-92, P6-93]
 ---
 
@@ -48,10 +48,18 @@ depends_on: [P6-46, P6-92, P6-93]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - SSE 翻译、EntityNode 填充、Web UI、迁移、MatchingEngine
+
+## 执行记录
+- 日期：2026-12-02
+- 分支：feature/p6-94-tag-api
+- 测试：2026-12-02T17:41:57+08:00 通过（3 项）
+- 实际改动：在 tag 模块增加项目标签目录与实体显式标签的命令/Handler，web 层 REST 挂到项目下；整表替换剥离并发出 after-commit 域事件；更新 OpenAPI 与 api-types。
+- 偏差：生产 Java 约 1003 行超过 size M 的 400 行指引，卡片要求命令/Handler/Controller/OpenAPI 未再拆卡。审查 MEDIUM（剥离事件 N+1、跨项目 tagId 与 from/to 空 UUID 仍可能 500）未改，审查结论为 APPROVE。
+- 审查：java-reviewer, code-reviewer

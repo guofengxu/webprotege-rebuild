@@ -256,6 +256,8 @@ class AuthFlowTest {
         jdbc.sql("delete from role_assignments").update();
         jdbc.sql("delete from outbox").update();
         jdbc.sql("delete from entity_watch").update();
+        jdbc.sql("delete from entity_tag").update();
+        jdbc.sql("delete from project_tag").update();
         jdbc.sql("delete from projects").update();
         jdbc.sql("delete from api_keys").update();
         jdbc.sql("delete from rotated_refresh_tokens").update();
