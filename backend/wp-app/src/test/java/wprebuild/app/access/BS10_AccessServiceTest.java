@@ -35,7 +35,8 @@ class BS10_AccessServiceTest {
             Action.VIEW_OBJECT_COMMENT,
             Action.CREATE_OBJECT_COMMENT,
             Action.EDIT_OWN_OBJECT_COMMENT,
-            Action.SET_OBJECT_COMMENT_STATUS);
+            Action.SET_OBJECT_COMMENT_STATUS,
+            Action.EDIT_ENTITY_TAGS);
 
     private static final Set<Action> EDIT = including(
             COMMENT,
@@ -59,7 +60,8 @@ class BS10_AccessServiceTest {
             Action.MOVE_ANY_PROJECT_TO_TRASH,
             Action.UPLOAD_AND_MERGE,
             Action.UPLOAD_AND_MERGE_ADDITIONS,
-            Action.EDIT_FORMS);
+            Action.EDIT_FORMS,
+            Action.EDIT_PROJECT_TAGS);
 
     private static final Set<Action> CREATOR = EnumSet.of(Action.CREATE_EMPTY_PROJECT, Action.UPLOAD_PROJECT);
 

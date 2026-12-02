@@ -297,6 +297,20 @@ class OpenApiResponseSchemasTest {
     }
 
     @Test
+    void my_project_permissions_actions_include_tag_actions() throws Exception {
+        JsonNode spec = fetchLiveSpec();
+        JsonNode actionsEnum = schema(spec, "MyProjectPermissionsResponse")
+                .path("properties")
+                .path("actions")
+                .path("items")
+                .path("enum");
+        List<String> actions = texts(actionsEnum);
+        assertThat(actions).contains("EDIT_ENTITY_TAGS", "EDIT_PROJECT_TAGS");
+        assertThat(actions.indexOf("EDIT_ENTITY_TAGS")).isEqualTo(actions.indexOf("SET_OBJECT_COMMENT_STATUS") + 1);
+        assertThat(actions.indexOf("EDIT_PROJECT_TAGS")).isEqualTo(actions.indexOf("EDIT_FORMS") + 1);
+    }
+
+    @Test
     void admin_user_delete_documents_deleted_at() throws Exception {
         JsonNode spec = fetchLiveSpec();
         assertThat(schema(spec, "AdminUserResponse").path("properties").propertyNames())
