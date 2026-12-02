@@ -13,7 +13,8 @@ public enum ProjectRole {
             Action.VIEW_OBJECT_COMMENT,
             Action.CREATE_OBJECT_COMMENT,
             Action.EDIT_OWN_OBJECT_COMMENT,
-            Action.SET_OBJECT_COMMENT_STATUS),
+            Action.SET_OBJECT_COMMENT_STATUS,
+            Action.EDIT_ENTITY_TAGS),
     CAN_EDIT(
             CAN_COMMENT,
             Action.EDIT_ONTOLOGY,
@@ -35,7 +36,8 @@ public enum ProjectRole {
             Action.MOVE_ANY_PROJECT_TO_TRASH,
             Action.UPLOAD_AND_MERGE,
             Action.UPLOAD_AND_MERGE_ADDITIONS,
-            Action.EDIT_FORMS);
+            Action.EDIT_FORMS,
+            Action.EDIT_PROJECT_TAGS);
 
     private final Set<Action> actions;
 

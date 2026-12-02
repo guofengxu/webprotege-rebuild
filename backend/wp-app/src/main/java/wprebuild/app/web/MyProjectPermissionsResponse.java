@@ -36,6 +36,7 @@ public record MyProjectPermissionsResponse(
                                     "CREATE_OBJECT_COMMENT",
                                     "EDIT_OWN_OBJECT_COMMENT",
                                     "SET_OBJECT_COMMENT_STATUS",
+                                    "EDIT_ENTITY_TAGS",
                                     "EDIT_ONTOLOGY",
                                     "EDIT_ONTOLOGY_ANNOTATIONS",
                                     "CREATE_CLASS",
@@ -53,7 +54,8 @@ public record MyProjectPermissionsResponse(
                                     "MOVE_ANY_PROJECT_TO_TRASH",
                                     "UPLOAD_AND_MERGE",
                                     "UPLOAD_AND_MERGE_ADDITIONS",
-                                    "EDIT_FORMS"
+                                    "EDIT_FORMS",
+                                    "EDIT_PROJECT_TAGS"
                                 }))
         List<Action> actions) {
 

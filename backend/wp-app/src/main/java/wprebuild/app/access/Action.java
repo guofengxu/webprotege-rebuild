@@ -18,6 +18,8 @@ public enum Action {
     EDIT_OWN_OBJECT_COMMENT(true),
     /** BS-10 / BS-19: open or close a discussion thread. */
     SET_OBJECT_COMMENT_STATUS(true),
+    /** BS-10 / BS-23: replace the explicit tag set on an entity. */
+    EDIT_ENTITY_TAGS(true),
     EDIT_ONTOLOGY(true),
     EDIT_ONTOLOGY_ANNOTATIONS(true),
     CREATE_CLASS(true),
@@ -40,6 +42,8 @@ public enum Action {
     UPLOAD_AND_MERGE_ADDITIONS(true),
     /** BS-10 / BS-16: create, update, or delete form descriptors and selectors. */
     EDIT_FORMS(true),
+    /** BS-10 / BS-23: replace the project tag catalogue. */
+    EDIT_PROJECT_TAGS(true),
     CREATE_EMPTY_PROJECT(false),
     UPLOAD_PROJECT(false),
     CREATE_ACCOUNT(false),
