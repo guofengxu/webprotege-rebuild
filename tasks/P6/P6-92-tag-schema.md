@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: db
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-46, P6-84]
 ---
 
@@ -49,10 +49,18 @@ depends_on: [P6-46, P6-84]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - REST / OpenAPI、权限动作、事件、Web、迁移导入导出、MatchingEngine
+
+## 执行记录
+- 日期：2026-12-01
+- 分支：feature/p6-92-tag-schema
+- 测试：2026-12-01T23:23:00+08:00 通过（3 项）
+- 实际改动：Flyway V14 增加 project_tag / entity_tag；JDBC 仓储支持目录整表替换剥离与实体差分读写；Modulith 新增封闭模块 tag。
+- 偏差：无
+- 审查：database-reviewer, java-reviewer
