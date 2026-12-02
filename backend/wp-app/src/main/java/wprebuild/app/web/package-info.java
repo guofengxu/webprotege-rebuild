@@ -14,6 +14,7 @@
             "migration",
             "projection",
             "integration",
-            "watch"
+            "watch",
+            "tag"
         })
 package wprebuild.app.web;

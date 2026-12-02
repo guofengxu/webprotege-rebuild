@@ -30,17 +30,28 @@ class ModularityTest {
             Map.entry("search", new ModuleDeclaration(false, "bus", "ontology", "ontology :: dto", "access", "shared")),
             Map.entry(
                     "events",
-                    new ModuleDeclaration(false, "bus", "ontology", "access", "shared", "project", "discussion")),
+                    new ModuleDeclaration(
+                            false, "bus", "ontology", "access", "shared", "project", "discussion", "tag")),
             Map.entry(
                     "migration",
                     new ModuleDeclaration(
-                            false, "bus", "ontology", "project", "access", "shared", "form", "discussion", "watch")),
+                            false,
+                            "bus",
+                            "ontology",
+                            "project",
+                            "access",
+                            "shared",
+                            "form",
+                            "discussion",
+                            "watch",
+                            "tag")),
             Map.entry("projection", new ModuleDeclaration(false, "ontology", "revision", "bus", "access", "shared")),
             Map.entry("integration", new ModuleDeclaration(false, "bus", "access", "revision", "shared")),
             Map.entry(
                     "watch",
                     new ModuleDeclaration(
                             false, "bus", "access", "shared", "project", "revision", "ontology", "integration")),
+            Map.entry("tag", new ModuleDeclaration(false, "bus", "access", "shared")),
             Map.entry(
                     "web",
                     new ModuleDeclaration(
@@ -58,7 +69,8 @@ class ModularityTest {
                             "migration",
                             "projection",
                             "integration",
-                            "watch")));
+                            "watch",
+                            "tag")));
 
     private static final ApplicationModules MODULES = ApplicationModules.of(WpApplication.class);
 

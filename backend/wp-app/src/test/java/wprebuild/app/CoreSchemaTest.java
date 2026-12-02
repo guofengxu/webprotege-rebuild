@@ -35,7 +35,9 @@ class CoreSchemaTest {
             Map.entry("entity_discussion_thread", List.of("thread_id")),
             Map.entry("entity_discussion_comment", List.of("comment_id")),
             Map.entry("mail_deliveries", List.of("delivery_id")),
-            Map.entry("entity_watch", List.of("project_id", "user_id", "entity_iri", "entity_type")));
+            Map.entry("entity_watch", List.of("project_id", "user_id", "entity_iri", "entity_type")),
+            Map.entry("project_tag", List.of("tag_id")),
+            Map.entry("entity_tag", List.of("project_id", "entity_iri", "entity_type", "tag_id")));
 
     private final JdbcClient jdbcClient;
 
