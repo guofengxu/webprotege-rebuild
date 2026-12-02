@@ -103,7 +103,13 @@ class OpenApiResponseSchemasTest {
             // file; no data files; user asked 完成下一个任务卡)
             new Success("listMyWatches", "200", JSON),
             new Success("getEntityWatch", "200", JSON),
-            new Success("setEntityWatch", "200", JSON));
+            new Success("setEntityWatch", "200", JSON),
+            // P6-94 project and entity tags (called by Surefire OpenApiResponseSchemasTest; Glob
+            // found this file; no data files; user asked 完成下一个任务卡)
+            new Success("getProjectTags", "200", JSON),
+            new Success("setProjectTags", "200", JSON),
+            new Success("getEntityTags", "200", JSON),
+            new Success("updateEntityTags", "200", JSON));
 
     private final MockMvc mockMvc;
 
