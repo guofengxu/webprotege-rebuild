@@ -199,6 +199,52 @@ record ImportedWatches(List<ImportedWatch> watches, List<String> skippedWarnings
     }
 }
 
+/** One {@code tags.jsonl} row after IC-12 shape checks. {@code criteriaJson} is opaque. */
+record ImportedTag(
+        UUID tagId, String label, String description, String color, String backgroundColor, String criteriaJson) {
+
+    ImportedTag {
+        Objects.requireNonNull(tagId, "tagId");
+        if (label == null || label.isBlank()) {
+            throw new IllegalArgumentException("label must not be blank");
+        }
+        Objects.requireNonNull(description, "description");
+        if (color == null || color.isBlank()) {
+            throw new IllegalArgumentException("color must not be blank");
+        }
+        if (backgroundColor == null || backgroundColor.isBlank()) {
+            throw new IllegalArgumentException("backgroundColor must not be blank");
+        }
+        Objects.requireNonNull(criteriaJson, "criteriaJson");
+    }
+}
+
+/** One {@code entity-tags.jsonl} row after IC-12 shape checks. */
+record ImportedEntityTags(String entityIri, String entityType, List<UUID> tagIds) {
+
+    ImportedEntityTags {
+        if (entityIri == null || entityIri.isBlank()) {
+            throw new IllegalArgumentException("entityIri must not be blank");
+        }
+        if (entityType == null || entityType.isBlank()) {
+            throw new IllegalArgumentException("entityType must not be blank");
+        }
+        tagIds = List.copyOf(Objects.requireNonNull(tagIds, "tagIds"));
+    }
+}
+
+/**
+ * Tags payload when both interchange files are present. Empty lists mean the package has no tags.
+ * Absent ({@link Optional#empty()}) means a pre-P6-98 package that omitted both files.
+ */
+record ImportedTags(List<ImportedTag> tags, List<ImportedEntityTags> entityTags) {
+
+    ImportedTags {
+        tags = List.copyOf(Objects.requireNonNull(tags, "tags"));
+        entityTags = List.copyOf(Objects.requireNonNull(entityTags, "entityTags"));
+    }
+}
+
 /** One project directory after IC-1 through IC-6 (and IC-9 / IC-10 when those files are present). */
 record MigrationProject(
         ProjectId projectId,
@@ -217,7 +263,8 @@ record MigrationProject(
         ProjectMetadata metadata,
         Optional<ImportedForms> forms,
         Optional<List<ImportedDiscussionThread>> discussions,
-        Optional<ImportedWatches> watches) {
+        Optional<ImportedWatches> watches,
+        Optional<ImportedTags> tags) {
 
     MigrationProject {
         Objects.requireNonNull(projectId, "projectId");
@@ -237,6 +284,7 @@ record MigrationProject(
         Objects.requireNonNull(discussions, "discussions");
         discussions = discussions.map(list -> List.copyOf(Objects.requireNonNull(list, "discussions list")));
         watches = Objects.requireNonNull(watches, "watches");
+        tags = Objects.requireNonNull(tags, "tags");
     }
 
     /** Usernames cited by the manifest, revision log, or discussion comments. */
