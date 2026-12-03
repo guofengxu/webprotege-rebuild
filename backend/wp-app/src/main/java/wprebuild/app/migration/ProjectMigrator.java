@@ -29,6 +29,9 @@ import wprebuild.app.form.FormDescriptorWrite;
 import wprebuild.app.form.FormSelectorRepository;
 import wprebuild.app.project.ProjectDetails;
 import wprebuild.app.project.ProjectRepository;
+import wprebuild.app.tag.EntityTagRepository;
+import wprebuild.app.tag.ProjectTagRepository;
+import wprebuild.app.tag.ProjectTagWrite;
 import wprebuild.app.watch.WatchRepository;
 import wprebuild.kernel.change.DeclareOntology;
 import wprebuild.kernel.change.OntologyChange;
@@ -44,7 +47,8 @@ import wprebuild.kernel.revision.RevisionLog;
  * this does not go through {@code ChangePipeline}. IC-7 or IC-8 failure rolls the project back.
  * Forms (P6-72) are written via form repositories without {@code EDIT_FORMS}. Discussions (P6-81)
  * re-render comment bodies with {@link CommentRenderer} and never trust package HTML. Watches
- * (P6-91) upsert after users exist; illegal rows are skipped with warnings.
+ * (P6-91) upsert after users exist; illegal rows are skipped with warnings. Tags (P6-99) replace
+ * the catalogue and explicit entity tags without MatchingEngine or tag domain events.
  */
 @Service
 public class ProjectMigrator {
@@ -73,6 +77,10 @@ public class ProjectMigrator {
 
     private final WatchRepository watchRepository;
 
+    private final ProjectTagRepository projectTags;
+
+    private final EntityTagRepository entityTags;
+
     private final CommentRenderer commentRenderer;
 
     private final JdbcClient jdbc;
@@ -90,6 +98,8 @@ public class ProjectMigrator {
             FormSelectorRepository formSelectors,
             DiscussionThreadRepository discussionThreads,
             WatchRepository watchRepository,
+            ProjectTagRepository projectTags,
+            EntityTagRepository entityTags,
             CommentRenderer commentRenderer,
             JdbcClient jdbc,
             PlatformTransactionManager transactions) {
@@ -103,6 +113,8 @@ public class ProjectMigrator {
         this.formSelectors = Objects.requireNonNull(formSelectors, "formSelectors");
         this.discussionThreads = Objects.requireNonNull(discussionThreads, "discussionThreads");
         this.watchRepository = Objects.requireNonNull(watchRepository, "watchRepository");
+        this.projectTags = Objects.requireNonNull(projectTags, "projectTags");
+        this.entityTags = Objects.requireNonNull(entityTags, "entityTags");
         this.commentRenderer = Objects.requireNonNull(commentRenderer, "commentRenderer");
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
         this.transactions = new TransactionTemplate(Objects.requireNonNull(transactions, "transactions"));
@@ -173,6 +185,7 @@ public class ProjectMigrator {
         warnings.addAll(writeForms(project));
         writeDiscussions(project);
         warnings.addAll(writeWatches(project));
+        writeTags(project);
         return new Stored(history.size(), created, warnings);
     }
 
@@ -347,6 +360,38 @@ public class ProjectMigrator {
         return warnings;
     }
 
+    /**
+     * System migration path: clears and rewrites tag tables from the package. Skipped when both
+     * files are absent (pre-P6-98). Empty files still replace with zero tags. Criteria are stored
+     * and never evaluated; MatchingEngine is not called.
+     */
+    private void writeTags(MigrationProject project) {
+        Optional<ImportedTags> payload = project.tags();
+        if (payload.isEmpty()) {
+            return;
+        }
+        ImportedTags imported = payload.get();
+        List<ProjectTagWrite> writes = new ArrayList<>(imported.tags().size());
+        for (ImportedTag tag : imported.tags()) {
+            writes.add(new ProjectTagWrite(
+                    tag.tagId(),
+                    tag.label(),
+                    tag.description(),
+                    tag.color(),
+                    tag.backgroundColor(),
+                    tag.criteriaJson()));
+        }
+        projectTags.replaceAll(project.projectId(), writes);
+        for (ImportedEntityTags entity : imported.entityTags()) {
+            entityTags.applyDiff(
+                    project.projectId(),
+                    entity.entityIri(),
+                    entity.entityType(),
+                    Set.of(),
+                    Set.copyOf(entity.tagIds()));
+        }
+    }
+
     private void insertSetting(ProjectId projectId, String key, String json) {
         int stored =
                 jdbc.sql("""
@@ -467,6 +512,12 @@ public class ProjectMigrator {
     }
 
     private void deleteProject(ProjectId projectId) {
+        jdbc.sql("delete from entity_tag where project_id = ?")
+                .param(projectId.value())
+                .update();
+        jdbc.sql("delete from project_tag where project_id = ?")
+                .param(projectId.value())
+                .update();
         jdbc.sql("delete from entity_watch where project_id = ?")
                 .param(projectId.value())
                 .update();

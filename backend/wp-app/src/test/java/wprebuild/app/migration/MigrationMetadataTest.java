@@ -350,6 +350,12 @@ class MigrationMetadataTest {
     }
 
     private void deleteProject(ProjectId projectId) {
+        jdbc.sql("delete from entity_tag where project_id = ?")
+                .param(projectId.value())
+                .update();
+        jdbc.sql("delete from project_tag where project_id = ?")
+                .param(projectId.value())
+                .update();
         jdbc.sql("delete from entity_watch where project_id = ?")
                 .param(projectId.value())
                 .update();

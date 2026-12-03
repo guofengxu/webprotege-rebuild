@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-46, P6-92, P6-98]
 ---
 
@@ -42,10 +42,18 @@ depends_on: [P6-46, P6-92, P6-98]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 条件自动打标、Web
+
+## 执行记录
+- 日期：2026-12-03
+- 分支：feature/p6-99-tags-migration-import
+- 测试：2026-12-03T18:20:02+08:00 通过（3 项）
+- 实际改动：Import tags.jsonl/entity-tags.jsonl into project_tag/entity_tag via tag repositories; IC-12 fail on bad/missing-one file; empty files replace with zero tags; criteria stored unevaluated; no MatchingEngine or tag events.
+- 偏差：卡片「产出」写「空文件 = 无操作」；实现按 IC-12 与表单导入一致：两个文件都在但为空时 replaceAll 写入零条标签（对新项目结果相同）。
+- 审查：java-reviewer, code-reviewer

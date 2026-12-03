@@ -2,14 +2,13 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 200 张卡：完成 181，进行中 0，阻塞 0，挂起 2，取消 5，待办 12。
+共 200 张卡：完成 182，进行中 0，阻塞 0，挂起 2，取消 5，待办 11。
 
 ## 现在可以开工的卡（按本地文件计算）
 
 - [P6-30](P6/P6-30-web-delete-user.md) Web 端：用户管理页删除用户，并标出已删除的用户
 - [P6-42](P6/P6-42-web-typescript-7-evaluation.md) Web 端：评估 TypeScript 7（原生编译器）与 vue-tsc、typescript-eslint 的兼容性，能升则升，不能升则记录阻塞点
 - [P6-59](P6/P6-59-instances-write-api.md) 实例库服务：REST 批量写入（调用方时间戳、规则校验、单租户）
-- [P6-99](P6/P6-99-tags-migration-import.md) 后端：从交换包导入 Tags 与 EntityTags
 - [P11-01](P11/P11-01-admin-user-test-isolation.md) 后端测试：AdminUserManagementTest 与其它测试类的数据隔离，修复 main 上 Java CI 的失败
 
 ## 挂起中
@@ -248,7 +247,7 @@
 | [P6-96](P6/P6-96-tag-events.md) | 标签高层事件：ProjectTagsChanged / EntityTagsChanged 进入 ProjectEventHub 与 api-types | wp-app/events | app-service | S | 完成 | P6-46、P6-77、P6-94、P6-95 |
 | [P6-97](P6/P6-97-web-tags.md) | Web：项目标签设置、实体打标、chips、显示过滤与标签事件穷尽处理 | wp-web | web | M | 完成 | P6-46、P6-95、P6-96 |
 | [P6-98](P6/P6-98-tags-migrator-export.md) | 迁移工具：导出 Mongo Tags 与 EntityTags 到交换包 | wp-legacy-migrator | migrator | M | 完成 | P6-46、P6-92、P6-91 |
-| [P6-99](P6/P6-99-tags-migration-import.md) | 后端：从交换包导入 Tags 与 EntityTags | wp-app/migration | app-service | M | 待办（可开工） | P6-46、P6-92、P6-98 |
+| [P6-99](P6/P6-99-tags-migration-import.md) | 后端：从交换包导入 Tags 与 EntityTags | wp-app/migration | app-service | M | 完成 | P6-46、P6-92、P6-98 |
 
 ## P7
 
