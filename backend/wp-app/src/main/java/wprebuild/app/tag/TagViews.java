@@ -1,10 +1,13 @@
 package wprebuild.app.tag;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import wprebuild.kernel.id.ProjectId;
@@ -33,15 +36,40 @@ class TagViews {
     List<ProjectTag> explicit(ProjectId projectId, TagEntities.Target target) {
         Objects.requireNonNull(projectId, "project id");
         Objects.requireNonNull(target, "target");
+        return explicit(projectId, List.of(target)).getOrDefault(key(target.iri(), target.storedType()), List.of());
+    }
+
+    Map<String, List<ProjectTag>> explicit(ProjectId projectId, Collection<TagEntities.Target> targets) {
+        Objects.requireNonNull(projectId, "project id");
+        Objects.requireNonNull(targets, "targets");
+        if (targets.isEmpty()) {
+            return Map.of();
+        }
         Map<UUID, ProjectTag> catalogue = catalogue(projectId);
-        List<ProjectTag> result = new ArrayList<>();
-        for (EntityTag row : entityTags.listByEntity(projectId, target.iri(), target.storedType())) {
+        Set<String> wanted = new LinkedHashSet<>();
+        LinkedHashSet<String> iris = new LinkedHashSet<>();
+        for (TagEntities.Target target : targets) {
+            wanted.add(key(target.iri(), target.storedType()));
+            iris.add(target.iri());
+        }
+        Map<String, List<ProjectTag>> grouped = new LinkedHashMap<>();
+        for (EntityTag row : entityTags.listByIris(projectId, iris)) {
+            String rowKey = key(row.entityIri(), row.entityType());
+            if (!wanted.contains(rowKey)) {
+                continue;
+            }
             ProjectTag tag = catalogue.get(row.tagId());
             if (tag != null) {
-                result.add(tag);
+                grouped.computeIfAbsent(rowKey, ignored -> new ArrayList<>()).add(tag);
             }
         }
-        return List.copyOf(result);
+        Map<String, List<ProjectTag>> result = new LinkedHashMap<>();
+        grouped.forEach((rowKey, tags) -> result.put(rowKey, List.copyOf(tags)));
+        return Map.copyOf(result);
+    }
+
+    static String key(String iri, String storedType) {
+        return iri + '\0' + storedType;
     }
 
     private Map<UUID, ProjectTag> catalogue(ProjectId projectId) {

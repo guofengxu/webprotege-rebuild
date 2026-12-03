@@ -410,7 +410,7 @@ class McpBrowseToolsTest {
     @Test
     void result_limits_keep_complete_array_elements_and_page_fields() throws Exception {
         JsonMapper json = JsonMapper.builder().build();
-        McpResultLimits limits = new McpResultLimits(json, 220);
+        McpResultLimits limits = new McpResultLimits(json, 280);
         List<EntityNode> nodes = List.of(
                 new EntityNode("http://ex/A", "CLASS", "Alpha", true, false),
                 new EntityNode("http://ex/B", "CLASS", "Beta", false, false),
@@ -426,7 +426,7 @@ class McpBrowseToolsTest {
         assertThat(body.path("result").isArray()).isTrue();
         assertThat(body.path("result").size()).isGreaterThan(0);
         assertThat(body.path("result").size()).isLessThan(nodes.size());
-        assertThat(body.toString().getBytes(StandardCharsets.UTF_8).length).isLessThanOrEqualTo(220);
+        assertThat(body.toString().getBytes(StandardCharsets.UTF_8).length).isLessThanOrEqualTo(280);
 
         ObjectNode page = json.createObjectNode();
         ArrayNode revisions = page.putArray("revisions");

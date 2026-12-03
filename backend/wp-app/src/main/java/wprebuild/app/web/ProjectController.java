@@ -109,9 +109,12 @@ public class ProjectController {
 
     private final UploadProperties uploads;
 
-    public ProjectController(CommandBus bus, UploadProperties uploads) {
+    private final EntityNodeTagEnricher nodeTags;
+
+    public ProjectController(CommandBus bus, UploadProperties uploads, EntityNodeTagEnricher nodeTags) {
         this.bus = Objects.requireNonNull(bus, "bus");
         this.uploads = Objects.requireNonNull(uploads, "uploads");
+        this.nodeTags = Objects.requireNonNull(nodeTags, "node tags");
     }
 
     @Operation(summary = "Create an empty project", operationId = "createProject")
@@ -352,8 +355,8 @@ public class ProjectController {
     public ResponseEntity<?> hierarchyRoots(@PathVariable String id, @PathVariable String kind) {
         return withProject(
                 id,
-                (user, projectId) -> ResponseEntity.ok(
-                        bus.execute(user, new GetHierarchyRoots(projectId, HierarchyKind.parse(kind)))));
+                (user, projectId) -> ResponseEntity.ok(nodeTags.enrich(
+                        projectId, bus.execute(user, new GetHierarchyRoots(projectId, HierarchyKind.parse(kind))))));
     }
 
     @Operation(summary = "List hierarchy children", operationId = "getHierarchyChildren")
@@ -368,8 +371,11 @@ public class ProjectController {
             @PathVariable String id, @PathVariable String kind, @RequestParam("parent") String parent) {
         return withProject(
                 id,
-                (user, projectId) -> ResponseEntity.ok(bus.execute(
-                        user, new GetHierarchyChildren(projectId, HierarchyKind.parse(kind), entityIri(parent)))));
+                (user, projectId) -> ResponseEntity.ok(nodeTags.enrich(
+                        projectId,
+                        bus.execute(
+                                user,
+                                new GetHierarchyChildren(projectId, HierarchyKind.parse(kind), entityIri(parent))))));
     }
 
     @Operation(summary = "List paths from roots to an entity", operationId = "getHierarchyPaths")
@@ -379,8 +385,11 @@ public class ProjectController {
             @PathVariable String id, @PathVariable String kind, @RequestParam("entity") String entity) {
         return withProject(
                 id,
-                (user, projectId) -> ResponseEntity.ok(bus.execute(
-                        user, new GetHierarchyPaths(projectId, HierarchyKind.parse(kind), entityIri(entity)))));
+                (user, projectId) -> ResponseEntity.ok(nodeTags.enrichPaths(
+                        projectId,
+                        bus.execute(
+                                user,
+                                new GetHierarchyPaths(projectId, HierarchyKind.parse(kind), entityIri(entity))))));
     }
 
     @Operation(summary = "List project revisions", operationId = "listRevisions")
@@ -456,8 +465,9 @@ public class ProjectController {
             @RequestParam(name = "limit", defaultValue = "20") int limit) {
         return withProject(
                 id,
-                (user, projectId) -> ResponseEntity.ok(
-                        bus.execute(user, new SearchEntities(projectId, query, SearchTypes.parse(types), limit))));
+                (user, projectId) -> ResponseEntity.ok(nodeTags.enrich(
+                        projectId,
+                        bus.execute(user, new SearchEntities(projectId, query, SearchTypes.parse(types), limit)))));
     }
 
     @Operation(summary = "Read a class frame", operationId = "getClassFrame")
