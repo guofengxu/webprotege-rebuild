@@ -229,7 +229,9 @@ class EndToEndExportTest {
                 "forms.jsonl",
                 "form-selectors.jsonl",
                 "discussion-threads.jsonl",
-                "watches.jsonl")) {
+                "watches.jsonl",
+                "tags.jsonl",
+                "entity-tags.jsonl")) {
             sums.append(sha256(projectDir.resolve(name)))
                     .append("  ")
                     .append(name)

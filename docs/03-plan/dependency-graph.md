@@ -219,7 +219,7 @@ flowchart LR
         P6_95["P6-95"]:::done
         P6_96["P6-96"]:::done
         P6_97["P6-97"]:::done
-        P6_98["P6-98"]:::todo
+        P6_98["P6-98"]:::done
         P6_99["P6-99"]:::todo
     end
     subgraph P11

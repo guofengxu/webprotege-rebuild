@@ -17,11 +17,13 @@
       form-selectors.jsonl         表单选择器（P6-71；导出始终写入，无数据则为空文件）
       discussion-threads.jsonl     实体讨论线程（P6-80；导出始终写入，无数据则为空文件）
       watches.jsonl                实体关注（P6-90；导出始终写入，无数据则为空文件）
-      SHA256SUMS                   以上文件的 SHA-256（含 forms / form-selectors / discussion-threads / watches）
-  migration-report.json            迁移报告：成功 / 失败项目、警告、表单条数、讨论线程条数
+      tags.jsonl                   项目标签目录（P6-98；导出始终写入，无数据则为空文件）
+      entity-tags.jsonl            实体显式标签（P6-98；导出始终写入，无数据则为空文件）
+      SHA256SUMS                   以上文件的 SHA-256（含 forms / form-selectors / discussion-threads / watches / tags / entity-tags）
+  migration-report.json            迁移报告：成功 / 失败项目、警告、表单条数、讨论线程条数、标签条数
 ```
 
-`formatVersion` 仍为 **1**（不升版）。旧包若缺少 `forms.jsonl` / `form-selectors.jsonl`，由消费者（P6-72）按“无表单”兼容；缺少 `discussion-threads.jsonl` 时由消费者（P6-81）按“无讨论”兼容；缺少 `watches.jsonl` 时由消费者（P6-91）按“无关注”兼容。生产者（本工具）始终写出这些文件。
+`formatVersion` 仍为 **1**（不升版）。旧包若缺少 `forms.jsonl` / `form-selectors.jsonl`，由消费者（P6-72）按“无表单”兼容；缺少 `discussion-threads.jsonl` 时由消费者（P6-81）按“无讨论”兼容；缺少 `watches.jsonl` 时由消费者（P6-91）按“无关注”兼容；缺少 `tags.jsonl` / `entity-tags.jsonl` 时由消费者（P6-99）按“无标签”兼容。生产者（本工具）始终写出这些文件。
 
 ## 2. `users.json`
 
@@ -166,12 +168,51 @@
 - 若存在：损坏 JSON / 非法 `watchType` / 缺字段 / 匿名个体（`entityIri` 以 `_:` 开头）/ `entityType` 不在上表 / IRI 非法（非绝对 IRI）/ 用户不在 `users` 表（在用户与项目导入**之后**检查，不为此创建账户）→ **警告、跳过该行并计数，整文件不失败**（比生产者 IC-11 宽松）。文件存在时仍须列入 `SHA256SUMS`（IC-1）。
 - 写入时按唯一键 `(project_id, user_id, entity_iri, entity_type)` upsert（重复导入幂等，后写覆盖 `watchType`）；系统迁移路径，不经 `WATCH_CHANGES`；不发项目事件；不改修订日志。
 
-## 8. 校验规则（P2、P3-10 都要实现）
+## 8. `tags.jsonl` / `entity-tags.jsonl`（P6-98）
+
+`tags.jsonl` 每行一个标签定义，按 `tagId` 升序。字段对齐旧 Jackson 集合 `Tags`，但 id 使用迁移包惯用名；`criteria` **原样拷贝** Mongo JSON 数组（保留 `match` 类型判别字段，不经 RootCriteria 注册表再序列化）：
+
+```json
+{"tagId":"11111111-1111-1111-1111-111111111111","label":"Deprecated","description":"Deprecated entities","color":"#ffffff","backgroundColor":"#f0f0f0","criteria":[{"match":"CompositeCriteria","matchType":"ANY","criteria":[{"match":"EntityIsDeprecated"}]}]}
+```
+
+| 字段 | Mongo `Tags` | 说明 |
+|---|---|---|
+| `tagId` | `_id`（`TagId` UUID 字符串） | UUID |
+| （不写 `projectId`） | `projectId` | 已由目录 `projects/<projectId>/` 表示 |
+| `label` | `label` | 非空；项目内唯一 |
+| `description` | `description` | 字符串，可空 |
+| `color` / `backgroundColor` | 同名字段 | 非空字符串（旧系统为 `#rrggbb`） |
+| `criteria` | `criteria` | JSON 数组；缺省视为 `[]`；元素原样保留 |
+
+`entity-tags.jsonl` 每行一个实体的显式标签列表，按 `entityIri`、`entityType` 升序。Morphia 集合 `EntityTags` 的 `entity` 展平为与 P6-92 `entity_tag` 相同的列名：
+
+```json
+{"entityIri":"http://example.org/AminoAcid","entityType":"Class","tagIds":["11111111-1111-1111-1111-111111111111"]}
+```
+
+| 字段 | Morphia / Mongo | 说明 |
+|---|---|---|
+| （不写 `projectId`） | `projectId` | 已由目录 `projects/<projectId>/` 表示 |
+| `entityIri` | `entity.iri` | 非空 IRI 字符串 |
+| `entityType` | `entity.type` | OWL API `EntityType.getName()`：`Class`、`ObjectProperty`、`DataProperty`、`AnnotationProperty`、`NamedIndividual`、`Datatype` |
+| `tagIds` | `tags[]`（`TagId` 字符串） | UUID 列表；只保留本项目 `tags.jsonl` 中仍存在的 id（孤儿 id 写入 `migration-report.json` 警告并跳过） |
+
+同一项目 `tagId` / `label` 重复、同一实体重复行：后出现的写入警告并跳过，保留先出现的记录。不导出 Morphia 自动 `_id`。`migration-report.json` 每个成功项目含 `tagCount`、`entityTagCount`。
+
+**消费者（wp-app / P6-99）行为：**
+
+- 两文件皆缺 → 跳过标签步骤（兼容旧包）；仅缺其一 → IC-12 失败。
+- 空文件视为零标签，仍先清后写。
+- 若存在则按 IC-12 校验行形状；损坏 JSON → IC-12 失败。写入 `project_tag` / `entity_tag`；`criteria` jsonb 原样入库且**不**求值。
+- 系统迁移路径，不经 `EDIT_PROJECT_TAGS` / `EDIT_ENTITY_TAGS`；不发标签域事件；不改修订日志。
+
+## 9. 校验规则（P2、P3-10 都要实现）
 
 
 | 编号 | 规则 |
 |---|---|
-| IC-1 | `SHA256SUMS` 与文件内容一致（新包覆盖 `forms.jsonl` / `form-selectors.jsonl` / `discussion-threads.jsonl` / `watches.jsonl`） |
+| IC-1 | `SHA256SUMS` 与文件内容一致（新包覆盖 `forms.jsonl` / `form-selectors.jsonl` / `discussion-threads.jsonl` / `watches.jsonl` / `tags.jsonl` / `entity-tags.jsonl`） |
 | IC-2 | `formatVersion == 1` |
 | IC-3 | 修订号连续，且 `stats.headRevision` 等于最后一行的 `rev` |
 | IC-4 | 所有变更的条数之和等于 `stats.changeCount` |
@@ -182,5 +223,6 @@
 | IC-9 | 若存在表单二文件：二者须同时存在；每行 `formId` 为 UUID；`forms.jsonl` 有整数 `ordinal` 与对象 `formDescriptor`；`form-selectors.jsonl` 有对象 `criteria`。二者皆缺视为旧包（跳过本条）。生产者还要求选择器 `formId` 出现在 `forms.jsonl`；消费者对孤儿选择器警告并跳过（见上） |
 | IC-10 | 若存在 `discussion-threads.jsonl`：每行有 UUID `threadId`、对象 `entity`（`type` 为 OWL `EntityType.getName()`、非空 `iri`）、`status` 为 `OPEN`/`CLOSED`、数组 `comments`；每条评论有 UUID `id`、非空 `createdBy`/`body`、整数 `createdAt`，可选整数或 `null` 的 `updatedAt`，以及字符串或 `null` 的 `renderedBody`。文件缺失视为旧包（跳过本条） |
 | IC-11 | 若存在 `watches.jsonl`：每行有非空 `userId`、非空 `entityIri`、`entityType` 为 OWL `EntityType.getName()`、`watchType` 为 `ENTITY`/`BRANCH`；(userId, entityIri, entityType) 不重复。文件缺失视为旧包（跳过本条）。生产者按此失败；消费者对非法行警告并跳过（见上） |
+| IC-12 | 若存在标签二文件：二者须同时存在；`tags.jsonl` 每行 `tagId` 为 UUID 且不重复、`label` 非空且文件内唯一、`description` 为字符串、`color` / `backgroundColor` 非空字符串、`criteria` 为数组。`entity-tags.jsonl` 每行有非空 `entityIri`、`entityType` 为 OWL `EntityType.getName()`、`tagIds` 为 UUID 数组且每项出现在 `tags.jsonl`；(entityIri, entityType) 不重复。二者皆缺视为旧包（跳过本条） |
 
 `head.ofn-lines.gz` 由迁移工具在 OWL API 4 下重放全部修订后输出（P2-05），它是 IC-7、IC-8 的比对基准。

@@ -20,8 +20,8 @@ import java.util.stream.Stream;
 import org.semanticweb.owlapi.model.IRI;
 
 /**
- * Checks IC-1 through IC-6, IC-9 (forms), IC-10 (discussion threads), and IC-11 (watches) for every
- * project in a migration package.
+ * Checks IC-1 through IC-6, IC-9 (forms), IC-10 (discussion threads), IC-11 (watches), and IC-12
+ * (tags) for every project in a migration package.
  */
 public final class PackageVerifier {
 
@@ -85,6 +85,7 @@ public final class PackageVerifier {
         checkForms(failures, projectDir);
         checkDiscussions(failures, projectDir);
         checkWatches(failures, projectDir);
+        checkTags(failures, projectDir);
     }
 
     private static void checkDiscussions(List<Failure> failures, Path projectDir) {
@@ -183,6 +184,124 @@ public final class PackageVerifier {
                         "IC-11",
                         where,
                         "duplicate watch for user " + userId + " entity " + entityType + " " + entityIri));
+            }
+        }
+    }
+
+    private static void checkTags(List<Failure> failures, Path projectDir) {
+        Path tagsFile = projectDir.resolve(PackageFiles.TAGS);
+        Path entityTagsFile = projectDir.resolve(PackageFiles.ENTITY_TAGS);
+        boolean tagsPresent = Files.isRegularFile(tagsFile);
+        boolean entityTagsPresent = Files.isRegularFile(entityTagsFile);
+        if (!tagsPresent && !entityTagsPresent) {
+            // Pre-P6-98 packages omit both files; P6-99 imports treat that as no tags.
+            return;
+        }
+        if (tagsPresent != entityTagsPresent) {
+            failures.add(new Failure(
+                    "IC-12",
+                    location(projectDir, tagsPresent ? PackageFiles.ENTITY_TAGS : PackageFiles.TAGS),
+                    "tags.jsonl and entity-tags.jsonl must both be present or both absent"));
+            return;
+        }
+        Set<String> tagIds = new HashSet<>();
+        Set<String> labels = new HashSet<>();
+        List<JsonNode> tags = readJsonlObjects(failures, projectDir, PackageFiles.TAGS, "IC-12");
+        if (tags == null) {
+            return;
+        }
+        for (int index = 0; index < tags.size(); index++) {
+            checkTagLine(failures, projectDir, tagIds, labels, tags.get(index), index + 1);
+        }
+        List<JsonNode> entityTags = readJsonlObjects(failures, projectDir, PackageFiles.ENTITY_TAGS, "IC-12");
+        if (entityTags == null) {
+            return;
+        }
+        Set<String> entityKeys = new HashSet<>();
+        for (int index = 0; index < entityTags.size(); index++) {
+            checkEntityTagLine(failures, projectDir, tagIds, entityKeys, entityTags.get(index), index + 1);
+        }
+    }
+
+    private static void checkTagLine(
+            List<Failure> failures,
+            Path projectDir,
+            Set<String> tagIds,
+            Set<String> labels,
+            JsonNode line,
+            int lineNumber) {
+        String where = location(projectDir, PackageFiles.TAGS) + ":line " + lineNumber;
+        String tagId = text(line.get("tagId"));
+        if (tagId == null || !UUID.matcher(tagId).matches()) {
+            failures.add(new Failure("IC-12", where, "tagId must be a UUID"));
+            return;
+        }
+        if (!tagIds.add(tagId)) {
+            failures.add(new Failure("IC-12", where, "duplicate tagId " + tagId));
+        }
+        String label = text(line.get("label"));
+        if (label == null) {
+            failures.add(new Failure("IC-12", where, "label must be a non-blank string"));
+        } else if (!labels.add(label)) {
+            failures.add(new Failure("IC-12", where, "duplicate label " + label));
+        }
+        JsonNode description = line.get("description");
+        if (description == null || description.isNull() || !description.isTextual()) {
+            failures.add(new Failure("IC-12", where, "description must be a string"));
+        }
+        if (text(line.get("color")) == null) {
+            failures.add(new Failure("IC-12", where, "color must be a non-blank string"));
+        }
+        if (text(line.get("backgroundColor")) == null) {
+            failures.add(new Failure("IC-12", where, "backgroundColor must be a non-blank string"));
+        }
+        JsonNode criteria = line.get("criteria");
+        if (criteria == null || !criteria.isArray()) {
+            failures.add(new Failure("IC-12", where, "criteria must be an array"));
+        }
+    }
+
+    private static void checkEntityTagLine(
+            List<Failure> failures,
+            Path projectDir,
+            Set<String> tagIds,
+            Set<String> entityKeys,
+            JsonNode line,
+            int lineNumber) {
+        String where = location(projectDir, PackageFiles.ENTITY_TAGS) + ":line " + lineNumber;
+        String entityIri = text(line.get("entityIri"));
+        if (entityIri == null) {
+            failures.add(new Failure("IC-12", where, "entityIri must be a non-blank string"));
+        }
+        String entityType = text(line.get("entityType"));
+        if (entityType == null || !OWL_ENTITY_TYPES.contains(entityType)) {
+            failures.add(new Failure("IC-12", where, "entityType must be an OWL EntityType.getName() value"));
+        }
+        JsonNode tagIdNode = line.get("tagIds");
+        if (tagIdNode == null || !tagIdNode.isArray()) {
+            failures.add(new Failure("IC-12", where, "tagIds must be an array"));
+        } else {
+            Set<String> lineIds = new HashSet<>();
+            for (int index = 0; index < tagIdNode.size(); index++) {
+                String tagId = text(tagIdNode.get(index));
+                if (tagId == null || !UUID.matcher(tagId).matches()) {
+                    failures.add(new Failure("IC-12", where, "tagIds[" + index + "] must be a UUID"));
+                    continue;
+                }
+                if (!lineIds.add(tagId)) {
+                    failures.add(new Failure("IC-12", where, "tagIds[" + index + "] duplicates " + tagId));
+                    continue;
+                }
+                if (!tagIds.contains(tagId)) {
+                    failures.add(new Failure(
+                            "IC-12", where, "tagIds[" + index + "] " + tagId + " is not listed in tags.jsonl"));
+                }
+            }
+        }
+        if (entityIri != null && entityType != null) {
+            String key = entityIri + '\0' + entityType;
+            if (!entityKeys.add(key)) {
+                failures.add(new Failure("IC-12", where, "duplicate entity tags for " + entityType + " " + entityIri));
             }
         }
     }
