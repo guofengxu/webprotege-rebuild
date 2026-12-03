@@ -38,6 +38,10 @@ import wprebuild.app.ontology.HierarchyKind;
 import wprebuild.app.ontology.ProjectHandle;
 import wprebuild.app.ontology.ProjectRuntimeRegistry;
 import wprebuild.app.ontology.RevisionCommittedEvent;
+import wprebuild.app.tag.EntityTagsChangedEvent;
+import wprebuild.app.tag.ProjectTag;
+import wprebuild.app.tag.ProjectTagsChangedEvent;
+import wprebuild.app.tag.TagDomainEventsCommitted;
 import wprebuild.kernel.change.OntologyChange;
 import wprebuild.kernel.hierarchy.AnnotationPropertyHierarchyView;
 import wprebuild.kernel.hierarchy.ClassHierarchyView;
@@ -52,17 +56,19 @@ import wprebuild.kernel.runtime.ProjectRuntime;
 import wprebuild.kernel.shortform.DisplayNameView;
 
 /**
- * Turns a committed revision into BS-11 events, and discussion domain events into BS-20 project
- * events.
+ * Turns a committed revision into BS-11 events, discussion domain events into BS-20 project events,
+ * and tag domain events into BS-24 project events.
  *
  * <p>The revision listener is synchronous, so it still runs inside the generation lock (P1-11).
  * View deltas are copied here, before the lock is released. Delivery to subscribers is asynchronous.
  * {@code @EventListener} is required for revisions: an after-commit listener would run after that
- * lock is gone. A silent revision emits only {@link ProjectChanged} (BS-11). Discussion listeners
- * take the generation lock themselves and publish with the current head as {@code revNo}.
+ * lock is gone. A silent revision emits only {@link ProjectChanged} (BS-11). Discussion and tag
+ * listeners take the generation lock themselves and publish with the current head as {@code revNo}.
  *
  * <p>Create-thread fires {@link DiscussionThreadCreatedEvent} then {@link CommentPostedEvent}. Those
- * are paired into one {@code hub.publish} so a long-poll waiter at head receives both (BS-20).
+ * are paired into one {@code hub.publish} so a long-poll waiter at head receives both (BS-20). Tag
+ * catalogue replace (including strip) arrives as {@link TagDomainEventsCommitted} and is likewise
+ * one {@code hub.publish} (BS-24).
  */
 @Component
 public final class EventTranslator {
@@ -209,6 +215,42 @@ public final class EventTranslator {
                         new EventEntity(event.entityIri(), event.entityType()),
                         event.status().name(),
                         event.openCommentCount())));
+    }
+
+    @EventListener
+    public void onTagDomainEventsCommitted(TagDomainEventsCommitted committed) {
+        // Catalogue replace (+ optional strip) in one publish so long-poll at head gets all (P6-96).
+        publishSharedHead(committed.projectId(), revNo -> {
+            List<ProjectEvent> out = new ArrayList<>();
+            for (Object raw : committed.events()) {
+                switch (raw) {
+                    case ProjectTagsChangedEvent event ->
+                        out.add(new ProjectTagsChanged(revNo, tagSummaries(event.tags())));
+                    case EntityTagsChangedEvent event ->
+                        out.add(new EntityTagsChanged(
+                                revNo,
+                                new EventEntity(event.entityIri(), event.entityType()),
+                                tagSummaries(event.tags())));
+                    default ->
+                        throw new IllegalStateException(
+                                "unexpected tag domain event: " + raw.getClass().getName());
+                }
+            }
+            return List.copyOf(out);
+        });
+    }
+
+    @EventListener
+    public void onEntityTagsChanged(EntityTagsChangedEvent event) {
+        // Entity-only diff (UpdateEntityTags); catalogue replace uses TagDomainEventsCommitted.
+        publishSharedHead(
+                event.projectId(),
+                revNo -> List.of(new EntityTagsChanged(
+                        revNo, new EventEntity(event.entityIri(), event.entityType()), tagSummaries(event.tags()))));
+    }
+
+    private static List<EventTagSummary> tagSummaries(List<ProjectTag> tags) {
+        return tags.stream().map(EventTagSummary::from).toList();
     }
 
     private void publishSharedHead(ProjectId projectId, LongFunction<List<ProjectEvent>> factory) {

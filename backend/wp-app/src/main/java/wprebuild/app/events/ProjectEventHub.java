@@ -363,8 +363,7 @@ public final class ProjectEventHub implements DisposableBean {
     }
 
     /**
-     * Events that reuse the current project head without a new revision (BS-11 / BS-20). Exhaustive
-     * so tag events (P6-96) must opt in when added to the sealed hierarchy.
+     * Events that reuse the current project head without a new revision (BS-11 / BS-20 / BS-24).
      *
      * <p>GateGuard facts: called by takeWaiters; existing hub file; no data files; user asked
      * 完成下一个任务卡.
@@ -376,7 +375,9 @@ public final class ProjectEventHub implements DisposableBean {
                     CommentPosted _,
                     CommentUpdated _,
                     CommentDeleted _,
-                    DiscussionThreadStatusChanged _ -> true;
+                    DiscussionThreadStatusChanged _,
+                    ProjectTagsChanged _,
+                    EntityTagsChanged _ -> true;
             case ProjectChanged _, EntityHierarchyChanged _, EntityFrameChanged _, BrowserTextChanged _ -> false;
         };
     }

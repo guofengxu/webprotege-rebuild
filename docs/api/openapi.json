@@ -928,6 +928,29 @@
         "required" : [ "label", "tagId" ],
         "type" : "object"
       },
+      "EntityTagsChanged" : {
+        "properties" : {
+          "entity" : {
+            "$ref" : "#/components/schemas/EventEntity"
+          },
+          "revNo" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "tags" : {
+            "items" : {
+              "$ref" : "#/components/schemas/EntityTagSummary"
+            },
+            "type" : "array"
+          },
+          "type" : {
+            "enum" : [ "EntityTagsChanged" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "entity", "revNo", "tags", "type" ],
+        "type" : "object"
+      },
       "EntityTagsResponse" : {
         "properties" : {
           "entity" : {
@@ -1691,6 +1714,26 @@
           }
         },
         "required" : [ "criteria", "description", "label", "tagId" ],
+        "type" : "object"
+      },
+      "ProjectTagsChanged" : {
+        "properties" : {
+          "revNo" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "tags" : {
+            "items" : {
+              "$ref" : "#/components/schemas/EntityTagSummary"
+            },
+            "type" : "array"
+          },
+          "type" : {
+            "enum" : [ "ProjectTagsChanged" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "revNo", "tags", "type" ],
         "type" : "object"
       },
       "ProjectionStatusResponse" : {
@@ -4592,8 +4635,10 @@
                       "DiscussionThreadStatusChanged" : "#/components/schemas/DiscussionThreadStatusChanged",
                       "EntityFrameChanged" : "#/components/schemas/EntityFrameChanged",
                       "EntityHierarchyChanged" : "#/components/schemas/EntityHierarchyChanged",
+                      "EntityTagsChanged" : "#/components/schemas/EntityTagsChanged",
                       "PermissionsChanged" : "#/components/schemas/PermissionsChanged",
                       "ProjectChanged" : "#/components/schemas/ProjectChanged",
+                      "ProjectTagsChanged" : "#/components/schemas/ProjectTagsChanged",
                       "resync" : "#/components/schemas/ResyncSignal"
                     },
                     "propertyName" : "type"
@@ -4618,6 +4663,10 @@
                     "$ref" : "#/components/schemas/CommentDeleted"
                   }, {
                     "$ref" : "#/components/schemas/DiscussionThreadStatusChanged"
+                  }, {
+                    "$ref" : "#/components/schemas/ProjectTagsChanged"
+                  }, {
+                    "$ref" : "#/components/schemas/EntityTagsChanged"
                   }, {
                     "$ref" : "#/components/schemas/ResyncSignal"
                   } ]
@@ -4725,8 +4774,10 @@
                         "DiscussionThreadStatusChanged" : "#/components/schemas/DiscussionThreadStatusChanged",
                         "EntityFrameChanged" : "#/components/schemas/EntityFrameChanged",
                         "EntityHierarchyChanged" : "#/components/schemas/EntityHierarchyChanged",
+                        "EntityTagsChanged" : "#/components/schemas/EntityTagsChanged",
                         "PermissionsChanged" : "#/components/schemas/PermissionsChanged",
                         "ProjectChanged" : "#/components/schemas/ProjectChanged",
+                        "ProjectTagsChanged" : "#/components/schemas/ProjectTagsChanged",
                         "resync" : "#/components/schemas/ResyncSignal"
                       },
                       "propertyName" : "type"
@@ -4751,6 +4802,10 @@
                       "$ref" : "#/components/schemas/CommentDeleted"
                     }, {
                       "$ref" : "#/components/schemas/DiscussionThreadStatusChanged"
+                    }, {
+                      "$ref" : "#/components/schemas/ProjectTagsChanged"
+                    }, {
+                      "$ref" : "#/components/schemas/EntityTagsChanged"
                     }, {
                       "$ref" : "#/components/schemas/ResyncSignal"
                     } ]
