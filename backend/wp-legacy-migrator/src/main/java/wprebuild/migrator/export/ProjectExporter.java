@@ -294,6 +294,15 @@ public final class ProjectExporter {
                     projectDir.resolve(PackageFiles.WATCHES),
                     jsonl(metadata.watches(draft.projectId())),
                     StandardCharsets.UTF_8);
+            // P6-98: always write tags / entity-tags files (empty when the project has none).
+            Files.writeString(
+                    projectDir.resolve(PackageFiles.TAGS),
+                    jsonl(metadata.tags(draft.projectId())),
+                    StandardCharsets.UTF_8);
+            Files.writeString(
+                    projectDir.resolve(PackageFiles.ENTITY_TAGS),
+                    jsonl(metadata.entityTags(draft.projectId())),
+                    StandardCharsets.UTF_8);
             Files.writeString(
                     projectDir.resolve(PackageFiles.CHECKSUMS), checksums(projectDir), StandardCharsets.UTF_8);
         } catch (IOException exception) {
@@ -364,6 +373,8 @@ public final class ProjectExporter {
         project.put(
                 "discussionThreadCount",
                 metadata.discussionThreads(draft.projectId()).size());
+        project.put("tagCount", metadata.tags(draft.projectId()).size());
+        project.put("entityTagCount", metadata.entityTags(draft.projectId()).size());
         return project;
     }
 

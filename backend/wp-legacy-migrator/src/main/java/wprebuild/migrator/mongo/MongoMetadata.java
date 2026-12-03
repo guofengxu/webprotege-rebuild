@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
-/** Loads mongoexport files and serves manifest / forms / discussion / watch fragments for one project. */
+/** Loads mongoexport files and serves manifest / forms / discussion / watch / tag fragments for one project. */
 public final class MongoMetadata {
 
     private final Map<String, ProjectDetailsReader.Document> details;
@@ -26,6 +26,8 @@ public final class MongoMetadata {
     private final Map<String, List<Map<String, Object>>> formSelectors;
     private final Map<String, List<Map<String, Object>>> discussionThreads;
     private final Map<String, List<Map<String, Object>>> watches;
+    private final Map<String, List<Map<String, Object>>> tags;
+    private final Map<String, List<Map<String, Object>>> entityTags;
     private final List<Map<String, Object>> users;
     private final List<String> warnings;
     private final boolean loaded;
@@ -39,6 +41,8 @@ public final class MongoMetadata {
             Map<String, List<Map<String, Object>>> formSelectors,
             Map<String, List<Map<String, Object>>> discussionThreads,
             Map<String, List<Map<String, Object>>> watches,
+            Map<String, List<Map<String, Object>>> tags,
+            Map<String, List<Map<String, Object>>> entityTags,
             List<Map<String, Object>> users,
             List<String> warnings,
             boolean loaded) {
@@ -50,6 +54,8 @@ public final class MongoMetadata {
         this.formSelectors = formSelectors;
         this.discussionThreads = discussionThreads;
         this.watches = watches;
+        this.tags = tags;
+        this.entityTags = entityTags;
         this.users = users;
         this.warnings = warnings;
         this.loaded = loaded;
@@ -57,8 +63,8 @@ public final class MongoMetadata {
 
     public static MongoMetadata empty() {
         return new MongoMetadata(
-                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(),
-                false);
+                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
+                List.of(), List.of(), false);
     }
 
     public static MongoMetadata load(Path directory) {
@@ -83,6 +89,9 @@ public final class MongoMetadata {
                 read(directory, EntityDiscussionThreadsReader.FILE_NAME, warnings, EntityDiscussionThreadsReader::read);
         List<WatchesReader.Document> watchDocuments =
                 read(directory, WatchesReader.FILE_NAME, warnings, WatchesReader::read);
+        List<TagsReader.Document> tagDocuments = read(directory, TagsReader.FILE_NAME, warnings, TagsReader::read);
+        List<EntityTagsReader.Document> entityTagDocuments =
+                read(directory, EntityTagsReader.FILE_NAME, warnings, EntityTagsReader::read);
         return assemble(
                 projectDetails,
                 userDocuments,
@@ -93,6 +102,8 @@ public final class MongoMetadata {
                 selectorDocuments,
                 discussionDocuments,
                 watchDocuments,
+                tagDocuments,
+                entityTagDocuments,
                 warnings);
     }
 
@@ -150,6 +161,14 @@ public final class MongoMetadata {
         return watches.getOrDefault(projectId, List.of());
     }
 
+    public List<Map<String, Object>> tags(String projectId) {
+        return tags.getOrDefault(projectId, List.of());
+    }
+
+    public List<Map<String, Object>> entityTags(String projectId) {
+        return entityTags.getOrDefault(projectId, List.of());
+    }
+
     public List<Map<String, Object>> users() {
         return users;
     }
@@ -187,6 +206,8 @@ public final class MongoMetadata {
             List<FormSelectorsReader.Document> selectorDocuments,
             List<EntityDiscussionThreadsReader.Document> discussionDocuments,
             List<WatchesReader.Document> watchDocuments,
+            List<TagsReader.Document> tagDocuments,
+            List<EntityTagsReader.Document> entityTagDocuments,
             List<String> warnings) {
         Map<String, ProjectDetailsReader.Document> details =
                 firstByProject(projectDetails, ProjectDetailsReader.Document::projectId, "ProjectDetails", warnings);
@@ -199,6 +220,7 @@ public final class MongoMetadata {
         Map<String, JsonNode> crud = new LinkedHashMap<>();
         crudDocs.forEach((projectId, document) -> crud.put(projectId, document.raw()));
         Map<String, List<Map<String, Object>>> forms = formsByProject(formDocuments, warnings);
+        Map<String, List<Map<String, Object>>> tags = tagsByProject(tagDocuments, warnings);
         return new MongoMetadata(
                 Map.copyOf(details),
                 freeze(prefixes),
@@ -208,6 +230,8 @@ public final class MongoMetadata {
                 selectorsByProject(selectorDocuments, forms, warnings),
                 discussionsByProject(discussionDocuments, warnings),
                 watchesByProject(watchDocuments, warnings),
+                tags,
+                entityTagsByProject(entityTagDocuments, tags, warnings),
                 users(userDocuments, warnings),
                 List.copyOf(warnings),
                 true);
@@ -274,6 +298,120 @@ public final class MongoMetadata {
             result.put(projectId, List.copyOf(lines));
         });
         return Map.copyOf(result);
+    }
+
+    private static Map<String, List<Map<String, Object>>> tagsByProject(
+            List<TagsReader.Document> documents, List<String> warnings) {
+        Map<String, LinkedHashMap<String, TagsReader.Document>> byId = new LinkedHashMap<>();
+        Map<String, Set<String>> labels = new LinkedHashMap<>();
+        for (TagsReader.Document document : documents) {
+            LinkedHashMap<String, TagsReader.Document> projectTags =
+                    byId.computeIfAbsent(document.projectId(), ignored -> new LinkedHashMap<>());
+            if (projectTags.containsKey(document.tagId())) {
+                warnings.add("duplicate Tag '" + document.tagId() + "' for project " + document.projectId());
+                continue;
+            }
+            Set<String> projectLabels = labels.computeIfAbsent(document.projectId(), ignored -> new LinkedHashSet<>());
+            if (!projectLabels.add(document.label())) {
+                warnings.add("duplicate Tag label '" + document.label() + "' for project " + document.projectId());
+                continue;
+            }
+            projectTags.put(document.tagId(), document);
+        }
+        Map<String, List<Map<String, Object>>> result = new LinkedHashMap<>();
+        byId.forEach((projectId, projectTags) -> {
+            List<TagsReader.Document> ordered = new ArrayList<>(projectTags.values());
+            ordered.sort(Comparator.comparing(TagsReader.Document::tagId));
+            List<Map<String, Object>> lines = new ArrayList<>(ordered.size());
+            for (TagsReader.Document document : ordered) {
+                lines.add(Collections.unmodifiableMap(document.interchangeLine()));
+            }
+            result.put(projectId, List.copyOf(lines));
+        });
+        return Map.copyOf(result);
+    }
+
+    private static Map<String, List<Map<String, Object>>> entityTagsByProject(
+            List<EntityTagsReader.Document> documents,
+            Map<String, List<Map<String, Object>>> tags,
+            List<String> warnings) {
+        Map<String, Set<String>> tagIds = tagIdsByProject(tags);
+        Map<String, LinkedHashMap<String, EntityTagsReader.Document>> byProject = new LinkedHashMap<>();
+        for (EntityTagsReader.Document document : documents) {
+            LinkedHashMap<String, EntityTagsReader.Document> projectEntities =
+                    byProject.computeIfAbsent(document.projectId(), ignored -> new LinkedHashMap<>());
+            String key = document.duplicateKey();
+            if (projectEntities.containsKey(key)) {
+                warnings.add("duplicate EntityTags for "
+                        + document.entity().type()
+                        + " "
+                        + document.entity().iri()
+                        + " on project "
+                        + document.projectId());
+                continue;
+            }
+            Set<String> known = tagIds.getOrDefault(document.projectId(), Set.of());
+            List<String> kept = new ArrayList<>();
+            for (String tagId : document.tagIds()) {
+                if (!known.contains(tagId)) {
+                    warnings.add("entity tag "
+                            + tagId
+                            + " on "
+                            + document.entity().type()
+                            + " "
+                            + document.entity().iri()
+                            + " of project "
+                            + document.projectId()
+                            + " is not in the project tag catalogue; skipping");
+                    continue;
+                }
+                if (kept.contains(tagId)) {
+                    warnings.add("duplicate tag id "
+                            + tagId
+                            + " on "
+                            + document.entity().type()
+                            + " "
+                            + document.entity().iri()
+                            + " of project "
+                            + document.projectId());
+                    continue;
+                }
+                kept.add(tagId);
+            }
+            // Remember the entity even when every id was dropped so a later row cannot replace it.
+            projectEntities.put(key, new EntityTagsReader.Document(document.projectId(), document.entity(), kept));
+        }
+        Map<String, List<Map<String, Object>>> result = new LinkedHashMap<>();
+        byProject.forEach((projectId, projectEntities) -> {
+            List<EntityTagsReader.Document> ordered = new ArrayList<>(projectEntities.values());
+            ordered.sort(Comparator.comparing((EntityTagsReader.Document document) ->
+                            document.entity().iri())
+                    .thenComparing(document -> document.entity().type()));
+            List<Map<String, Object>> lines = new ArrayList<>(ordered.size());
+            for (EntityTagsReader.Document document : ordered) {
+                if (document.tagIds().isEmpty()) {
+                    continue;
+                }
+                lines.add(Collections.unmodifiableMap(document.interchangeLine()));
+            }
+            result.put(projectId, List.copyOf(lines));
+        });
+        return Map.copyOf(result);
+    }
+
+    private static Map<String, Set<String>> tagIdsByProject(Map<String, List<Map<String, Object>>> tags) {
+        Map<String, Set<String>> byProject = new LinkedHashMap<>();
+        tags.forEach((projectId, lines) -> {
+            Set<String> ids = new LinkedHashSet<>();
+            for (Map<String, Object> line : lines) {
+                Object tagId = line.get("tagId");
+                if (tagId instanceof String text && !text.isBlank()) {
+                    ids.add(text);
+                }
+            }
+            byProject.put(projectId, Set.copyOf(ids));
+        });
+        return Map.copyOf(byProject);
     }
 
     private static Map<String, List<Map<String, Object>>> formsByProject(

@@ -281,7 +281,11 @@ class DiscussionsExportTest {
                 + sha256(projectDir.resolve("discussion-threads.jsonl"))
                 + "  discussion-threads.jsonl\n"
                 + sha256(projectDir.resolve("watches.jsonl"))
-                + "  watches.jsonl\n";
+                + "  watches.jsonl\n"
+                + sha256(projectDir.resolve("tags.jsonl"))
+                + "  tags.jsonl\n"
+                + sha256(projectDir.resolve("entity-tags.jsonl"))
+                + "  entity-tags.jsonl\n";
         assertThat(sums).isEqualTo(expected);
     }
 
@@ -294,7 +298,9 @@ class DiscussionsExportTest {
                 "forms.jsonl",
                 "form-selectors.jsonl",
                 "discussion-threads.jsonl",
-                "watches.jsonl")) {
+                "watches.jsonl",
+                "tags.jsonl",
+                "entity-tags.jsonl")) {
             sums.append(sha256(projectDir.resolve(name)))
                     .append("  ")
                     .append(name)

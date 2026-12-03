@@ -19,6 +19,8 @@ final class PackageFiles {
     static final String FORM_SELECTORS = "form-selectors.jsonl";
     static final String DISCUSSION_THREADS = "discussion-threads.jsonl";
     static final String WATCHES = "watches.jsonl";
+    static final String TAGS = "tags.jsonl";
+    static final String ENTITY_TAGS = "entity-tags.jsonl";
     static final String CHECKSUMS = "SHA256SUMS";
     /** Always hashed by the exporter and required by IC-1. */
     static final List<String> REQUIRED = List.of(MANIFEST, REVISIONS, HEAD);
@@ -26,12 +28,13 @@ final class PackageFiles {
     static final List<String> FORMS_FILES = List.of(FORMS, FORM_SELECTORS);
     /**
      * Optional metadata files: IC-1 requires each in SHA256SUMS only when present on disk (pre-P6-71 /
-     * pre-P6-80 / pre-P6-90 packages may omit them).
+     * pre-P6-80 / pre-P6-90 / pre-P6-98 packages may omit them).
      */
-    static final List<String> OPTIONAL_CHECKED = List.of(FORMS, FORM_SELECTORS, DISCUSSION_THREADS, WATCHES);
-    /** Exporter checksum list: required files plus forms, discussion, and watch files. */
+    static final List<String> OPTIONAL_CHECKED =
+            List.of(FORMS, FORM_SELECTORS, DISCUSSION_THREADS, WATCHES, TAGS, ENTITY_TAGS);
+    /** Exporter checksum list: required files plus forms, discussion, watch, and tag files. */
     static final List<String> CHECKED =
-            List.of(MANIFEST, REVISIONS, HEAD, FORMS, FORM_SELECTORS, DISCUSSION_THREADS, WATCHES);
+            List.of(MANIFEST, REVISIONS, HEAD, FORMS, FORM_SELECTORS, DISCUSSION_THREADS, WATCHES, TAGS, ENTITY_TAGS);
 
     private PackageFiles() {}
 

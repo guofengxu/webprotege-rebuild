@@ -172,6 +172,18 @@ final class MongoJson {
         return JsonNodeFactory.instance.objectNode();
     }
 
+    /** Tags.criteria; missing / JSON null → empty array. Copied as-is (no RootCriteria parse). */
+    static JsonNode arrayOrEmpty(JsonNode parent, String field) {
+        JsonNode node = parent.get(field);
+        if (node == null || node.isNull()) {
+            return JsonNodeFactory.instance.arrayNode();
+        }
+        if (!node.isArray()) {
+            throw new IllegalArgumentException(field + " is not an array");
+        }
+        return node.deepCopy();
+    }
+
     static JsonNode objectOrEmpty(JsonNode parent, String field) {
         JsonNode node = parent.get(field);
         if (node == null || node.isNull()) {
