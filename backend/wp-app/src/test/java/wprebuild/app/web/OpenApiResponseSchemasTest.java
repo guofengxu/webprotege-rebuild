@@ -186,6 +186,8 @@ class OpenApiResponseSchemasTest {
         assertThat(texts(typeEnum(schema(spec, "CommentDeleted")))).containsExactly("CommentDeleted");
         assertThat(texts(typeEnum(schema(spec, "DiscussionThreadStatusChanged"))))
                 .containsExactly("DiscussionThreadStatusChanged");
+        assertThat(texts(typeEnum(schema(spec, "ProjectTagsChanged")))).containsExactly("ProjectTagsChanged");
+        assertThat(texts(typeEnum(schema(spec, "EntityTagsChanged")))).containsExactly("EntityTagsChanged");
         assertThat(texts(typeEnum(schema(spec, "ResyncSignal")))).containsExactly("resync");
         JsonNode pollItems = operation(spec, "pollProjectEvents")
                 .path("responses")
@@ -200,10 +202,10 @@ class OpenApiResponseSchemasTest {
                 .path("content")
                 .path("text/event-stream")
                 .path("schema");
-        // GateGuard facts: Surefire OpenApiResponseSchemasTest via P6-77; existing test file; no
-        // data files; user asked 完成下一个任务卡. oneOf = 5 revision/role + 5 discussion + resync.
-        assertThat(pollItems.path("oneOf").size()).isEqualTo(11);
-        assertThat(stream.path("oneOf").size()).isEqualTo(11);
+        // GateGuard facts: Surefire OpenApiResponseSchemasTest via P6-96; existing test file; no
+        // data files; user asked 完成下一个任务卡. oneOf = 5 revision/role + 5 discussion + 2 tags + resync.
+        assertThat(pollItems.path("oneOf").size()).isEqualTo(13);
+        assertThat(stream.path("oneOf").size()).isEqualTo(13);
         assertThat(pollItems
                         .path("discriminator")
                         .path("mapping")

@@ -35,6 +35,7 @@ export type EntityFrameChanged = Schemas["EntityFrameChanged"];
 export type EntityHierarchyChanged = Schemas["EntityHierarchyChanged"];
 export type EntityNode = Schemas["EntityNode"];
 export type EntityTagSummary = Schemas["EntityTagSummary"];
+export type EntityTagsChanged = Schemas["EntityTagsChanged"];
 export type EntityTagsResponse = Schemas["EntityTagsResponse"];
 export type EntityWatchResponse = Schemas["EntityWatchResponse"];
 export type IndividualPage = Schemas["IndividualPage"];
@@ -57,6 +58,7 @@ export type ProblemDetail = Schemas["ProblemDetail"];
 export type ProjectChanged = Schemas["ProjectChanged"];
 export type ProjectResponse = Schemas["ProjectResponse"];
 export type ProjectTagResponse = Schemas["ProjectTagResponse"];
+export type ProjectTagsChanged = Schemas["ProjectTagsChanged"];
 export type PropertyValue = Schemas["PropertyValue"];
 export type RefreshTokenRequest = Schemas["RefreshTokenRequest"];
 export type ResetPasswordRequest = Schemas["ResetPasswordRequest"];
@@ -79,7 +81,7 @@ export type UpdateObjectPropertyFrameRequest = Schemas["UpdateObjectPropertyFram
 export type UpdateProjectRequest = Schemas["UpdateProjectRequest"];
 export type ValueNode = Schemas["ValueNode"];
 
-/** Project events including discussion (BS-20). Matches Java {@code ProjectEvent}; resync is not one of them. */
+/** Project events including discussion (BS-20) and tags (BS-24). Matches Java {@code ProjectEvent}; resync is not one of them. */
 export type ProjectEvent =
   | ProjectChanged
   | EntityHierarchyChanged
@@ -90,7 +92,9 @@ export type ProjectEvent =
   | CommentPosted
   | CommentUpdated
   | CommentDeleted
-  | DiscussionThreadStatusChanged;
+  | DiscussionThreadStatusChanged
+  | ProjectTagsChanged
+  | EntityTagsChanged;
 
 /** `data` payload of the project event stream, including a resync signal. */
 export type ProjectStreamMessage = ProjectEvent | ResyncSignal;

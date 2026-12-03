@@ -31,6 +31,7 @@ import wprebuild.app.support.DatabaseTest;
 import wprebuild.app.tag.EntityTagsChangedEvent;
 import wprebuild.app.tag.ProjectTag;
 import wprebuild.app.tag.ProjectTagsChangedEvent;
+import wprebuild.app.tag.TagDomainEventsCommitted;
 import wprebuild.kernel.id.ProjectId;
 import wprebuild.kernel.id.UserId;
 
@@ -354,8 +355,9 @@ class TagApiTest {
         private final List<Object> events = new CopyOnWriteArrayList<>();
 
         @EventListener
-        void onProjectTags(ProjectTagsChangedEvent event) {
-            events.add(event);
+        void onCatalogueBatch(TagDomainEventsCommitted event) {
+            // Unpack so ofType(ProjectTagsChangedEvent / EntityTagsChangedEvent) still works.
+            events.addAll(event.events());
         }
 
         @EventListener

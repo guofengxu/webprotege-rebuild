@@ -98,13 +98,19 @@ class SetProjectTagsHandler implements CommandHandler<SetProjectTags, List<Proje
         }
         tags.replaceAll(projectId, writes);
         List<ProjectTag> after = tags.listByProject(projectId);
+        // One after-commit batch so EventTranslator can hub.publish catalogue + strip entity
+        // events together (P6-96 / long-poll at head).
+        List<Object> batch = new ArrayList<>();
         if (!sameCatalogue(before, after)) {
-            events.publishAfterCommit(new ProjectTagsChangedEvent(projectId, after));
+            batch.add(new ProjectTagsChangedEvent(projectId, after));
         }
         for (EntityKey entity : stripped) {
             TagEntities.Target target = TagEntities.fromStored(entity.iri(), entity.storedType());
             List<ProjectTag> remaining = views.explicit(projectId, target);
-            events.publishAfterCommit(new EntityTagsChangedEvent(projectId, target.iri(), target.apiType(), remaining));
+            batch.add(new EntityTagsChangedEvent(projectId, target.iri(), target.apiType(), remaining));
+        }
+        if (!batch.isEmpty()) {
+            events.publishAfterCommit(new TagDomainEventsCommitted(projectId, batch));
         }
         return after;
     }

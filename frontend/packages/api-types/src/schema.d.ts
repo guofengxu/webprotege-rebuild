@@ -1517,6 +1517,17 @@ export interface components {
             /** Format: uuid */
             tagId: string;
         };
+        EntityTagsChanged: {
+            entity: components["schemas"]["EventEntity"];
+            /** Format: int64 */
+            revNo: number;
+            tags: components["schemas"]["EntityTagSummary"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "EntityTagsChanged";
+        };
         EntityTagsResponse: {
             entity: string;
             entityType: string;
@@ -1810,6 +1821,16 @@ export interface components {
             label: string;
             /** Format: uuid */
             tagId: string;
+        };
+        ProjectTagsChanged: {
+            /** Format: int64 */
+            revNo: number;
+            tags: components["schemas"]["EntityTagSummary"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ProjectTagsChanged";
         };
         ProjectionStatusResponse: {
             /** Format: int64 */
@@ -4026,7 +4047,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": components["schemas"]["ProjectChanged"] | components["schemas"]["EntityHierarchyChanged"] | components["schemas"]["EntityFrameChanged"] | components["schemas"]["BrowserTextChanged"] | components["schemas"]["PermissionsChanged"] | components["schemas"]["DiscussionThreadCreated"] | components["schemas"]["CommentPosted"] | components["schemas"]["CommentUpdated"] | components["schemas"]["CommentDeleted"] | components["schemas"]["DiscussionThreadStatusChanged"] | components["schemas"]["ResyncSignal"];
+                    "text/event-stream": components["schemas"]["ProjectChanged"] | components["schemas"]["EntityHierarchyChanged"] | components["schemas"]["EntityFrameChanged"] | components["schemas"]["BrowserTextChanged"] | components["schemas"]["PermissionsChanged"] | components["schemas"]["DiscussionThreadCreated"] | components["schemas"]["CommentPosted"] | components["schemas"]["CommentUpdated"] | components["schemas"]["CommentDeleted"] | components["schemas"]["DiscussionThreadStatusChanged"] | components["schemas"]["ProjectTagsChanged"] | components["schemas"]["EntityTagsChanged"] | components["schemas"]["ResyncSignal"];
                 };
             };
             /** @description Bad request */
@@ -4096,7 +4117,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["ProjectChanged"] | components["schemas"]["EntityHierarchyChanged"] | components["schemas"]["EntityFrameChanged"] | components["schemas"]["BrowserTextChanged"] | components["schemas"]["PermissionsChanged"] | components["schemas"]["DiscussionThreadCreated"] | components["schemas"]["CommentPosted"] | components["schemas"]["CommentUpdated"] | components["schemas"]["CommentDeleted"] | components["schemas"]["DiscussionThreadStatusChanged"] | components["schemas"]["ResyncSignal"])[];
+                    "application/json": (components["schemas"]["ProjectChanged"] | components["schemas"]["EntityHierarchyChanged"] | components["schemas"]["EntityFrameChanged"] | components["schemas"]["BrowserTextChanged"] | components["schemas"]["PermissionsChanged"] | components["schemas"]["DiscussionThreadCreated"] | components["schemas"]["CommentPosted"] | components["schemas"]["CommentUpdated"] | components["schemas"]["CommentDeleted"] | components["schemas"]["DiscussionThreadStatusChanged"] | components["schemas"]["ProjectTagsChanged"] | components["schemas"]["EntityTagsChanged"] | components["schemas"]["ResyncSignal"])[];
                 };
             };
             /** @description Bad request */

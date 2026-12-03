@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: app-service
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-46, P6-77, P6-94, P6-95]
 ---
 
@@ -45,10 +45,18 @@ depends_on: [P6-46, P6-77, P6-94, P6-95]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - Web `applyProjectEvent` 穷尽分支（P6-97）
+
+## 执行记录
+- 日期：2026-12-03
+- 分支：feature/p6-96-tag-events
+- 测试：2026-12-03T10:27:37+08:00 通过（3 项）
+- 实际改动：Extended sealed ProjectEvent with ProjectTagsChanged / EntityTagsChanged; EventTranslator publishes TagDomainEventsCommitted batches and entity-tag diffs via ProjectEventHub (revNo=head, sharesHead); OpenAPI and @wp/api-types updated. Catalogue strip is one hub.publish so long-poll at head gets both events.
+- 偏差：SetProjectTagsHandler now publishes TagDomainEventsCommitted (one after-commit batch) instead of separate ProjectTagsChangedEvent / EntityTagsChangedEvent Spring events; TagApiTest unpacks the batch. Needed so long-poll at head receives strip pairs (P6-77 pattern).
+- 审查：java-reviewer, code-reviewer, (HIGH:, strip, multi-publish, fixed, via, TagDomainEventsCommitted, batch, +, long-poll, strip, test;, MEDIUM/LOW, acknowledged)

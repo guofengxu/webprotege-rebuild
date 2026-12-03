@@ -44,6 +44,8 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer {
             new EventType("CommentUpdated", "CommentUpdated"),
             new EventType("CommentDeleted", "CommentDeleted"),
             new EventType("DiscussionThreadStatusChanged", "DiscussionThreadStatusChanged"),
+            new EventType("ProjectTagsChanged", "ProjectTagsChanged"),
+            new EventType("EntityTagsChanged", "EntityTagsChanged"),
             new EventType("ResyncSignal", "resync"));
 
     private static final Map<String, List<String>> REQUIRED = requiredFields();
@@ -99,6 +101,8 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer {
         required.put(
                 "DiscussionThreadStatusChanged",
                 List.of("type", "revNo", "threadId", "entity", "status", "openCommentCount"));
+        required.put("ProjectTagsChanged", List.of("type", "revNo", "tags"));
+        required.put("EntityTagsChanged", List.of("type", "revNo", "entity", "tags"));
         required.put("ResyncSignal", List.of("type"));
         required.put(
                 "NewEntitySettings", List.of("iriPrefix", "kit", "labelProperty", "defaultLang", "targetOntology"));

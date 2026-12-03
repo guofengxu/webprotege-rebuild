@@ -39,11 +39,13 @@ import wprebuild.app.events.DiscussionThreadCreated;
 import wprebuild.app.events.DiscussionThreadStatusChanged;
 import wprebuild.app.events.EntityFrameChanged;
 import wprebuild.app.events.EntityHierarchyChanged;
+import wprebuild.app.events.EntityTagsChanged;
 import wprebuild.app.events.GetProjectEvents;
 import wprebuild.app.events.PermissionsChanged;
 import wprebuild.app.events.ProjectChanged;
 import wprebuild.app.events.ProjectEvent;
 import wprebuild.app.events.ProjectEventHub;
+import wprebuild.app.events.ProjectTagsChanged;
 import wprebuild.app.events.ResyncSignal;
 import wprebuild.kernel.id.ProjectId;
 import wprebuild.kernel.id.UserId;
@@ -104,6 +106,8 @@ public class ProjectEventsController {
                                                 CommentUpdated.class,
                                                 CommentDeleted.class,
                                                 DiscussionThreadStatusChanged.class,
+                                                ProjectTagsChanged.class,
+                                                EntityTagsChanged.class,
                                                 ResyncSignal.class
                                             })))
     @GetMapping(produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -134,6 +138,8 @@ public class ProjectEventsController {
                                                                 CommentUpdated.class,
                                                                 CommentDeleted.class,
                                                                 DiscussionThreadStatusChanged.class,
+                                                                ProjectTagsChanged.class,
+                                                                EntityTagsChanged.class,
                                                                 ResyncSignal.class
                                                             }))))
     @GetMapping(path = "/poll", produces = MediaType.APPLICATION_JSON_VALUE)
