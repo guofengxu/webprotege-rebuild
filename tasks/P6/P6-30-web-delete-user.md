@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: web
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-29, P6-65]
 ---
 
@@ -53,10 +53,10 @@ pnpm -C frontend --filter wp-web exec vitest run src/features/admin/DeleteUserDi
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 后端接口（P6-29）
@@ -67,3 +67,11 @@ pnpm -C frontend --filter wp-web exec vitest run src/features/admin/DeleteUserDi
 - 日期：2026-11-25
 - 原因：本卡验收命令已通过（DeleteUserDialog + AdminUsersPage 共 12 测）。全量检查 pnpm -C frontend --filter wp-web run verify 失败于既有问题：src/features/workspace/WorkspacePage.spec.ts「opening with ?entity= shows the same IRI…」期望页面含实体 IRI，实际显示「未知错误」。已用 stash 验证去掉本卡全部改动后该用例仍失败，与 admin 删除用户无关。INDEX 中对应修复卡为 P6-65（WorkspacePage 测试与真实注册表隔离）。建议：先完成/合并 P6-65，再对本卡重新运行 test 与 finish；本卡产出已齐，勿在本分支改 workspace。
 - 重开（2026-11-28）：本卡增加依赖 P6-65（修复上面提到的 `WorkspacePage.spec.ts` 失败）并改回 `todo`；P6-65 合并前本卡不会出现在可以开工的卡中。本卡产出已随 PR #156 合入 `main`：开工前由人删除远端已合并的分支 `feature/p6-30-web-delete-user`，再按 `python tools/task.py start P6-30` 开工，运行 `test` 与 `finish`（预计不需要改代码）。
+
+## 执行记录
+- 日期：2026-12-03
+- 分支：feature/p6-30-web-delete-user
+- 测试：2026-12-03T19:17:33+08:00 通过（3 项）
+- 实际改动：产出已随 PR #156 合入 main。本卡在 P6-65 合并后重跑验收与 wp-web verify，12 个测试与全量检查均通过；未再改业务代码。
+- 偏差：审查提出 MEDIUM（提交中仍可 ESC/遮罩关闭对话框、确认框未自动聚焦、LAST_MANAGER 空 projectIds 文案），未改：不在产出范围且非 CRITICAL/HIGH。
+- 审查：vue-reviewer, typescript-reviewer, a11y-architect
