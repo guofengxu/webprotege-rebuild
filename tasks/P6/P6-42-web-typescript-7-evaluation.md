@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: web
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-07, P6-65]
 ---
 
@@ -59,10 +59,10 @@ test -s docs/03-plan/typescript-7-evaluation.md
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写（写明结论：已升级 / 保持 6.0.3）
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写（写明结论：已升级 / 保持 6.0.3）
 
 ## 不在本卡范围
 - `@wp/api-types` 与移动端的 TypeScript 版本
@@ -75,3 +75,11 @@ test -s docs/03-plan/typescript-7-evaluation.md
 验收命令 pnpm --filter wp-web run verify 在撤回后仍失败，原因不在本卡范围：src/features/workspace/WorkspacePage.spec.ts 的 “opening with ?entity=” 用例未 mock GET /api/projects/{id}/frames/class 与 entities/history，真实 ClassFrameEditor / EntityHistoryTab 报「发生了未知错误」，页面文本不含 IRI。该失败在 stash 掉本卡文档后仍稳定复现（与 TS 版本无关）。建议：另开小卡补齐 WorkspacePage.spec 的 handlers，或允许本卡附带最小测试 mock 修复后再 finish。
 - 根因（2026-11-22 分析）：这条用例从 P4-09（`ac0d7ac`，2026-11-13）起就在 `main` 上失败：P4-09 为 `CLASS` 注册了 `ClassFrameEditor`，而 `WorkspacePage.spec.ts` 用的是收集全部 `register.ts` 的默认注册表，详情面板因此渲染真实编辑器，未 mock 的 `/frames/class` 请求让它停在“加载中…”，页面上没有 IRI。在 `bf28b23`（P4-09 合并前）通过，在 `1347beb`、`0f88386`、`c32552f` 上都稳定失败。CI 的 `frontend` job 不运行 wp-web 的 `verify`，所以一直没有被发现。修法不选“补齐 handlers”，改为用空注册表隔离页面用例（与同目录的 `EntityDetailPanel.spec.ts`、`HierarchyPanel.spec.ts` 一致），以免以后每注册一个特性都再坏一次。
 - 处理：人要求按分析建修复卡（2026-11-22）。拆出 P6-65（只改 `WorkspacePage.spec.ts` 与 `authGuard.spec.ts`）。本卡状态改回 `todo` 并依赖 P6-65；P6-65 合并后按「实现要点 / 重新执行」复核上游并结束本卡。
+
+## 执行记录
+- 日期：2026-12-03
+- 分支：feature/p6-42-web-typescript-7-evaluation
+- 测试：2026-12-03T22:35:37+08:00 通过（5 项）
+- 实际改动：保持 6.0.3。P6-65 合并后复核上游：typescript latest 仍为 7.0.2，vue-tsc 仍为 3.3.14，typescript-eslint 8.74.0 peer 仍为 typescript >=4.8.4 <6.1.0，不满足重新评估条件，未改 package.json。
+- 偏差：无
+- 审查：vue-reviewer, typescript-reviewer, a11y-architect
