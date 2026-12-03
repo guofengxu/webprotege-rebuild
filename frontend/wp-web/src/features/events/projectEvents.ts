@@ -12,6 +12,8 @@ type EventType =
   | "CommentUpdated"
   | "CommentDeleted"
   | "DiscussionThreadStatusChanged"
+  | "ProjectTagsChanged"
+  | "EntityTagsChanged"
   | "resync";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -30,6 +32,8 @@ function isEventType(value: string): value is EventType {
     case "CommentUpdated":
     case "CommentDeleted":
     case "DiscussionThreadStatusChanged":
+    case "ProjectTagsChanged":
+    case "EntityTagsChanged":
     case "resync":
       return true;
     default:
@@ -65,6 +69,26 @@ function isEventEntity(value: unknown): boolean {
   const iriOk = value.iri === undefined || isString(value.iri);
   const typeOk = value.entityType === undefined || isString(value.entityType);
   return iriOk && typeOk;
+}
+
+function isNullableString(value: unknown): boolean {
+  return value === undefined || value === null || isString(value);
+}
+
+function isEntityTagSummary(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  return (
+    isString(value.tagId) &&
+    isString(value.label) &&
+    isNullableString(value.color) &&
+    isNullableString(value.backgroundColor)
+  );
+}
+
+function isEntityTagSummaryList(value: unknown): boolean {
+  return Array.isArray(value) && value.every(isEntityTagSummary);
 }
 
 function isDiscussionComment(value: unknown): boolean {
@@ -153,6 +177,14 @@ function isProjectStreamMessage(value: unknown): value is ProjectStreamMessage {
         isEventEntity(value.entity) &&
         isThreadStatus(value.status) &&
         isFiniteNumber(value.openCommentCount)
+      );
+    case "ProjectTagsChanged":
+      return isFiniteNumber(value.revNo) && isEntityTagSummaryList(value.tags);
+    case "EntityTagsChanged":
+      return (
+        isFiniteNumber(value.revNo) &&
+        isEventEntity(value.entity) &&
+        isEntityTagSummaryList(value.tags)
       );
     default:
       return false;

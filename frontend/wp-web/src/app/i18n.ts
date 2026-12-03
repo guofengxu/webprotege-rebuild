@@ -16,7 +16,7 @@ export type LocaleModule = {
 };
 
 const localeModules = import.meta.glob<LocaleModule>(
-  // Feature locales under src/**/locales/{zh-CN,en-US}.ts (incl. watches, frames, admin, …).
+  // Feature locales under src/**/locales/{zh-CN,en-US}.ts (incl. watches, frames, admin, tags, …).
   "/src/**/locales/{zh-CN,en-US}.ts",
   { eager: true, exhaustive: true },
 );

@@ -17,6 +17,7 @@ import {
   type WorkspaceKind,
 } from "@/features/workspace/hierarchyKinds";
 import { useWorkspaceRoute } from "@/features/workspace/useWorkspaceRoute";
+import EntityTagsSelector from "@/features/tags/EntityTagsSelector.vue";
 import WatchDialog from "@/features/watches/WatchDialog.vue";
 import { ApiError, problemMessage } from "@/shared/api/problem";
 import { useDeleteEntities } from "./api";
@@ -51,6 +52,7 @@ const deleteClassPermission = permission("DELETE_CLASS");
 const deletePropertyPermission = permission("DELETE_PROPERTY");
 const deleteIndividualPermission = permission("DELETE_INDIVIDUAL");
 const watchPermission = permission("WATCH_CHANGES");
+const editTagsPermission = permission("EDIT_ENTITY_TAGS");
 
 const dropdownRef = ref<{
   handleOpen: () => void;
@@ -72,8 +74,14 @@ const watchTarget = ref<{
   entityType: string;
   displayName: string;
 } | null>(null);
+const tagsOpen = ref(false);
+const tagsTarget = ref<{
+  iri: string;
+  entityType: string;
+  displayName: string;
+} | null>(null);
 
-type MenuCommand = "create" | "delete" | "watch";
+type MenuCommand = "create" | "delete" | "watch" | "edit-tags";
 
 type MenuItem = {
   readonly command: MenuCommand;
@@ -102,6 +110,7 @@ const menuItems = computed((): MenuItem[] => {
     pushMenuItem(items, "delete", t("entities.delete"), deleteState);
   }
   pushWatchItem(items);
+  pushEditTagsItem(items);
   return items;
 });
 
@@ -155,6 +164,19 @@ function pushWatchItem(items: MenuItem[]): void {
     disabled: !allowed,
     description:
       watchPermission.value === "denied" ? t("watches.forbidden") : undefined,
+  });
+}
+
+function pushEditTagsItem(items: MenuItem[]): void {
+  const allowed = editTagsPermission.value === "allowed";
+  items.push({
+    command: "edit-tags",
+    label: t("tags.menuItem"),
+    disabled: !allowed,
+    description:
+      editTagsPermission.value === "denied"
+        ? t("tags.menuForbidden")
+        : undefined,
   });
 }
 
@@ -275,6 +297,10 @@ async function onCommand(command: string | number | object): Promise<void> {
   }
   if (command === "watch") {
     openWatch(target);
+    return;
+  }
+  if (command === "edit-tags") {
+    openEditTags(target);
   }
 }
 
@@ -288,6 +314,18 @@ function openWatch(target: ContextMenuTarget): void {
     displayName: target.node.displayName,
   };
   watchOpen.value = true;
+}
+
+function openEditTags(target: ContextMenuTarget): void {
+  if (editTagsPermission.value !== "allowed") {
+    return;
+  }
+  tagsTarget.value = {
+    iri: target.node.iri,
+    entityType: target.node.entityType,
+    displayName: target.node.displayName,
+  };
+  tagsOpen.value = true;
 }
 
 function openCreate(target: ContextMenuTarget): void {
@@ -374,6 +412,14 @@ async function runDelete(node: EntityNode): Promise<void> {
     :entity="watchTarget?.iri ?? ''"
     :entity-type="watchTarget?.entityType ?? 'CLASS'"
     :display-name="watchTarget?.displayName ?? ''"
+  />
+
+  <EntityTagsSelector
+    v-model="tagsOpen"
+    :project-id="projectId"
+    :entity="tagsTarget?.iri ?? ''"
+    :entity-type="tagsTarget?.entityType ?? 'CLASS'"
+    :display-name="tagsTarget?.displayName ?? ''"
   />
 </template>
 

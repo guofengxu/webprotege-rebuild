@@ -12,7 +12,7 @@ export type SettingsTabModule = {
 };
 
 const tabModules = import.meta.glob<SettingsTabModule>(
-  "/src/features/settings/**/*.tab.ts",
+  "/src/features/**/*.tab.ts",
   { eager: true, exhaustive: true },
 );
 

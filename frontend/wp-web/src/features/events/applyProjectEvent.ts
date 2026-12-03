@@ -82,6 +82,18 @@ export function applyProjectEvent(
     case "DiscussionThreadStatusChanged":
       invalidate(queryClient, queryKeys.discussionsAll(projectId));
       return { reconnect: false };
+    case "ProjectTagsChanged":
+      invalidate(queryClient, queryKeys.tagsAll(projectId));
+      invalidateHierarchies(queryClient, projectId);
+      return { reconnect: false };
+    case "EntityTagsChanged": {
+      const { entityType, iri } = event.entity;
+      if (entityType !== undefined && iri !== undefined) {
+        invalidate(queryClient, queryKeys.entityTags(projectId, entityType, iri));
+      }
+      invalidateHierarchies(queryClient, projectId);
+      return { reconnect: false };
+    }
     case "resync":
       invalidate(queryClient, queryKeys.project(projectId));
       return { reconnect: false };
