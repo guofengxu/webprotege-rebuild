@@ -98,6 +98,15 @@ export const queryKeys = {
   myPermissions(id: string) {
     return [...queryKeys.project(id), "permissions", "me"] as const;
   },
+  tagsAll(id: string) {
+    return [...queryKeys.project(id), "tags"] as const;
+  },
+  projectTags(id: string) {
+    return [...queryKeys.tagsAll(id), "catalogue"] as const;
+  },
+  entityTags(id: string, entityType: string, iri: string) {
+    return [...queryKeys.tagsAll(id), "entity", entityType, iri] as const;
+  },
   webhooks: {
     list(projectId: string) {
       return [...queryKeys.project(projectId), "webhooks"] as const;

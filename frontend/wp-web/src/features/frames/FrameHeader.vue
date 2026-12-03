@@ -2,9 +2,12 @@
 import { ElMessage } from "element-plus";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { useEntityTags } from "@/features/tags/api";
+import TagChips from "@/features/tags/TagChips.vue";
 import type { EntityNode } from "./frameModel";
 
 const props = defineProps<{
+  projectId: string;
   subject: EntityNode;
 }>();
 
@@ -13,6 +16,25 @@ const { t } = useI18n();
 const typeLabel = computed(() =>
   t(`framesCommon.entityType.${props.subject.entityType}`),
 );
+
+const entityTagsQuery = useEntityTags(
+  () => props.projectId,
+  () => props.subject.iri,
+  () => props.subject.entityType,
+);
+
+const chips = computed(() => {
+  const fromQuery = entityTagsQuery.data.value?.tags;
+  if (fromQuery !== undefined) {
+    return fromQuery.map((tag) => ({
+      tagId: tag.tagId,
+      label: tag.label,
+      color: tag.color,
+      backgroundColor: tag.backgroundColor,
+    }));
+  }
+  return props.subject.tags ?? [];
+});
 
 async function copyIri(): Promise<void> {
   try {
@@ -43,6 +65,7 @@ async function copyIri(): Promise<void> {
       >
         {{ t("framesCommon.deprecated") }}
       </el-tag>
+      <TagChips :tags="chips" />
     </div>
     <div class="frame-header__iri-row">
       <code class="frame-header__iri">{{ subject.iri }}</code>

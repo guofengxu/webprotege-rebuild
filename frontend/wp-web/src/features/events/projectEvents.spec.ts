@@ -7,9 +7,11 @@ import type {
   DiscussionThreadStatusChanged,
   EntityFrameChanged,
   EntityHierarchyChanged,
+  EntityTagsChanged,
   PermissionsChanged,
   ProjectChanged,
   ProjectStreamMessage,
+  ProjectTagsChanged,
   ResyncSignal,
 } from "@wp/api-types";
 import { expect, test, vi } from "vitest";
@@ -22,6 +24,13 @@ const sampleComment = {
   createdAt: "2026-11-30T10:00:00Z",
   body: "hello",
   renderedBody: "<p>hello</p>",
+} as const;
+
+const sampleTag = {
+  tagId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  label: "Review",
+  color: "#111111",
+  backgroundColor: "#eeeeee",
 } as const;
 
 const projectChanged = {
@@ -109,6 +118,19 @@ const discussionThreadStatusChanged = {
 
 const resync = { type: "resync" } satisfies ResyncSignal;
 
+const projectTagsChanged = {
+  type: "ProjectTagsChanged",
+  revNo: 30,
+  tags: [sampleTag],
+} satisfies ProjectTagsChanged;
+
+const entityTagsChanged = {
+  type: "EntityTagsChanged",
+  revNo: 31,
+  entity: { iri: "http://example.org/Child", entityType: "CLASS" },
+  tags: [sampleTag],
+} satisfies EntityTagsChanged;
+
 const samples = [
   projectChanged,
   hierarchyChanged,
@@ -120,6 +142,8 @@ const samples = [
   commentUpdated,
   commentDeleted,
   discussionThreadStatusChanged,
+  projectTagsChanged,
+  entityTagsChanged,
   resync,
 ] satisfies ProjectStreamMessage[];
 

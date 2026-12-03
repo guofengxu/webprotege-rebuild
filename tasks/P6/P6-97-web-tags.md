@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: web
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-46, P6-95, P6-96]
 ---
 
@@ -48,10 +48,18 @@ cd frontend && pnpm --filter wp-web test --run src/features/tags
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 条件自动打标 UI、移动端、服务端 search-by-tag
+
+## 执行记录
+- 日期：2026-12-03
+- 分支：feature/p6-97-web-tags
+- 测试：2026-12-03T13:41:11+08:00 通过（3 项）
+- 实际改动：Web 端标签：项目设置目录整表替换、实体 checkbox 打标、层级/Frame chips、显示的标签 CSS 过滤、ProjectTagsChanged/EntityTagsChanged 解析与失效刷新。
+- 偏差：生产改动明显超过 400 行指引（卡片多表面：设置+打标+chips+可见性+事件）；criteria 请求字段省略，由服务端默认 []。
+- 审查：vue-reviewer, typescript-reviewer, a11y-architect

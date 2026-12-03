@@ -24,3 +24,8 @@ test("watches messages are in both catalogs", () => {
   expect(loadLocaleMessages("zh-CN")).toHaveProperty("watches");
   expect(loadLocaleMessages("en-US")).toHaveProperty("watches");
 });
+
+test("tags messages are in both catalogs", () => {
+  expect(loadLocaleMessages("zh-CN")).toHaveProperty("tags");
+  expect(loadLocaleMessages("en-US")).toHaveProperty("tags");
+});

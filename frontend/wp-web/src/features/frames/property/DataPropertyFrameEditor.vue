@@ -136,6 +136,7 @@ function setFunctional(value: boolean | string | number): void {
     <template v-else>
       <FrameHeader
         v-if="draft.subject !== undefined"
+        :project-id="projectId"
         :subject="draft.subject"
       />
 

@@ -10,6 +10,8 @@ import {
   watch,
 } from "vue";
 import { useI18n } from "vue-i18n";
+import TagChips from "@/features/tags/TagChips.vue";
+import { useTagVisibilityStore } from "@/features/tags/tagVisibilityStore";
 import type { HierarchyKind } from "@/features/workspace/hierarchyKinds";
 import { problemMessage } from "@/shared/api/problem";
 import {
@@ -33,6 +35,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const tagVisibility = useTagVisibilityStore();
 const projectId = toRef(props, "projectId");
 const kind = toRef(props, "kind");
 const {
@@ -209,7 +212,14 @@ function nodeAccessibleName(data: TreeNodeData): string {
   const deprecated = data.deprecated
     ? ` (${t("hierarchy.deprecated")})`
     : "";
-  return `${data.label}${deprecated}. ${data.iri}`;
+  const tagLabels = (data.node?.tags ?? [])
+    .map((tag) => tag.label)
+    .filter((label) => label.length > 0);
+  const tagsPart =
+    tagLabels.length > 0
+      ? ` ${t("tags.chipsLabel")}: ${tagLabels.join(", ")}.`
+      : "";
+  return `${data.label}${deprecated}.${tagsPart} ${data.iri}`;
 }
 
 async function onRetry(): Promise<void> {
@@ -368,12 +378,19 @@ function focusNode(node: TreeNodeData): void {
           <span
             v-else
             class="hierarchy-tree__label"
-            :class="{ 'is-deprecated': data.deprecated }"
+            :class="{
+              'is-deprecated': data.deprecated,
+              'is-tag-hidden': tagVisibility.nodeHiddenByTags(data.node?.tags),
+            }"
             :title="data.iri"
             :aria-label="nodeAccessibleName(data)"
             @contextmenu="onNodeContextMenu(data, $event)"
           >
-            {{ data.label }}
+            <span class="hierarchy-tree__label-text">{{ data.label }}</span>
+            <TagChips
+              :tags="data.node?.tags"
+              decorative
+            />
           </span>
         </template>
       </el-tree-v2>
@@ -407,9 +424,22 @@ function focusNode(node: TreeNodeData): void {
   padding: 0.5rem;
 }
 
+.hierarchy-tree__label {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
 .hierarchy-tree__label.is-deprecated {
   color: var(--wp-color-text-secondary);
   text-decoration: line-through;
+}
+
+.hierarchy-tree__label.is-tag-hidden {
+  display: none;
 }
 
 .hierarchy-tree__placeholder {
