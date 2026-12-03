@@ -1,5 +1,6 @@
 package wprebuild.app.tag;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -9,6 +10,8 @@ import wprebuild.kernel.id.ProjectId;
 public interface EntityTagRepository {
 
     List<EntityTag> listByEntity(ProjectId projectId, String entityIri, String entityType);
+
+    List<EntityTag> listByIris(ProjectId projectId, Collection<String> iris);
 
     List<EntityTag> listByTagId(ProjectId projectId, UUID tagId);
 

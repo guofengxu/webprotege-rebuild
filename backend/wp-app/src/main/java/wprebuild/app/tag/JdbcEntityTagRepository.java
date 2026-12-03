@@ -4,7 +4,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -46,6 +49,26 @@ public class JdbcEntityTagRepository implements EntityTagRepository {
                 .param(entityType)
                 .query(this::mapTag)
                 .list());
+    }
+
+    @Override
+    public List<EntityTag> listByIris(ProjectId projectId, Collection<String> iris) {
+        Objects.requireNonNull(projectId, "project id");
+        Objects.requireNonNull(iris, "iris");
+        if (iris.isEmpty()) {
+            return List.of();
+        }
+        List<String> distinct = List.copyOf(new LinkedHashSet<>(iris));
+        String placeholders = String.join(",", Collections.nCopies(distinct.size(), "?"));
+        var spec = jdbc.sql(SELECT_COLUMNS
+                        + " where project_id = ? and entity_iri in ("
+                        + placeholders
+                        + ")\norder by entity_iri, entity_type, tag_id")
+                .param(projectId.value());
+        for (String iri : distinct) {
+            spec = spec.param(iri);
+        }
+        return List.copyOf(spec.query(this::mapTag).list());
     }
 
     @Override

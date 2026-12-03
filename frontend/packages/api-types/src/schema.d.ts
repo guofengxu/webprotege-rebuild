@@ -1504,10 +1504,18 @@ export interface components {
             entityType: "CLASS" | "OBJECT_PROPERTY" | "DATA_PROPERTY" | "ANNOTATION_PROPERTY" | "NAMED_INDIVIDUAL" | "DATATYPE" | "IRI" | "ONTOLOGY";
             hasChildren: boolean;
             iri: string;
+            tags?: components["schemas"]["EntityTagSummary"][];
         };
         EntityRef: {
             entityType: string;
             iri: string;
+        };
+        EntityTagSummary: {
+            backgroundColor?: string | null;
+            color?: string | null;
+            label: string;
+            /** Format: uuid */
+            tagId: string;
         };
         EntityTagsResponse: {
             entity: string;

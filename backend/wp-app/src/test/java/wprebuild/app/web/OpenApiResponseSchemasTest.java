@@ -142,11 +142,24 @@ class OpenApiResponseSchemasTest {
 
     @Test
     void entity_node_fields_and_entity_type_are_closed() throws Exception {
-        JsonNode entity = schema(fetchLiveSpec(), "EntityNode");
+        JsonNode spec = fetchLiveSpec();
+        JsonNode entity = schema(spec, "EntityNode");
         assertThat(texts(entity.path("required")))
                 .contains("iri", "entityType", "displayName", "hasChildren", "deprecated");
+        assertThat(entity.path("properties").propertyNames()).contains("tags");
         assertThat(texts(entity.path("properties").path("entityType").path("enum")))
                 .containsExactlyElementsOf(ENTITY_TYPES);
+        assertThat(entity.path("properties").path("tags").path("type").asString())
+                .isEqualTo("array");
+        assertThat(entity.path("properties")
+                        .path("tags")
+                        .path("items")
+                        .path("$ref")
+                        .asString())
+                .contains("EntityTagSummary");
+        JsonNode summary = schema(spec, "EntityTagSummary");
+        assertThat(texts(summary.path("required"))).contains("tagId", "label");
+        assertThat(summary.path("properties").propertyNames()).contains("tagId", "label", "color", "backgroundColor");
     }
 
     @Test

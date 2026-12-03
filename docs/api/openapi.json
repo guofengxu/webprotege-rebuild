@@ -886,6 +886,12 @@
           },
           "iri" : {
             "type" : "string"
+          },
+          "tags" : {
+            "items" : {
+              "$ref" : "#/components/schemas/EntityTagSummary"
+            },
+            "type" : "array"
           }
         },
         "required" : [ "deprecated", "displayName", "entityType", "hasChildren", "iri" ],
@@ -901,6 +907,25 @@
           }
         },
         "required" : [ "entityType", "iri" ],
+        "type" : "object"
+      },
+      "EntityTagSummary" : {
+        "properties" : {
+          "backgroundColor" : {
+            "type" : [ "string", "null" ]
+          },
+          "color" : {
+            "type" : [ "string", "null" ]
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "tagId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "label", "tagId" ],
         "type" : "object"
       },
       "EntityTagsResponse" : {

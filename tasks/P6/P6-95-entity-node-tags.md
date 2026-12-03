@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-46, P6-94]
 ---
 
@@ -45,10 +45,18 @@ depends_on: [P6-46, P6-94]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 服务端按 Tag 过滤搜索命中集、条件自动打标、前端 UI
+
+## 执行记录
+- 日期：2026-12-02
+- 分支：feature/p6-95-entity-node-tags
+- 测试：2026-12-02T22:48:10+08:00 通过（3 项）
+- 实际改动：层级与搜索的 EntityNode 由 web 在 bus.execute 之后批量填入显式标签摘要；ontology/search 仍默认空列表。OpenAPI 与 @wp/api-types 已更新。java-reviewer 与 code-reviewer 均批准，无 CRITICAL/HIGH。
+- 偏差：OpenAPI 将 EntityNode.tags 标为可选以免重写既有 TypeScript 夹具；Jackson 仍始终输出 tags:[]。MCP 浏览工具字节预算由 220 调到 280。web 模块允许 ontology :: dto，与 overview 矩阵一致。
+- 审查：java-reviewer, code-reviewer

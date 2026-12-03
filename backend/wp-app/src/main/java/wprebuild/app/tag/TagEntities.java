@@ -43,6 +43,13 @@ public final class TagEntities {
         }
     }
 
+    public static boolean isNamedType(String entityType) {
+        if (entityType == null || entityType.isBlank()) {
+            return false;
+        }
+        return API_TO_STORED.containsKey(entityType.strip().toUpperCase(Locale.ROOT));
+    }
+
     public static Target parse(String entityIri, String entityType) {
         return new Target(parseIri(entityIri), parseStoredType(entityType), parseApiType(entityType));
     }

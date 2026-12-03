@@ -62,6 +62,7 @@ class ModularityTest {
                             "project",
                             "revision",
                             "ontology",
+                            "ontology :: dto",
                             "form",
                             "discussion",
                             "search",

@@ -34,6 +34,7 @@ export type EntityCrudKitSettings = Schemas["EntityCrudKitSettings"];
 export type EntityFrameChanged = Schemas["EntityFrameChanged"];
 export type EntityHierarchyChanged = Schemas["EntityHierarchyChanged"];
 export type EntityNode = Schemas["EntityNode"];
+export type EntityTagSummary = Schemas["EntityTagSummary"];
 export type EntityTagsResponse = Schemas["EntityTagsResponse"];
 export type EntityWatchResponse = Schemas["EntityWatchResponse"];
 export type IndividualPage = Schemas["IndividualPage"];
