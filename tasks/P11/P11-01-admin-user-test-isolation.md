@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: test-data
 ecc_extra: []
-status: todo
+status: done
 depends_on: []
 ---
 
@@ -49,12 +49,20 @@ depends_on: []
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写（含改动前是否复现失败）
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写（含改动前是否复现失败）
 
 ## 不在本卡范围
 - 修改 `.github/workflows/ci.yml`（开发标准文件，由人另开分支修改）。
 - 本地 `WebhookDeliveryTest` 的超时（CI 上通过，P6-61 复核时记录）；`ProjectionIncrementalTest` 的偶发失败。
 - 让所有测试类改为事务回滚，或给每个测试类单独建库。
+
+## 执行记录
+- 日期：2026-12-04
+- 分支：feature/p11-01-admin-user-test-isolation
+- 测试：2026-12-04T16:20:53+08:00 通过（3 项）
+- 实际改动：AdminUserManagementTest 在 @BeforeEach 中于用例事务内执行 truncate table users cascade。改动前：验收命令默认顺序未复现（本类先跑）；加 -Dsurefire.runOrder=alphabetical 后 AdminDeleteUserTest 先跑，total 期望 1 实际 9、LAST_SYSTEM_ADMIN 期望 409 实际 200。改动后字母序与验收命令、全量检查均通过。未使用去角色/基线计数的回退方案。
+- 偏差：无
+- 审查：code-reviewer

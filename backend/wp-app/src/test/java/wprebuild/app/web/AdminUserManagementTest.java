@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import jakarta.servlet.http.Cookie;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
@@ -51,6 +52,11 @@ class AdminUserManagementTest {
         this.json = json;
         this.users = users;
         this.jdbc = jdbc;
+    }
+
+    @BeforeEach
+    void truncateUsers() {
+        jdbc.sql("truncate table users cascade").update();
     }
 
     @Test
