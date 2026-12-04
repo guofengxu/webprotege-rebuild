@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import wprebuild.instances.rules.InstanceValidationException;
 import wprebuild.instances.rules.Violation;
 
-/** Maps write-path failures to HTTP status codes (P6-59). */
+/** Maps instance-store API failures to HTTP status codes (P6-59 / P6-60). */
 @RestControllerAdvice
 class InstancesWriteExceptionHandler {
 
@@ -20,6 +20,11 @@ class InstancesWriteExceptionHandler {
     @ExceptionHandler(ProjectForbiddenException.class)
     ResponseEntity<Void> forbidden(ProjectForbiddenException ignored) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    }
+
+    @ExceptionHandler(InstanceNotFoundException.class)
+    ResponseEntity<Void> notFound(InstanceNotFoundException ignored) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
     }
 
     @ExceptionHandler(PayloadTooLargeException.class)
@@ -46,7 +51,7 @@ class InstancesWriteExceptionHandler {
         if (message.contains("contract_version") || message.contains("ontology projection")) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", message));
         }
-        log.error("instance write failed", ex);
+        log.error("instance request failed", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "internal error"));
     }
 }

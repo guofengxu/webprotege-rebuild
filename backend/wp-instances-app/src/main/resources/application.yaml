@@ -38,6 +38,9 @@ wp:
     max-batch-ops: ${WP_INSTANCES_MAX_BATCH_OPS:1000}
     max-request-bytes: ${WP_INSTANCES_MAX_REQUEST_BYTES:1048576}
     max-future-skew: ${WP_INSTANCES_MAX_FUTURE_SKEW:PT5M}
+    # Trace bounds (P6-60). Excess maxHops / path length → 400.
+    max-trace-hops: ${WP_INSTANCES_MAX_TRACE_HOPS:5}
+    max-trace-path-length: ${WP_INSTANCES_MAX_TRACE_PATH_LENGTH:8}
     datasource:
       url: ${WP_INSTANCES_DATASOURCE_URL:jdbc:postgresql://localhost:5432/wp_instances}
       username: ${WP_INSTANCES_DATASOURCE_USERNAME:wp}

@@ -6,8 +6,8 @@ import java.util.UUID;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * {@code wp.instances.*} — single-tenant project id, instance-store datasource, API key settings, and
- * batch write limits (P6-57 / P6-58 / P6-59).
+ * {@code wp.instances.*} — single-tenant project id, instance-store datasource, API key settings,
+ * batch write limits, and trace bounds (P6-57 / P6-58 / P6-59 / P6-60).
  */
 @ConfigurationProperties(prefix = "wp.instances")
 public record InstancesProperties(
@@ -17,11 +17,15 @@ public record InstancesProperties(
         String bootstrapApiKey,
         Integer maxBatchOps,
         Integer maxRequestBytes,
-        Duration maxFutureSkew) {
+        Duration maxFutureSkew,
+        Integer maxTraceHops,
+        Integer maxTracePathLength) {
 
     public static final int DEFAULT_MAX_BATCH_OPS = 1000;
     public static final int DEFAULT_MAX_REQUEST_BYTES = 1_048_576;
     public static final Duration DEFAULT_MAX_FUTURE_SKEW = Duration.ofMinutes(5);
+    public static final int DEFAULT_MAX_TRACE_HOPS = 5;
+    public static final int DEFAULT_MAX_TRACE_PATH_LENGTH = 8;
 
     public InstancesProperties {
         if (projectId == null) {
@@ -49,6 +53,16 @@ public record InstancesProperties(
             maxFutureSkew = DEFAULT_MAX_FUTURE_SKEW;
         } else if (maxFutureSkew.isNegative() || maxFutureSkew.isZero()) {
             throw new IllegalArgumentException("wp.instances.max-future-skew must be positive");
+        }
+        if (maxTraceHops == null) {
+            maxTraceHops = DEFAULT_MAX_TRACE_HOPS;
+        } else if (maxTraceHops < 1) {
+            throw new IllegalArgumentException("wp.instances.max-trace-hops must be >= 1");
+        }
+        if (maxTracePathLength == null) {
+            maxTracePathLength = DEFAULT_MAX_TRACE_PATH_LENGTH;
+        } else if (maxTracePathLength < 1) {
+            throw new IllegalArgumentException("wp.instances.max-trace-path-length must be >= 1");
         }
     }
 
