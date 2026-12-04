@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [security]
-status: todo
+status: done
 depends_on: [P6-60]
 ---
 
@@ -44,10 +44,18 @@ depends_on: [P6-60]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 新的写入操作类型；多租户表改造；网络基准（P6-62）
+
+## 执行记录
+- 日期：2026-12-04
+- 分支：feature/p6-64-instances-idempotency
+- 测试：2026-12-04T10:49:17+08:00 通过（3 项）
+- 实际改动：Optional Idempotency-Key on POST /batch, isolated by API key: claim-before-write, same fingerprint replays, mismatch or in-flight → 409, 5xx not stored, 24h lazy TTL. Flyway V2 idempotency_keys. docs/api/instances-openapi.json plus instances.md semantics.
+- 偏差：Fingerprint is URI + NUL + raw body (not body alone). Concurrent in-flight same-key retries get 409 rather than wait/poll. 5xx deletes the claim so the client may retry.
+- 审查：java-reviewer, code-reviewer, security-reviewer

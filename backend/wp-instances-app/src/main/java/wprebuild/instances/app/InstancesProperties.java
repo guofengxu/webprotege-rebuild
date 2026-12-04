@@ -7,7 +7,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * {@code wp.instances.*} — single-tenant project id, instance-store datasource, API key settings,
- * batch write limits, and trace bounds (P6-57 / P6-58 / P6-59 / P6-60).
+ * batch write limits, trace bounds, and idempotency retention (P6-57 / P6-58 / P6-59 / P6-60 /
+ * P6-64).
  */
 @ConfigurationProperties(prefix = "wp.instances")
 public record InstancesProperties(
@@ -19,13 +20,15 @@ public record InstancesProperties(
         Integer maxRequestBytes,
         Duration maxFutureSkew,
         Integer maxTraceHops,
-        Integer maxTracePathLength) {
+        Integer maxTracePathLength,
+        Duration idempotencyTtl) {
 
     public static final int DEFAULT_MAX_BATCH_OPS = 1000;
     public static final int DEFAULT_MAX_REQUEST_BYTES = 1_048_576;
     public static final Duration DEFAULT_MAX_FUTURE_SKEW = Duration.ofMinutes(5);
     public static final int DEFAULT_MAX_TRACE_HOPS = 5;
     public static final int DEFAULT_MAX_TRACE_PATH_LENGTH = 8;
+    public static final Duration DEFAULT_IDEMPOTENCY_TTL = Duration.ofHours(24);
 
     public InstancesProperties {
         if (projectId == null) {
@@ -63,6 +66,11 @@ public record InstancesProperties(
             maxTracePathLength = DEFAULT_MAX_TRACE_PATH_LENGTH;
         } else if (maxTracePathLength < 1) {
             throw new IllegalArgumentException("wp.instances.max-trace-path-length must be >= 1");
+        }
+        if (idempotencyTtl == null) {
+            idempotencyTtl = DEFAULT_IDEMPOTENCY_TTL;
+        } else if (idempotencyTtl.isNegative() || idempotencyTtl.isZero()) {
+            throw new IllegalArgumentException("wp.instances.idempotency-ttl must be positive");
         }
     }
 

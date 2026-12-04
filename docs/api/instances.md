@@ -1,6 +1,6 @@
 # Instance-store HTTP API (`wp-instances-app`)
 
-Independent Spring Boot service for the ontology instance store (ADR-013 / P6-57+). Default port **8082**. Authentication is P6-58; batch write is P6-59; read and trace are P6-60.
+Independent Spring Boot service for the ontology instance store (ADR-013 / P6-57+). Default port **8082**. Authentication is P6-58; batch write is P6-59; read and trace are P6-60; idempotency keys and the OpenAPI snapshot are P6-64 (`instances-openapi.json`).
 
 ## Authentication
 
@@ -51,6 +51,7 @@ X-API-Key: <plaintext>
 ```http
 POST /api/v1/projects/{projectId}/batch
 X-API-Key: <plaintext>
+Idempotency-Key: <optional caller-chosen key>
 Content-Type: application/json
 ```
 
@@ -105,7 +106,25 @@ Behaviour:
 - Request `Content-Length` above `wp.instances.max-request-bytes` (default **1048576** / 1 MiB) → **413**.
 - Missing/invalid API key → **401**. Wrong project → **403**.
 
-Idempotency keys are out of scope here (P6-64). Application-level rate limiting is out of scope (document reverse-proxy limits in P6-61).
+### Idempotency-Key
+
+`Idempotency-Key` is optional. Omit it (or send a blank value) and behaviour is unchanged from P6-59: every request is executed, and nothing is stored in `idempotency_keys`.
+
+When the header is present (1–256 printable characters, after trim):
+
+| Condition | Result |
+|---|---|
+| Same API key + same key + same fingerprint (URI + NUL + raw body SHA-256) | **Replay** the first response (status + JSON). The batch is **not** applied again. |
+| Same API key + same key + different fingerprint | **409** `{ "error": "idempotency key reused with a different request" }`; second write is not applied. |
+| Same API key + same key while the first request is still in flight (`response_status = 0`) | **409** `{ "error": "idempotency key is already in progress" }`; second write is not applied. |
+| Same key string on a **different** API key | Independent; both execute (keys are isolated by `api_key_id`). |
+| Invalid key (empty after trim is treated as absent; longer than 256 or containing control characters) | **400** |
+
+Request fingerprint is SHA-256 (lowercase hex) of the request URI, a NUL byte, then the raw HTTP body as received. JSON whitespace therefore counts. The service **claims** the key (insert, `response_status = 0`) before applying the batch. A concurrent retry with a different fingerprint, or the same fingerprint while the claim is still in flight, gets **409** and does not write. A 5xx response is not stored; the claim is deleted so the client may retry.
+
+Rows live in the instance-store table `idempotency_keys` (app Flyway **V2**). Retention is `wp.instances.idempotency-ttl` (default **PT24H**). Expired rows are deleted **lazily** on the next keyed `POST /batch` (no sweeper thread). After expiry, the key may be reused with a different body.
+
+Application-level rate limiting is out of scope (document reverse-proxy limits in P6-61).
 
 ## Read and trace
 
@@ -243,6 +262,7 @@ Revoked keys fail authentication immediately (no session cache).
 | `wp.instances.max-future-skew` | `WP_INSTANCES_MAX_FUTURE_SKEW` | no | Default `PT5M`; farther future `at` → 400 |
 | `wp.instances.max-trace-hops` | `WP_INSTANCES_MAX_TRACE_HOPS` | no | Default `5`; larger `maxHops` → 400 |
 | `wp.instances.max-trace-path-length` | `WP_INSTANCES_MAX_TRACE_PATH_LENGTH` | no | Default `8`; longer `path` → 400 |
+| `wp.instances.idempotency-ttl` | `WP_INSTANCES_IDEMPOTENCY_TTL` | no | Default `PT24H`; lazy delete of `idempotency_keys` |
 | `wp.instances.datasource.*` | `WP_INSTANCES_DATASOURCE_*` | yes | Instance DB |
 | `wp.projection.datasource.*` | `WP_PROJECTION_DATASOURCE_*` | yes | Read-only projection DB |
 

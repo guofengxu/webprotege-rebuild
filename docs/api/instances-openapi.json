@@ -1,0 +1,563 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Instance-store HTTP API",
+    "version": "0.1.0",
+    "description": "Independent wp-instances-app (port 8082). Not the editor OpenAPI. Draft P6-64."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8082",
+      "description": "Local default"
+    }
+  ],
+  "security": [
+    {
+      "InstancesApiKey": []
+    }
+  ],
+  "paths": {
+    "/api/v1/projects/{projectId}/ping": {
+      "get": {
+        "operationId": "pingProject",
+        "summary": "Auth and single-tenant placeholder",
+        "tags": ["Auth"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Valid key and matching project"
+          },
+          "401": {
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "description": "Authenticated but projectId is not the configured tenant"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/batch": {
+      "post": {
+        "operationId": "batchWrite",
+        "summary": "Apply a batch of upsert / link / unlink / retire operations",
+        "tags": ["Write"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Optional. Isolated by API key. Fingerprint is SHA-256 of URI + NUL + raw body. Same key + same fingerprint replays the first response; same key + different fingerprint, or an in-flight claim, → 409. 5xx is not stored. Retention wp.instances.idempotency-ttl (default 24h, lazy delete).",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchWriteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Batch applied (or idempotent replay of a successful first response)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchWriteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request (missing at/ops, far-future at, early clock, invalid Idempotency-Key)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "description": "Wrong projectId"
+          },
+          "409": {
+            "description": "Idempotency-Key reused with a different fingerprint, or still in flight",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too many ops or request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Rule validation failed; nothing written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViolationsBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Projection contract_version mismatch or missing projection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/instances": {
+      "get": {
+        "operationId": "getInstance",
+        "summary": "Point-in-time instance lookup",
+        "tags": ["Read"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "iri",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "asOf",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Version exists at asOf",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing asOf or iri"
+          },
+          "401": {
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "description": "Wrong projectId"
+          },
+          "404": {
+            "description": "No version at asOf"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/trace/reachable": {
+      "post": {
+        "operationId": "traceReachable",
+        "summary": "Bounded multi-hop reachable IRIs",
+        "tags": ["Read"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReachableTraceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Distinct reachable IRIs (not including start)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReachableTraceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid hops or missing fields"
+          },
+          "401": {
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "description": "Wrong projectId"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/trace/follow": {
+      "post": {
+        "operationId": "traceFollow",
+        "summary": "Follow a fixed property path",
+        "tags": ["Read"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowTraceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Matching paths [start, hop1, …]",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowTraceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Path too long or missing fields"
+          },
+          "401": {
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "description": "Wrong projectId"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "InstancesApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "Instance-store API key (not the editor key). HMAC-SHA256 with wp.instances.api-key-pepper."
+      }
+    },
+    "parameters": {
+      "ProjectId": {
+        "name": "projectId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "schemas": {
+      "ErrorBody": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "ViolationsBody": {
+        "type": "object",
+        "properties": {
+          "violations": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "BatchWriteRequest": {
+        "type": "object",
+        "required": ["at", "ops"],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Caller-supplied business clock. Never server now()."
+          },
+          "source": {
+            "type": "string",
+            "description": "Optional when the API key has a name."
+          },
+          "ops": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/UpsertOp"
+                },
+                {
+                  "$ref": "#/components/schemas/LinkOp"
+                },
+                {
+                  "$ref": "#/components/schemas/UnlinkOp"
+                },
+                {
+                  "$ref": "#/components/schemas/RetireOp"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "op"
+              }
+            }
+          }
+        }
+      },
+      "UpsertOp": {
+        "type": "object",
+        "required": ["op", "iri", "classIri", "attributesJson"],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": ["upsert"]
+          },
+          "iri": {
+            "type": "string"
+          },
+          "classIri": {
+            "type": "string"
+          },
+          "attributesJson": {
+            "type": "string"
+          }
+        }
+      },
+      "LinkOp": {
+        "type": "object",
+        "required": ["op", "subjectIri", "propertyIri", "objectIri", "subjectClassIri", "objectClassIri"],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": ["link"]
+          },
+          "subjectIri": {
+            "type": "string"
+          },
+          "propertyIri": {
+            "type": "string"
+          },
+          "objectIri": {
+            "type": "string"
+          },
+          "subjectClassIri": {
+            "type": "string"
+          },
+          "objectClassIri": {
+            "type": "string"
+          }
+        }
+      },
+      "UnlinkOp": {
+        "type": "object",
+        "required": ["op", "subjectIri", "propertyIri", "objectIri"],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": ["unlink"]
+          },
+          "subjectIri": {
+            "type": "string"
+          },
+          "propertyIri": {
+            "type": "string"
+          },
+          "objectIri": {
+            "type": "string"
+          }
+        }
+      },
+      "RetireOp": {
+        "type": "object",
+        "required": ["op", "iri"],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": ["retire"]
+          },
+          "iri": {
+            "type": "string"
+          }
+        }
+      },
+      "BatchWriteResponse": {
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "integer"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ontologyRev": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
+      "InstanceRecord": {
+        "type": "object",
+        "properties": {
+          "iri": {
+            "type": "string"
+          },
+          "classIri": {
+            "type": "string"
+          },
+          "attributesJson": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "ontologyRev": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ReachableTraceRequest": {
+        "type": "object",
+        "required": ["startIri", "propertyIris", "direction", "maxHops", "asOf"],
+        "properties": {
+          "startIri": {
+            "type": "string"
+          },
+          "propertyIris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "direction": {
+            "type": "string",
+            "enum": ["FORWARD", "BACKWARD"]
+          },
+          "maxHops": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ReachableTraceResponse": {
+        "type": "object",
+        "properties": {
+          "iris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "FollowTraceRequest": {
+        "type": "object",
+        "required": ["startIri", "path", "asOf"],
+        "properties": {
+          "startIri": {
+            "type": "string"
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PathStep"
+            }
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PathStep": {
+        "type": "object",
+        "required": ["propertyIri", "direction"],
+        "properties": {
+          "propertyIri": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": ["FORWARD", "BACKWARD"]
+          }
+        }
+      },
+      "FollowTraceResponse": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
