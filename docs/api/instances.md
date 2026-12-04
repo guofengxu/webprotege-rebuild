@@ -1,6 +1,6 @@
 # Instance-store HTTP API (`wp-instances-app`)
 
-Independent Spring Boot service for the ontology instance store (ADR-013 / P6-57+). Default port **8082**. Authentication is P6-58; batch write is P6-59; read routes land in later cards.
+Independent Spring Boot service for the ontology instance store (ADR-013 / P6-57+). Default port **8082**. Authentication is P6-58; batch write is P6-59; read and trace are P6-60.
 
 ## Authentication
 
@@ -107,6 +107,79 @@ Behaviour:
 
 Idempotency keys are out of scope here (P6-64). Application-level rate limiting is out of scope (document reverse-proxy limits in P6-61).
 
+## Read and trace
+
+All three routes require a valid `X-API-Key`. `{projectId}` must equal `wp.instances.project-id` (else **403** after auth). Queries are read-only; they do not call `Instant.now()` as `asOf`.
+
+### Get one instance
+
+```http
+GET /api/v1/projects/{projectId}/instances?iri=http%3A%2F%2Fexample.org%2Fp1&asOf=2026-03-01T11:00:00Z
+X-API-Key: <plaintext>
+```
+
+`iri` and `asOf` are required query parameters. The IRI is **not** a path segment: OWL IRIs contain `/` and often `#`, which HTTP clients and Tomcat cannot round-trip in an origin-form path (P6-60). `asOf` is an ISO-8601 instant. Validity is the half-open interval `[valid_from, valid_to)` used by `InstanceStore.find`.
+
+```json
+{
+  "iri": "http://example.org/p1",
+  "classIri": "http://example.org/Pallet",
+  "attributesJson": "{}",
+  "source": "wcs",
+  "ontologyRev": 42
+}
+```
+
+| Condition | Status |
+|---|---|
+| Matching project, version exists at `asOf` | **200** + `InstanceRecord` |
+| No version at `asOf` (never written, or already retired) | **404** |
+| Wrong `{projectId}` | **403** |
+| Missing/invalid API key | **401** |
+| Missing `asOf` | **400** |
+
+### Reachable (bounded hops)
+
+```http
+POST /api/v1/projects/{projectId}/trace/reachable
+X-API-Key: <plaintext>
+Content-Type: application/json
+```
+
+```json
+{
+  "startIri": "http://example.org/p1",
+  "propertyIris": ["http://example.org/storedAt"],
+  "direction": "FORWARD",
+  "maxHops": 2,
+  "asOf": "2026-03-01T11:00:00Z"
+}
+```
+
+`direction` is `FORWARD` (subject → object) or `BACKWARD`. `maxHops` must be ≥ 1 and ≤ `wp.instances.max-trace-hops` (default **5**). Success: **200** `{ "iris": [ "…" ] }` (distinct reachable IRIs, not including the start). Over the hop cap, missing required fields, or `maxHops < 1` → **400**.
+
+### Follow a fixed path
+
+```http
+POST /api/v1/projects/{projectId}/trace/follow
+X-API-Key: <plaintext>
+Content-Type: application/json
+```
+
+```json
+{
+  "startIri": "http://example.org/batch1",
+  "path": [
+    { "propertyIri": "http://example.org/contains", "direction": "FORWARD" },
+    { "propertyIri": "http://example.org/locatedIn", "direction": "FORWARD" },
+    { "propertyIri": "http://example.org/partOf", "direction": "FORWARD" }
+  ],
+  "asOf": "2026-03-01T11:00:00Z"
+}
+```
+
+`path` length must be ≤ `wp.instances.max-trace-path-length` (default **8**). An empty `path` returns the start IRI as the only path (same as `TraceQueries.follow`). Success: **200** `{ "paths": [ ["start", "hop1", "hop2"] ] }`. Over the length cap or missing required fields → **400**.
+
 ## Creating the first key (bootstrap)
 
 Set both pepper and a one-time bootstrap plaintext (env vars preferred):
@@ -168,6 +241,8 @@ Revoked keys fail authentication immediately (no session cache).
 | `wp.instances.max-batch-ops` | `WP_INSTANCES_MAX_BATCH_OPS` | no | Default `1000`; excess → 413 |
 | `wp.instances.max-request-bytes` | `WP_INSTANCES_MAX_REQUEST_BYTES` | no | Default `1048576`; excess Content-Length → 413 |
 | `wp.instances.max-future-skew` | `WP_INSTANCES_MAX_FUTURE_SKEW` | no | Default `PT5M`; farther future `at` → 400 |
+| `wp.instances.max-trace-hops` | `WP_INSTANCES_MAX_TRACE_HOPS` | no | Default `5`; larger `maxHops` → 400 |
+| `wp.instances.max-trace-path-length` | `WP_INSTANCES_MAX_TRACE_PATH_LENGTH` | no | Default `8`; longer `path` → 400 |
 | `wp.instances.datasource.*` | `WP_INSTANCES_DATASOURCE_*` | yes | Instance DB |
 | `wp.projection.datasource.*` | `WP_PROJECTION_DATASOURCE_*` | yes | Read-only projection DB |
 

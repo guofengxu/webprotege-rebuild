@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-59]
 ---
 
@@ -47,10 +47,18 @@ depends_on: [P6-59]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 写入 / 幂等（P6-59、P6-64）、AGE、SPARQL、多项目表隔离
+
+## 执行记录
+- 日期：2026-12-04
+- 分支：feature/p6-60-instances-read-api
+- 测试：2026-12-04T08:58:51+08:00 通过（3 项）
+- 实际改动：在 wp-instances-app 增加经 API Key 认证的点时读取与有界追溯：GET instances?iri&asOf、POST trace/reachable 与 follow；单租户 projectId 不匹配 403，缺失 404，跳数/路径超限 400。
+- 偏差：GET 用查询参数 iri+asOf，不用路径 {iri}：OWL IRI 含 / 和 #，Tomcat 与 HTTP 客户端无法在 origin-form path 中往返。
+- 审查：java-reviewer, code-reviewer
