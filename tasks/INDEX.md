@@ -7,7 +7,7 @@
 ## 现在可以开工的卡（按本地文件计算）
 
 - [P6-61](P6/P6-61-instances-compose-ops.md) 实例库服务：Compose（同实例第二库）与备份、监控、限流说明
-- [P11-02](P11/P11-02-permissions-action-enum.md) 后端：/permissions/me 的动作枚举补齐 UPLOAD_AND_MERGE 两项，重新生成 OpenAPI 与 @wp/api-types，并增加守护测试
+- [P11-02](P11/P11-02-permissions-action-enum.md) 后端：/permissions/me 的动作与角色枚举增加守护测试，与 Action、ProjectRole 脱节时测试失败
 
 ## 挂起中
 
@@ -268,6 +268,6 @@
 | ID | 标题 | 模块 | 类型 | 规模 | 状态 | 依赖 |
 |---|---|---|---|---|---|---|
 | [P11-01](P11/P11-01-admin-user-test-isolation.md) | 后端测试：AdminUserManagementTest 与其它测试类的数据隔离，修复 main 上 Java CI 的失败 | wp-app | test-data | S | 完成 | — |
-| [P11-02](P11/P11-02-permissions-action-enum.md) | 后端：/permissions/me 的动作枚举补齐 UPLOAD_AND_MERGE 两项，重新生成 OpenAPI 与 @wp/api-types，并增加守护测试 | wp-app, packages/api-types | api-contract | S | 待办（可开工） | P11-01 |
+| [P11-02](P11/P11-02-permissions-action-enum.md) | 后端：/permissions/me 的动作与角色枚举增加守护测试，与 Action、ProjectRole 脱节时测试失败 | wp-app | api-contract | S | 待办（可开工） | P11-01 |
 
 各阶段的候选清单见 `P4/EPIC.md`、`P5/EPIC.md`、`P6/EPIC.md`、`P7/EPIC.md`、`P8/EPIC.md`、`P9/EPIC.md`、`P10/EPIC.md`、`P11/EPIC.md`。

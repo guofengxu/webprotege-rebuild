@@ -8,6 +8,7 @@
 
 - `main` 上 CI 的 `java` job 自 2026-11-14（PR #110）起持续失败，失败点是 `AdminUserManagementTest`。Java 卡与根目录卡的全量检查 `./mvnw -q verify` 因此无法通过，P6-61 被阻塞 → P11-01。
 - P6-27 新增的 `UPLOAD_AND_MERGE`、`UPLOAD_AND_MERGE_ADDITIONS` 没有进入 `/permissions/me` 的 OpenAPI 枚举与 `@wp/api-types`，P6-28 被阻塞 → P11-02。
+  - 复核（2026-12-04）：同日 19:44 合并的 P6-67（PR #170）已经把这两项补进了注解、`openapi.json` 与 `@wp/api-types`，P6-28 需要的类型已经存在。P11-02 改为只加守护测试，防止再次脱节。
 - P6-30、P6-42 等待的 wp-web 测试修复已有卡 P6-65，留在 P6，不移入本目录。P6-39 已挂起，P6-41 等 Vue 3.6 正式版，都不需要修复卡。
 
 ## 卡片
@@ -15,7 +16,7 @@
 | 卡 | 内容 | 依赖 | 解除 |
 |---|---|---|---|
 | P11-01 | Java 测试隔离：`AdminUserManagementTest` 不再受其它测试类提交的数据影响 | — | P6-61，以及之后所有 Java 卡的全量检查 |
-| P11-02 | `/permissions/me` 动作枚举补齐，重新生成 OpenAPI 与 `@wp/api-types`，增加守护测试 | P11-01 | P6-28 → P6-38 |
+| P11-02 | `/permissions/me` 动作与角色枚举的守护测试（枚举本身已由 P6-67 补齐） | P11-01 | P6-28 → P6-38 |
 
 依赖（`A → B` 表示 B 依赖 A）：P11-01 → P11-02（P11-02 的全量检查同样是 `./mvnw -q verify`）；P11-01 → P6-61；P11-02 → P6-28。两张卡不共享文件。
 
