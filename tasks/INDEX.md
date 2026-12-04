@@ -2,11 +2,10 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 200 张卡：完成 189，进行中 0，阻塞 0，挂起 2，取消 5，待办 4。
+共 200 张卡：完成 190，进行中 0，阻塞 0，挂起 2，取消 5，待办 3。
 
 ## 现在可以开工的卡（按本地文件计算）
 
-- [P6-62](P6/P6-62-instances-network-write-bench.md) 实例库服务：经网络接口的端到端批量写入基准（只测量，不优化）
 - [P11-02](P11/P11-02-permissions-action-enum.md) 后端：/permissions/me 的动作与角色枚举增加守护测试，与 Action、ProjectRole 脱节时测试失败
 
 ## 挂起中
@@ -208,7 +207,7 @@
 | [P6-59](P6/P6-59-instances-write-api.md) | 实例库服务：REST 批量写入（调用方时间戳、规则校验、单租户） | wp-instances-app | app-service | M | 完成 | P6-56、P6-58 |
 | [P6-60](P6/P6-60-instances-read-api.md) | 实例库服务：REST 读取与多跳追溯查询 | wp-instances-app | app-service | M | 完成 | P6-59 |
 | [P6-61](P6/P6-61-instances-compose-ops.md) | 实例库服务：Compose（同实例第二库）与备份、监控、限流说明 | root | ci-devops | M | 完成 | P6-57、P11-01 |
-| [P6-62](P6/P6-62-instances-network-write-bench.md) | 实例库服务：经网络接口的端到端批量写入基准（只测量，不优化） | wp-instances-app | benchmark | S | 待办（可开工） | P6-64、P6-61 |
+| [P6-62](P6/P6-62-instances-network-write-bench.md) | 实例库服务：经网络接口的端到端批量写入基准（只测量，不优化） | wp-instances-app | benchmark | S | 完成 | P6-64、P6-61 |
 | [P6-63](P6/P6-63-projection-constraints-planning.md) | 规划卡：扩展投影表以支持必填、基数、枚举取值（ADR 草案与拆卡） | tasks/P9 | planning | S | 取消 | P6-33 |
 | [P6-64](P6/P6-64-instances-idempotency.md) | 实例库服务：写入幂等键（Idempotency-Key）与 instances OpenAPI 初稿 | wp-instances-app | app-service | M | 完成 | P6-60 |
 | [P6-65](P6/P6-65-web-workspace-spec-isolation.md) | Web 端：WorkspacePage 测试与真实注册表隔离，修复 main 上 wp-web verify 的失败 | wp-web | web | S | 完成 | — |
