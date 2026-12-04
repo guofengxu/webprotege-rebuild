@@ -41,6 +41,8 @@ wp:
     # Trace bounds (P6-60). Excess maxHops / path length → 400.
     max-trace-hops: ${WP_INSTANCES_MAX_TRACE_HOPS:5}
     max-trace-path-length: ${WP_INSTANCES_MAX_TRACE_PATH_LENGTH:8}
+    # Idempotency-Key retention (P6-64). Expired rows are deleted lazily on the next keyed POST /batch.
+    idempotency-ttl: ${WP_INSTANCES_IDEMPOTENCY_TTL:PT24H}
     datasource:
       url: ${WP_INSTANCES_DATASOURCE_URL:jdbc:postgresql://localhost:5432/wp_instances}
       username: ${WP_INSTANCES_DATASOURCE_USERNAME:wp}
