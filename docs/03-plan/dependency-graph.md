@@ -182,7 +182,7 @@ flowchart LR
         P6_58["P6-58"]:::done
         P6_59["P6-59"]:::done
         P6_60["P6-60"]:::done
-        P6_61["P6-61"]:::todo
+        P6_61["P6-61"]:::done
         P6_62["P6-62"]:::todo
         P6_63["P6-63"]:::cancelled
         P6_64["P6-64"]:::done
