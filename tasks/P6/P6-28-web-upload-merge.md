@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: web
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-50, P6-22, P11-02]
 ---
 
@@ -54,10 +54,10 @@ pnpm -C frontend --filter wp-web exec vitest run src/features/upload-merge src/f
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 后端（P6-27、P6-50）
@@ -67,3 +67,11 @@ pnpm -C frontend --filter wp-web exec vitest run src/features/upload-merge src/f
 - 日期：2026-11-25
 - 原因：依赖 P6-27 产出与本卡假设不符：后端 Action 已有 UPLOAD_AND_MERGE / UPLOAD_AND_MERGE_ADDITIONS，且 GET /permissions/me 运行时会返回它们，但 MyProjectPermissionsResponse 的 @Schema allowableValues、docs/api/openapi.json 与 @wp/api-types 的 ProjectAction 联合类型都未列入这两项。本卡 UploadMergeButton 要用 useProjectPermissions('UPLOAD_AND_MERGE'|'UPLOAD_AND_MERGE_ADDITIONS')，类型对不上。建议：补一张小卡（或回修 P6-27）更新 allowableValues → 重生成 openapi.json / schema.d.ts；本卡再开工。不在本卡范围的后端改动我未做。
 - 重开（2026-11-28）：修复卡 P11-02 已建（`tasks/P11/`），本卡增加依赖 P11-02 并改回 `todo`；P11-02 合并前本卡不会出现在可以开工的卡中。开工前由人删除远端已合并的分支 `feature/p6-28-web-upload-merge`，再按 `python tools/task.py start P6-28` 开工。
+
+## 执行记录
+- 日期：2026-12-05
+- 分支：feature/p6-28-web-upload-merge
+- 测试：2026-12-05T09:23:08+08:00 通过（3 项）
+- 实际改动：Added workspace toolbar upload-and-merge: mode selection (new version vs additions), XHR preview with progress, axiom-count preview, apply/discard, and queryKeys.projects.ontologies.
+- 偏差：Production LOC exceeds the size-M 400-line estimate (dialog + XHR preview client + locales; no extra scope beyond the card 产出).
+- 审查：vue-reviewer, typescript-reviewer, a11y-architect

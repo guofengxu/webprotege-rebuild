@@ -50,6 +50,7 @@ test("project data keys start with project(id)", () => {
     queryKeys.myPermissions(id),
     queryKeys.webhooks.list(id),
     queryKeys.webhooks.deliveries(id, "wh-1"),
+    queryKeys.projects.ontologies(id),
   ];
   for (const key of keys) {
     expectPrefix(key, prefix);
@@ -106,6 +107,18 @@ test("watch keys nest under watchesAll", () => {
     queryKeys.entityWatch(id, "CLASS", "http://example.org/Other"),
   );
   expect(queryKeys.myWatches(id)).not.toEqual(queryKeys.myWatches("other"));
+});
+
+test("projects.ontologies nests under project(id)", () => {
+  expectPrefix(queryKeys.projects.ontologies(id), queryKeys.project(id));
+  expect(queryKeys.projects.ontologies(id)).toEqual([
+    ...queryKeys.project(id),
+    "ontologies",
+  ]);
+  expect(queryKeys.projects.ontologies(id)).not.toEqual(
+    queryKeys.projects.ontologies("other"),
+  );
+  expect(queryKeys.projects()).toEqual(["projects", "active"]);
 });
 
 test("webhooks keys nest list under project and deliveries under list", () => {
