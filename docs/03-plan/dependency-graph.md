@@ -159,7 +159,7 @@ flowchart LR
         P6_35["P6-35"]:::done
         P6_36["P6-36"]:::done
         P6_37["P6-37"]:::done
-        P6_38["P6-38"]:::todo
+        P6_38["P6-38"]:::done
         P6_39["P6-39"]:::suspended
         P6_40["P6-40"]:::cancelled
         P6_41["P6-41"]:::suspended

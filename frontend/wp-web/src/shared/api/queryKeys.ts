@@ -2,6 +2,11 @@ export const queryKeys = {
   me() {
     return ["auth", "me"] as const;
   },
+  auth: {
+    providers() {
+      return ["auth", "providers"] as const;
+    },
+  },
   projects: Object.assign(
     function projects() {
       return ["projects", "active"] as const;

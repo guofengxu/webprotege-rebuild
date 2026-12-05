@@ -1,15 +1,20 @@
 <script setup lang="ts">
+import { useQuery } from "@tanstack/vue-query";
 import type { FormRules } from "element-plus";
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { safeRedirect } from "@/app/authGuard";
+import { useApiClient } from "@/shared/api/client";
 import { ApiError, problemMessage } from "@/shared/api/problem";
+import { queryKeys } from "@/shared/api/queryKeys";
+import { listLoginProviders } from "./api";
 import { useLogin } from "./useAuth";
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
+const client = useApiClient();
 const login = useLogin();
 const form = reactive({
   username: "",
@@ -28,8 +33,33 @@ const networkMessage = computed(() =>
   route.query.reason === "network" ? t("errors.network") : "",
 );
 
+const oidcMessage = computed(() => describeOidcError(route.query.error, t));
 const submitMessage = computed(() => describeLoginError(login.error.value, t));
 const pending = computed(() => login.isPending.value);
+
+const providersQuery = useQuery({
+  queryKey: queryKeys.auth.providers(),
+  queryFn: () => listLoginProviders(client),
+  retry: false,
+});
+const providers = computed(() =>
+  (providersQuery.data.value ?? []).flatMap((provider) => {
+    const id = provider.id;
+    const displayName = provider.displayName;
+    const loginUrl = provider.loginUrl;
+    if (
+      id === undefined ||
+      id.length === 0 ||
+      displayName === undefined ||
+      displayName.length === 0 ||
+      loginUrl === undefined ||
+      loginUrl.length === 0
+    ) {
+      return [];
+    }
+    return [{ id, displayName, loginUrl }];
+  }),
+);
 
 watch(
   () => form.username,
@@ -83,6 +113,20 @@ function describeLoginError(error: unknown, translate: typeof t): string {
   }
   return problemMessage(error, translate);
 }
+
+function describeOidcError(error: unknown, translate: typeof t): string {
+  if (error === "oidc_unlinked") {
+    return translate("auth.oidcUnlinked");
+  }
+  if (error === "oidc_failed") {
+    return translate("auth.oidcFailed");
+  }
+  return "";
+}
+
+function startProviderLogin(loginUrl: string): void {
+  window.location.assign(loginUrl);
+}
 </script>
 
 <template>
@@ -103,6 +147,15 @@ function describeLoginError(error: unknown, translate: typeof t): string {
         type="warning"
         show-icon
         :closable="false"
+      />
+      <el-alert
+        v-if="oidcMessage"
+        class="login-alert"
+        :title="oidcMessage"
+        type="error"
+        show-icon
+        :closable="false"
+        role="alert"
       />
       <el-alert
         v-if="submitMessage"
@@ -172,6 +225,20 @@ function describeLoginError(error: unknown, translate: typeof t): string {
           {{ t("auth.submit") }}
         </el-button>
       </el-form>
+      <div
+        v-if="providers.length > 0"
+        class="login-providers"
+      >
+        <el-button
+          v-for="provider in providers"
+          :key="provider.id"
+          class="login-provider"
+          native-type="button"
+          @click="startProviderLogin(provider.loginUrl)"
+        >
+          {{ t("auth.loginWithProvider", { name: provider.displayName }) }}
+        </el-button>
+      </div>
     </el-card>
   </main>
 </template>
@@ -209,6 +276,19 @@ function describeLoginError(error: unknown, translate: typeof t): string {
 
 .login-submit {
   width: 100%;
+}
+
+.login-providers {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.login-provider {
+  width: 100%;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
 }
 
 .login-field-error {
