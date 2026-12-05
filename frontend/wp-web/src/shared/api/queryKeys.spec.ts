@@ -11,6 +11,7 @@ function expectPrefix(key: readonly unknown[], prefix: readonly unknown[]): void
 
 test("named roots match the stable tuples", () => {
   expect(queryKeys.me()).toEqual(["auth", "me"]);
+  expect(queryKeys.auth.providers()).toEqual(["auth", "providers"]);
   expect(queryKeys.projects()).toEqual(["projects", "active"]);
   expect(queryKeys.trashedProjects()).toEqual(["projects", "trash"]);
   expect(queryKeys.project(id)).toEqual(["project", id]);

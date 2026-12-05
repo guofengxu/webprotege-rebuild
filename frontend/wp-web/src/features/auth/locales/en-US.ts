@@ -10,6 +10,10 @@ const enUS = {
     passwordRequired: "Enter a password",
     passwordResetRequired: "An administrator must reset the password",
     adminRequired: "System administrator access is required",
+    loginWithProvider: "Sign in with {name}",
+    oidcUnlinked:
+      "This enterprise account is not linked to a user. Contact an administrator.",
+    oidcFailed: "Enterprise sign-in failed. Please try again",
   },
 } satisfies typeof zhCN;
 

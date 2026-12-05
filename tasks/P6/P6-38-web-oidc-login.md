@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: web
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-51, P6-28]
 ---
 
@@ -49,12 +49,20 @@ pnpm -C frontend --filter wp-web exec vitest run src/features/auth/LoginPage.spe
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 后端（P6-37、P6-51）
 - 个人设置中查看或解绑外部身份
 - 企业微信扫码（P6-39）
+
+## 执行记录
+- 日期：2026-12-05
+- 分支：feature/p6-38-web-oidc-login
+- 测试：2026-12-05T09:39:34+08:00 通过（3 项）
+- 实际改动：登录页用 Vue Query 读取 GET /api/auth/providers，有提供方时显示企业账号登录按钮（window.location.assign）；oidc_unlinked / oidc_failed 显示可读提示；接口失败时静默降级，账号密码表单仍可用。
+- 偏差：无
+- 审查：vue-reviewer, typescript-reviewer, a11y-architect
