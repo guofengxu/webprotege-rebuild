@@ -1,0 +1,41 @@
+const zhCN = {
+  uploadMerge: {
+    action: "上传并合并",
+    title: "上传并合并到项目",
+    file: "本体文件",
+    fileRequired: "请选择本体文件",
+    mode: "合并方式",
+    modeNewVersion: "新版本差异合并",
+    modeNewVersionHint:
+      "项目与上传文件按本体 IRI 配对，计算公理的新增与删除，确认后作为一个修订写入。",
+    modeAdditions: "只追加",
+    modeAdditionsHint:
+      "把上传文件中的公理追加到选定的目标本体，不会删除已有内容。",
+    targetOntology: "目标本体",
+    targetRequired: "请选择目标本体",
+    ontologyOption: "{name}（{count} 条公理）",
+    uploadPreview: "上传并预览",
+    uploadProgress: "上传进度",
+    uploadCancel: "取消",
+    empty: "没有需要合并的内容",
+    close: "关闭",
+    cancel: "取消",
+    apply: "应用",
+    description: "说明（可选）",
+    addedAxiomCount: "新增公理 {count}",
+    removedAxiomCount: "删除公理 {count}",
+    addedAnnotationCount: "新增注解 {count}",
+    removedAnnotationCount: "删除注解 {count}",
+    addedAxioms: "新增公理",
+    removedAxioms: "删除公理",
+    unmatchedUploads: "未配对的上传本体",
+    truncated: "只显示前 200 条",
+    projectChanged: "预览之后项目有了新的修改",
+    repreview: "重新预览",
+    applySuccess: "已应用为修订 {revision}",
+    tooLargeHint: "文件超过服务器允许的大小上限（默认 200MB）",
+    aborted: "上传已取消",
+  },
+};
+
+export default zhCN;

@@ -2,9 +2,16 @@ export const queryKeys = {
   me() {
     return ["auth", "me"] as const;
   },
-  projects() {
-    return ["projects", "active"] as const;
-  },
+  projects: Object.assign(
+    function projects() {
+      return ["projects", "active"] as const;
+    },
+    {
+      ontologies(projectId: string) {
+        return [...queryKeys.project(projectId), "ontologies"] as const;
+      },
+    },
+  ),
   trashedProjects() {
     return ["projects", "trash"] as const;
   },
