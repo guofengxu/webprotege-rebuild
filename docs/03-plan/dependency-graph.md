@@ -224,7 +224,7 @@ flowchart LR
     end
     subgraph P11
         P11_01["P11-01"]:::done
-        P11_02["P11-02"]:::todo
+        P11_02["P11-02"]:::done
     end
     P0_01 --> P0_02
     P0_02 --> P0_03

@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -35,6 +36,13 @@ class MyProjectPermissionsTest {
     private static final String CSRF_COOKIE = "XSRF-TOKEN";
 
     private static final String CSRF_HEADER = "X-XSRF-TOKEN";
+
+    private static final String ENUM_FIX_HINT =
+            "Update allowableValues on MyProjectPermissionsResponse in declaration order, then run:"
+                    + System.lineSeparator()
+                    + OpenApiContractTest.UPDATE_COMMAND
+                    + System.lineSeparator()
+                    + "then pnpm -C frontend --filter @wp/api-types run gen";
 
     private final MockMvc mockMvc;
 
@@ -123,6 +131,76 @@ class MyProjectPermissionsTest {
 
         grant(owner, projectId, member, ProjectRole.CAN_EDIT);
         assertRoleActions(member, projectId, ProjectRole.CAN_EDIT);
+    }
+
+    @Test
+    void documented_actions_match_project_scoped_actions() throws Exception {
+        JsonNode documented = permissionsSchema()
+                .path("properties")
+                .path("actions")
+                .path("items")
+                .path("enum");
+        assertThat(documented.isArray())
+                .as("OpenAPI MyProjectPermissionsResponse.properties.actions.items.enum is missing. %s", ENUM_FIX_HINT)
+                .isTrue();
+        assertThat(stringList(documented))
+                .as(
+                        "OpenAPI MyProjectPermissionsResponse.actions.items.enum must match Action.projectScoped() names in declaration order. %s",
+                        ENUM_FIX_HINT)
+                .containsExactlyElementsOf(projectScopedActionNames());
+    }
+
+    @Test
+    void documented_role_matches_project_roles() throws Exception {
+        JsonNode documented =
+                permissionsSchema().path("properties").path("role").path("enum");
+        assertThat(documented.isArray())
+                .as("OpenAPI MyProjectPermissionsResponse.properties.role.enum is missing. %s", ENUM_FIX_HINT)
+                .isTrue();
+        assertThat(stringList(documented))
+                .as(
+                        "OpenAPI MyProjectPermissionsResponse.role.enum must match ProjectRole names in declaration order. %s",
+                        ENUM_FIX_HINT)
+                .containsExactlyElementsOf(projectRoleNames());
+    }
+
+    private JsonNode permissionsSchema() throws Exception {
+        MvcResult result = mockMvc.perform(get("/v3/api-docs")).andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        JsonNode schema = json.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("components")
+                .path("schemas")
+                .path("MyProjectPermissionsResponse");
+        assertThat(schema.isObject())
+                .as("OpenAPI schema MyProjectPermissionsResponse is missing. %s", ENUM_FIX_HINT)
+                .isTrue();
+        return schema;
+    }
+
+    private static List<String> projectScopedActionNames() {
+        List<String> names = new ArrayList<>();
+        for (Action action : Action.values()) {
+            if (action.projectScoped()) {
+                names.add(action.name());
+            }
+        }
+        return names;
+    }
+
+    private static List<String> projectRoleNames() {
+        List<String> names = new ArrayList<>();
+        for (ProjectRole role : ProjectRole.values()) {
+            names.add(role.name());
+        }
+        return names;
+    }
+
+    private static List<String> stringList(JsonNode node) {
+        List<String> values = new ArrayList<>();
+        for (JsonNode item : node) {
+            values.add(item.asString());
+        }
+        return values;
     }
 
     private void assertRoleActions(SignedIn user, ProjectId projectId, ProjectRole role) throws Exception {

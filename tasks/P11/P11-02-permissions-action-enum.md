@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: api-contract
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P11-01]
 ---
 
@@ -56,10 +56,10 @@ pnpm -C frontend --filter @wp/api-types run check
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写（含临时删掉一项枚举时守护测试的失败输出）
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写（含临时删掉一项枚举时守护测试的失败输出）
 
 ## 不在本卡范围
 - P6-28 的前端实现。
@@ -74,3 +74,11 @@ pnpm -C frontend --filter @wp/api-types run check
   - 增加 `role` 枚举的守护（同一个 DTO 中另一处手写的枚举）；
   - “先写失败的测试”改为“临时删掉一项枚举，证明守护会失败”；
   - 验收去掉与本卡无关的 `OpenApiResponseSchemasTest`。
+
+## 执行记录
+- 日期：2026-12-04
+- 分支：feature/p11-02-permissions-action-enum
+- 测试：2026-12-04T22:35:26+08:00 通过（5 项）
+- 实际改动：在 MyProjectPermissionsTest 增加两条守护用例，断言实时 /v3/api-docs 中 MyProjectPermissionsResponse 的 actions.items.enum 与 Action.projectScoped() 声明顺序完全一致、role.enum 与 ProjectRole 声明顺序完全一致。未改 src/main、openapi.json 与 schema.d.ts。临时从 allowableValues 去掉 EDIT_PROJECT_TAGS 后 documented_actions_match_project_scoped_actions 失败：Expecting actual […EDIT_FORMS] to contain exactly […EDIT_FORMS, EDIT_PROJECT_TAGS] but could not find ["EDIT_PROJECT_TAGS"]；失败信息含 allowableValues 修复步骤与 OpenApiContractTest.UPDATE_COMMAND、pnpm gen。恢复后通过。
+- 偏差：无
+- 审查：code-reviewer
