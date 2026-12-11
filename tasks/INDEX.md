@@ -2,13 +2,13 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 219 张卡：完成 195，进行中 0，阻塞 0，挂起 2，取消 1，待办 21。
+共 227 张卡：完成 196，进行中 0，阻塞 0，挂起 2，取消 1，待办 28。
 
 ## 现在可以开工的卡（按本地文件计算）
 
 - [P6-40](P6/P6-40-multi-instance-planning.md) 规划卡：多实例部署（按项目路由），产出 ADR 草案与拆卡
-- [P6-63](P6/P6-63-projection-constraints-planning.md) 规划卡：扩展投影表以支持必填、基数、枚举取值（ADR 草案与拆卡）
 - [P7-01](P7/P7-01-display-name-lookup.md) 内核：DisplayNameView 按显示名称反查实体（BS-26 的名称索引）
+- [P9-01](P9/P9-01-projection-constraint-rows.md) 编辑器投影：从 TBox 抽出基数限制、函数属性与枚举成员（纯计算，不写库）
 
 ## 挂起中
 
@@ -210,7 +210,7 @@
 | [P6-60](P6/P6-60-instances-read-api.md) | 实例库服务：REST 读取与多跳追溯查询 | wp-instances-app | app-service | M | 完成 | P6-59 |
 | [P6-61](P6/P6-61-instances-compose-ops.md) | 实例库服务：Compose（同实例第二库）与备份、监控、限流说明 | root | ci-devops | M | 完成 | P6-57、P11-01 |
 | [P6-62](P6/P6-62-instances-network-write-bench.md) | 实例库服务：经网络接口的端到端批量写入基准（只测量，不优化） | wp-instances-app | benchmark | S | 完成 | P6-64、P6-61 |
-| [P6-63](P6/P6-63-projection-constraints-planning.md) | 规划卡：扩展投影表以支持必填、基数、枚举取值（ADR 草案与拆卡） | tasks/P9 | planning | S | 待办（可开工） | P6-33 |
+| [P6-63](P6/P6-63-projection-constraints-planning.md) | 规划卡：扩展投影表以支持必填、基数、枚举取值（ADR 草案与拆卡） | tasks/P9 | planning | S | 完成 | P6-33 |
 | [P6-64](P6/P6-64-instances-idempotency.md) | 实例库服务：写入幂等键（Idempotency-Key）与 instances OpenAPI 初稿 | wp-instances-app | app-service | M | 完成 | P6-60 |
 | [P6-65](P6/P6-65-web-workspace-spec-isolation.md) | Web 端：WorkspacePage 测试与真实注册表隔离，修复 main 上 wp-web verify 的失败 | wp-web | web | S | 完成 | — |
 | [P6-66](P6/P6-66-form-schema.md) | 表单：project_form / project_form_selector 表结构（V10）、JDBC 仓储与 Modulith form 模块壳 | wp-app/form | db | M | 完成 | P6-43、P6-55 |
@@ -279,7 +279,16 @@
 
 ## P9
 
-暂无卡片。候选清单见 [P9/EPIC.md](P9/EPIC.md)；拆卡的规划卡：[P6-63](P6/P6-63-projection-constraints-planning.md)（待办）。
+| ID | 标题 | 模块 | 类型 | 规模 | 状态 | 依赖 |
+|---|---|---|---|---|---|---|
+| [P9-01](P9/P9-01-projection-constraint-rows.md) | 编辑器投影：从 TBox 抽出基数限制、函数属性与枚举成员（纯计算，不写库） | wp-app/projection | app-service | M | 待办（可开工） | P6-63 |
+| [P9-02](P9/P9-02-projection-constraint-tables.md) | 编辑器投影：V17 约束表，全量与增量两条路径写入，契约版本不一致时改走全量重建 | wp-app/projection | db | M | 待办 | P9-01、P8-02 |
+| [P9-03](P9/P9-03-instances-constraint-rules.md) | 实例库：从投影读取基数限制、函数属性与枚举成员，放进 ValidationRules | wp-instances | db | M | 待办 | P9-02 |
+| [P9-04](P9/P9-04-instances-data-enum-validation.md) | 实例库：数据属性的必填与基数、数据枚举、链接对象与实例的枚举类校验（写入前的纯内存检查） | wp-instances | db | M | 待办 | P9-03 |
+| [P9-05](P9/P9-05-instances-post-write-hook.md) | 实例库：批末检查挂钩与触及主体的收集，单条写入改走 applyBatch | wp-instances | db | M | 待办 | P9-04 |
+| [P9-06](P9/P9-06-instances-object-cardinality-check.md) | 实例库：对象属性的必填与基数，批末按触及的主体加锁计数 | wp-instances | db | M | 待办 | P9-05 |
+| [P9-07](P9/P9-07-projection-contract-v2-docs.md) | 投影契约版本递增到 2（编辑器与实例库同时修改），投影与实例库文档、升级说明 | root | api-contract | S | 待办 | P9-06 |
+| [P9-08](P9/P9-08-instances-constraints-acceptance.md) | 实例库约束的接口验收：REST 批量写入的 422 违规码、并发 unlink 与契约版本不一致 | wp-instances-app | app-service | S | 待办 | P9-07 |
 
 ## P10
 
