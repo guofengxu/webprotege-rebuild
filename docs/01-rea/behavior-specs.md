@@ -346,3 +346,82 @@ MVP 需要的事件（其余见 P6）：
 - 标签模块持久化成功后发 Spring 域事件；`events` 模块翻译并 `ProjectEventHub.publish`。Web / 长轮询客户端必须穷尽处理新 `type`。
 - 标签事件**不**写入项目 webhook 投递。
 - **首期不做**：因本体变更导致条件命中变化而重算发出的 `EntityTagsChanged`（依赖 MatchingEngine）。
+
+## BS-25 Manchester Frame 文本的渲染与解析
+
+旧出处：`LEG/frame/GetManchesterSyntaxFrameActionHandler.java`、`LEG/mansyntax/ManchesterSyntaxFrameParser.java`、`LEG/shortform/EscapingShortFormProvider.java`；测试 `LEG_TEST/mansyntax/ManchesterSyntaxFrameParser_TestCase.java`、`LEG_TEST/frame/OwlOntologyFacade_ManchesterSyntaxAxioms_TestCase.java`。详解见 `manchester-syntax.md`（第 7 节为 OWL API 5.5.1 实测结论）。
+
+- **主体类型（首期）**：`CLASS`、`OBJECT_PROPERTY`、`DATA_PROPERTY`、`ANNOTATION_PROPERTY`、`NAMED_INDIVIDUAL`（与现有五个结构化 Frame 一致）。`DATATYPE` 首期不支持（400 `VALIDATION_FAILED`）。主体不在项目签名中 → 404 `ENTITY_NOT_FOUND`（同结构化 Frame 读取）。
+- **当前 Frame 公理集 F(s) 与文本 T(s)**：把主体在**全部本体**中的候选公理（引用主体的公理，加上以主体 IRI 为主语的注解断言）复制进一个临时视图本体，用 OWL API 5 的 `ManchesterOWLSyntaxFrameRenderer` 渲染，`renderExtensions = false`。`writeFrame` 的返回值就是 F(s)，写出的文本经规范化后就是 T(s)。
+  - **预筛选（必须）**：只复制主体处于 Frame 位置的候选公理（例如类的 `SubClassOf` 只取左侧为主体的；主体只出现在嵌套表达式里的公理不复制）。两条不变量由测试钉住：预筛选后 `writeFrame` 的返回值与复制全部候选公理时相同（性质测试）；被 20 000 条 `SubClassOf(X, s)` 与 20 000 条 `SubClassOf(Y, p some s)` 引用的类，复制进视图本体的公理数不超过 |F(s)| + 16（代价测试）。
+  - **超长文本**：T(s) 超过 200 000 字符时，取得接口照常返回文本，另带 `tooLarge = true`；客户端只读显示，因为保存的长度上限是 200 000（BS-27）。
+  - 新系统修正：旧系统打开扩展（输出 `SuperClassOf:` 等反向区段与 `[in 本体]`），并依赖 OWL API 4 一次渲染多个本体；OWL API 5 只能渲染一个本体。多本体项目在首期合并显示，新增公理的落点见 BS-27。
+- **规范化**：每行去掉行尾空白；连续空行压成一行；去掉开头与末尾的空行；以一个换行结尾。同一状态、同一主体的渲染结果确定。
+- **名称写法**：文本中每个实体（含 Frame 头的主体）按顺序取第一种可用写法：
+  1. 内置实体（`owl:Thing`、`rdfs:label`、`xsd:string` 等，集合同 BS-09）→ 前缀名；
+  2. 显示名（BS-09）唯一，即 `DisplayNameView.entitiesNamed(显示名)`（含内置实体，跨实体类型）恰好返回这一个实体；且不含空白、不含 `'` `"` `(` `)` `{` `}` `[` `]` `,` `^` `@` `<` `>` `:` `#`、不是 Manchester 关键字（OWL API `org.semanticweb.owlapi.manchestersyntax.parser.ManchesterOWLSyntax` 枚举中每个关键字，去掉结尾冒号后比较，忽略大小写）、不以数字或 `-` 开头 → 原样；
+  3. 显示名唯一但不满足第 2 条，且不含 `'` → `'显示名'`；
+  4. 其它情况（重名、含单引号）→ `<完整 IRI>`。
+- **解析**：OWL API 5 的 `ManchesterOWLSyntaxFramesParser`；实体检查器按 BS-26；本体检查器对任何名称返回空，即首期**不支持** `[in …]`，写了就是语法错误（BS-29）。解析结果中的本体归属一律丢弃，新增公理的落点由 BS-27 决定。解析器为每个 Frame 头产生的 `Declaration` 公理：主体自己的去掉；别的实体的按 BS-27 视为与主体无关。
+- **往返不变量**：对任意项目状态与主体，parse(T(s)) 去掉主体的 `Declaration` 后等于 F(s)。用性质测试覆盖含空白、单双引号、关键字（大小写混合、带或不带结尾冒号）、`:`、`#`、数字或 `-` 开头、与内置前缀名相同、重名的显示名，以及主体出现在 `EquivalentClasses`、`DisjointClasses`、`DisjointUnion` 任一操作数位置的公理。
+- **钉住的解析器行为（不特殊处理）**：文本以缺少填充项的限制结尾（`p some`）时不报错，解析为 `p some owl:Thing`。
+
+## BS-26 Manchester 实体名称解析
+
+旧出处：`LEG/mansyntax/WebProtegeOWLEntityChecker.java`；客户端“创建为…”按钮 `LEG_CLIENT/frame/ManchesterSyntaxFrameEditorErrorMessageViewImpl.java`、`ManchesterSyntaxFrameEditorPresenter.java`（`CreateAsEntityTypeHandler`）。
+
+- 解析器按上下文以“记号 + 期望类型”询问实体检查器。记号两端成对的单引号先去掉。按顺序取第一个命中：
+  1. **请求中的临时实体**：`freshEntities` 中名称相等、类型相同的一项 → 对应的临时实体。临时 IRI 由服务端按 BS-05 构造：`langTag` 取请求的可选字段 `lang`（默认空，与新建实体接口的 `lang` 相同），`discriminator` 固定为 `manchester`，没有父 IRI。类型限首期五种（BS-25 主体类型）；数据类型、名称为空、同一请求中名称重复（**不论类型**：临时 IRI 不含类型，同名不同类型会得到同一个 IRI，铸造器会拒绝）→ 400 `VALIDATION_FAILED`。理由：现有新建实体接口（`CreateEntitiesHandler`）不支持数据类型；旧客户端有“创建为数据类型”按钮，首期不做。
+  2. **`<完整 IRI>`**：项目签名中有该 IRI、该类型的实体 → 该实体；否则未解析（不允许引用项目中不存在的 IRI）。
+  3. **内置实体的前缀名**：集合同 BS-09（`owl:Thing`、`owl:Nothing`、`owl:topObjectProperty` 等）。`xsd:*` 数据类型与 `rdfs:*` 内置注解属性由解析器自己识别，不经检查器。
+  4. **显示名**：与 BS-09 当前显示名精确相等（区分大小写）、类型相同的实体恰好一个 → 该实体；多于一个 → 未解析，并记下这些候选供 BS-29 报告；没有 → 未解析。
+- 未解析时返回空，由解析器报语法错误（BS-29）。解析器会把两类非名称记号也拿来试探，检查器必须在去引号与上面四条之前判断并返回空：以 `"` 开头的字面量记号（如 `"x"`）；文本末尾记号 `ManchesterOWLSyntaxTokenizer.EOF`（OWL API 5.5.1 中为 `|EOF|`）。
+- 临时实体优先于同名的已有实体（与旧系统一致）。**保存**时由 `ChangePipeline` 铸造正式 IRI、补声明与标签并检查创建权限（BS-05、BS-06），没有创建权限 → 403；**检查**不铸造、不查创建权限。
+- 首期只认当前显示名；旧字典还认其它语言的标签，首期不做。
+- 名称 → 实体的索引由 `DisplayNameView` 随 `rebuild` 与增量更新一起维护（P7-01），解析时不扫描全部签名。
+- 新系统修正：旧系统同名时取 `findFirst`，结果取决于字典顺序。
+
+## BS-27 Manchester Frame 差异生成与检查
+
+旧出处：`LEG/mansyntax/ManchesterSyntaxChangeGenerator.java`、`OntologyAxiomPairChangeGenerator.java`；`LEG/frame/CheckManchesterSyntaxFrameActionHandler.java`、`SetManchesterSyntaxFrameActionHandler.java`。
+
+- 记号：F_cur 为生成时的当前 Frame 公理集（BS-25）；A_to 为 parse(to) 的公理集，去掉主体自己的 `Declaration`。
+- **与主体无关的公理**：把 A_to 与主体的 `Declaration` 放进一个临时视图本体，按 BS-25 渲染主体（`writeFrame`），返回值为 R；A_to ∖ R 就是与主体无关的公理。也就是说，“与主体有关”定义为“会在主体的 Frame 中显示”，不按签名判断：注解断言的主语是 IRI，不在签名中，按签名判断会把主体自己的 `Annotations:` 误判为无关。A_to ∖ R 包括别的实体的 Frame 与 `Declaration`（文本里另写了 `Class: B …`）、Frame 头类型与主体不符（类 A 的文本里写 `ObjectProperty: A …`）、渲染器不会在主体 Frame 中显示的公理。非空 → 拒绝，400 `MANCHESTER_FOREIGN_AXIOM`，响应带按 `OWLObject` 自然顺序排序后第一条的 Manchester 文本（名称写法同 BS-25），不写修订。新系统修正（旧系统允许借 A 的编辑器修改任意实体，保存后在 A 的编辑器里看不到也删不掉）。
+- **差分**：
+  - 删除 F_cur ∖ A_to：每条从**所有**含它的本体中删除（F_cur 中就是存储的原公理，含公理注解）；
+  - 新增 A_to ∖ F_cur：落点沿用结构化 Frame 编辑的目标本体规则（`AbstractFrameUpdateGenerator`）——删除只涉及一个本体时落在该本体；否则按本体键的序号（`o1`、`o2` … 的数字部分，从小到大）取第一个含有 F_cur 中任一公理的本体；都没有时落在项目设置的新实体目标本体；目标本体不在项目中时落在序号最小的本体。全部新增公理落在同一个本体。规则实现为内核的公共辅助类 `wprebuild.kernel.change.AxiomPlacement`（P7-04），并用应用层测试证明与结构化 Frame 编辑的落点相同（P7-06）。表单保存（`EntityFormChangeListGenerator`）的落点规则少了“第一个含有 Frame 公理的本体”这一步，与这里不同；首期不统一（`tasks/P7/EPIC.md` 第二期候选）。
+  - 有效变更为空时不写修订（`ChangePipeline` 规则），返回当前文本与 head。
+- **修订描述**：`Edited description of <主体显示名>.`；请求中的说明非空时换行追加。说明最长 1000 字符。
+- **检查（不写）**：解析 to。解析失败 → `ERROR`，带 `error`（BS-29）；有与主体无关的公理 → `ERROR`，带 `foreignAxiom`（文本同上），不带 `error`；A_to = F_cur → `UNCHANGED`；否则 `CHANGED`。权限 `VIEW_PROJECT`，在读锁内执行。新系统以**服务器当前 Frame** 为基准（旧系统以客户端 pristine 为基准），并发冲突留给保存时的 from 校验（BS-28）。
+- **长度上限**：from、to 各最多 200 000 字符，说明最多 1000 字符，超出 → 400 `VALIDATION_FAILED`（旧系统没有上限）。这些校验与 BS-26 的临时实体校验都在请求层完成（请求体校验或处理器在构造内核对象之前检查），不依赖内核构造器抛出的 `IllegalArgumentException`：后者在 `ProblemDetailsAdvice` 中没有映射，会变成 500。
+
+## BS-28 Manchester Frame 乐观并发
+
+旧出处：`LEG/frame/SetManchesterSyntaxFrameActionHandler.java`（旧系统不校验 from）；新系统对齐结构化 Frame 编辑（P3-16 ~ P3-18，`AbstractFrameUpdateGenerator`）。
+
+- 保存请求带 from（客户端载入的文本）与 to。生成器在**生成锁内**先校验 from：用当前状态与当前名称索引解析 from（临时实体列表为空：from 来自服务端渲染，不会含临时实体；带上请求中的临时实体会让同名临时实体遮住已有实体，造成误报冲突），去掉主体的 `Declaration` 得 A_from；from 解析失败，或 A_from ≠ F_cur → 409 `FRAME_CHANGED`（与结构化 Frame 编辑同一错误码），不写修订。from 校验通过后才解析 to。
+- 比较的是**公理集**，不是文本：只是被引用实体的显示名变了（文本变、公理不变）不算冲突；被引用实体改名后 from 里的旧名称解析不出来，算冲突。
+- 不带期望 head（与结构化 Frame 编辑一致；BS-14 / BS-18 的 `STALE_HEAD` 不适用）。
+- 保存成功后返回重新渲染的 T(s) 与项目 head，客户端以此作为新的 from。
+- 新系统修正：旧系统不校验 from，别人在此期间的修改会被静默合并，删除可能落空。
+- **接受的风险**：to 中新输入的名称按保存时的名称索引解析。别人在检查与保存之间把另一个实体改成了同名，to 可能解析到用户没看到的实体；from 校验发现不了这种情况。首期接受，不做处理。
+
+## BS-29 Manchester 解析错误的位置与内容
+
+旧出处：`LEG/mansyntax/ManchesterSyntaxFrameParser.java`（`getParseError`、`getExpectedEntityTypes`）、`LEG_SHARED/frame/ManchesterSyntaxFrameParseError.java`。
+
+| 字段 | 规则 |
+|---|---|
+| `line` | 从 1 起，取 `ParserException.getLineNumber()` |
+| `column` | 从 1 起，取 `getColumnNumber() + 1`（OWL API 的列从 0 起） |
+| `offset` | 全文从 0 起的字符偏移，取 `getStartPos()`；按 UTF-16 码元计，与浏览器输入框的 `selectionStart` 一致 |
+| `token` | 出错的记号，取 `getCurrentToken()`；到达文本末尾时（记号为 `ManchesterOWLSyntaxTokenizer.EOF`，5.5.1 中是 `|EOF|`）为空 |
+| `expectedEntityTypes` | 取自 `is*NameExpected()`；记号是 Manchester 关键字（可带结尾冒号）或到达文本末尾时为空列表（同旧系统） |
+| `expectedKeywords` | `getExpectedKeywords()`，按字母序 |
+| `ambiguousEntities` | 记号（去掉引号）按 BS-26 第 4 条匹配到多个期望类型的实体时，列出它们（IRI、类型、显示名）；否则为空 |
+| `ontologyLocator` | `isOntologyNameExpected()` 为真时为 `true`，表示写了首期不支持的 `[in …]` |
+| `message` | OWL API 消息的第一行（英文，`|EOF|` 换成 `end of description`，同旧系统），只供调试；界面文案由客户端根据上面的字段生成 |
+
+- **嵌套深度**：OWL API 的解析器是递归下降，深层嵌套会抛 `StackOverflowError`。解析前先扫描括号（`(` `{` `[`，跳过引号内的字符），嵌套深度超过 100 时不调用解析器，直接报本结构的错误：`offset` 为超限的那个括号，`line` / `column` 据此计算，`token` 为该括号，期望类型与关键字为空，`message` 为 `nesting deeper than 100`。
+- 检查（200，`result = ERROR`）与保存（400 `MANCHESTER_SYNTAX_ERROR`）使用同一结构。
+- 保存时 from 解析失败不报此错，按 BS-28 报 `FRAME_CHANGED`。

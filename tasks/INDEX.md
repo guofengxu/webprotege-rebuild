@@ -2,14 +2,14 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 200 张卡：完成 193，进行中 0，阻塞 0，挂起 2，取消 1，待办 4。
+共 208 张卡：完成 194，进行中 0，阻塞 0，挂起 2，取消 1，待办 11。
 
 ## 现在可以开工的卡（按本地文件计算）
 
 - [P6-40](P6/P6-40-multi-instance-planning.md) 规划卡：多实例部署（按项目路由），产出 ADR 草案与拆卡
-- [P6-47](P6/P6-47-manchester-rea-planning.md) 规划卡：Manchester 语法编辑逆向分析，确定首期范围并拆卡
 - [P6-48](P6/P6-48-mcp-write-tools-planning.md) 规划卡：MCP 写工具与人工确认机制（设计、ADR 草案与拆卡）
 - [P6-63](P6/P6-63-projection-constraints-planning.md) 规划卡：扩展投影表以支持必填、基数、枚举取值（ADR 草案与拆卡）
+- [P7-01](P7/P7-01-display-name-lookup.md) 内核：DisplayNameView 按显示名称反查实体（BS-26 的名称索引）
 
 ## 挂起中
 
@@ -195,7 +195,7 @@
 | [P6-44](P6/P6-44-discussions-rea-planning.md) | 规划卡：讨论与评论（实体级讨论线程）逆向分析，确定首期范围并拆卡 | tasks/P6 | planning | S | 完成 | P6-03 |
 | [P6-45](P6/P6-45-watches-rea-planning.md) | 规划卡：关注（Watches）与邮件通知逆向分析，确定首期范围并拆卡 | tasks/P6 | planning | S | 完成 | P6-21 |
 | [P6-46](P6/P6-46-tags-rea-planning.md) | 规划卡：标签（项目标签、实体标签、按条件自动打标签）逆向分析，确定首期范围并拆卡 | tasks/P6 | planning | S | 完成 | P3-19 |
-| [P6-47](P6/P6-47-manchester-rea-planning.md) | 规划卡：Manchester 语法编辑逆向分析，确定首期范围并拆卡 | tasks/P7 | planning | S | 待办（可开工） | P4-09 |
+| [P6-47](P6/P6-47-manchester-rea-planning.md) | 规划卡：Manchester 语法编辑逆向分析，确定首期范围并拆卡 | tasks/P7 | planning | S | 完成 | P4-09 |
 | [P6-48](P6/P6-48-mcp-write-tools-planning.md) | 规划卡：MCP 写工具与人工确认机制（设计、ADR 草案与拆卡） | tasks/P8 | planning | S | 待办（可开工） | P6-16、P6-24 |
 | [P6-49](P6/P6-49-webhook-management-api.md) | 后端：项目 webhook 的管理接口（增删改查、停用时取消待投递记录、最近投递记录） | wp-app | app-security | M | 完成 | P6-20 |
 | [P6-50](P6/P6-50-upload-merge-apply-api.md) | 后端：上传并合并到已有项目的预览、应用与放弃接口（在生成锁内校验预览时的修订号） | wp-app | app-service | M | 完成 | P6-27、P6-26 |
@@ -251,7 +251,16 @@
 
 ## P7
 
-暂无卡片。候选清单见 [P7/EPIC.md](P7/EPIC.md)；拆卡的规划卡：[P6-47](P6/P6-47-manchester-rea-planning.md)（待办）。
+| ID | 标题 | 模块 | 类型 | 规模 | 状态 | 依赖 |
+|---|---|---|---|---|---|---|
+| [P7-01](P7/P7-01-display-name-lookup.md) | 内核：DisplayNameView 按显示名称反查实体（BS-26 的名称索引） | wp-kernel | kernel | S | 待办（可开工） | P1-25 |
+| [P7-02](P7/P7-02-manchester-frame-renderer.md) | 内核：Manchester Frame 文本的渲染与名称写法（BS-25） | wp-kernel | kernel | M | 待办 | P7-01 |
+| [P7-03](P7/P7-03-manchester-frame-parser.md) | 内核：Manchester Frame 文本的解析、名称解析与错误位置（BS-25、BS-26、BS-29） | wp-kernel | kernel | M | 待办 | P7-02 |
+| [P7-04](P7/P7-04-manchester-frame-generator.md) | 内核：Manchester Frame 变更生成器、检查与落点辅助类（BS-27、BS-28） | wp-kernel | kernel | M | 待办 | P7-03 |
+| [P7-05](P7/P7-05-manchester-frame-read-api.md) | 后端：取得与检查 Manchester Frame 接口 | wp-app/ontology | app-service | M | 待办 | P7-04 |
+| [P7-06](P7/P7-06-manchester-frame-save-api.md) | 后端：保存 Manchester Frame 接口（409 FRAME_CHANGED、400 语法错误与外来公理） | wp-app/ontology | app-service | M | 待办 | P7-05 |
+| [P7-07](P7/P7-07-web-manchester-tab.md) | Web 端：实体详情的 Manchester 标签页（载入、编辑、保存与冲突） | wp-web | web | M | 待办 | P7-06 |
+| [P7-08](P7/P7-08-web-manchester-check.md) | Web 端：Manchester 标签页的自动检查、错误定位与“创建为…” | wp-web | web | M | 待办 | P7-07 |
 
 ## P8
 

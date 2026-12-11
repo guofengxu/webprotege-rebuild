@@ -7,7 +7,7 @@ type: planning
 size: S
 work_type: planning
 ecc_extra: [rea]
-status: todo
+status: done
 depends_on: [P4-09]
 ---
 
@@ -49,12 +49,20 @@ test -s docs/01-rea/manchester-syntax.md
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 新卡片已通过评审
-- [ ] 人已确认首期范围
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 新卡片已通过评审
+- [x] 人已确认首期范围
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 写任何业务代码
+
+## 执行记录
+- 日期：2026-12-11
+- 分支：docs/p6-47-manchester-rea-planning
+- 测试：2026-12-11T10:48:31+08:00 通过（3 项）
+- 实际改动：逆向分析旧系统的 Manchester 语法编辑，用 OWL API 5.5.1 实测并复核解析与渲染行为，写出 docs/01-rea/manchester-syntax.md 与 BS-25 ~ BS-29；在 tasks/P7 拆出 P7-01 ~ P7-08（内核名称反查、渲染、解析、变更生成器与落点辅助类，后端取得/检查/保存接口，Web 标签页与检查面板）。首期支持 5 种实体，不做补全，不新增依赖、ADR 与 Flyway。
+- 偏差：设计草稿先在沙箱中起草（2026-12-10），开工后核实、复制进本分支并按 main 现状核对编号；复核实测更正了 |EOF| 记号与本体键数字序两处。planner、architect 审查意见已全部处理：重新定义与主体无关的公理（B1）、临时实体名称不论类型不得重复（B2），渲染与解析、Web 标签页各拆成两张卡（6 张变 8 张），并补充 langTag 来源、请求层校验、预筛选与代价测试、嵌套深度、超长只读、AxiomPlacement 与落点一致性测试、保存时的锁顺序；处理后没有再跑第二轮审查。请求体全局大小上限记为已知风险，不在 P7。
+- 审查：planner, architect

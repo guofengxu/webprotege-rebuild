@@ -15,6 +15,7 @@
 | `discussions.md` | 实体讨论线程五层逆向（评论、提及、事件与合并转移） | P6-44、P6-74 ~ P6-82 |
 | `watches.md` | 实体关注与邮件通知五层逆向（ENTITY/BRANCH、匹配与投递） | P6-45、P6-83 ~ P6-91 |
 | `tags.md` | 项目标签与实体显式标签五层逆向（目录、打标、MatchingEngine 评估） | P6-46、P6-92 ~ P6-99 |
+| `manchester-syntax.md` | Manchester 语法编辑五层逆向（渲染、名称解析、差分、并发、OWL API 5 实测、旧渲染器替代评估） | P6-47、P7-01 ~ P7-08 |
 
 ## 1. 边界与上下文
 
@@ -58,6 +59,7 @@
   - 解读二：表单（forms）是后期业务扩张最快的子系统。规格见 `forms.md`；首期实现卡为 P6-66 ~ P6-73（P6-43 规划）。
   - 讨论（issues / EntityDiscussionThreads）体量较小但是协同编辑的常用能力；规格见 `discussions.md`；首期实现卡为 P6-74 ~ P6-82（P6-44 规划）。
   - 关注（Watches）与 Frame 变更邮件；规格见 `watches.md`；首期实现卡为 P6-83 ~ P6-91（P6-45 规划）。
+  - Manchester 语法编辑（`frame` 目录的一部分）2019 年随索引重构改为索引外壳，2020 年后补全失效；规格见 `manchester-syntax.md`；首期实现卡为 P7-01 ~ P7-08（P6-47 规划）。
 
 ## 6. 本质约束与偶然实现
 
