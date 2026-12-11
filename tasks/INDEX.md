@@ -2,12 +2,11 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 208 张卡：完成 194，进行中 0，阻塞 0，挂起 2，取消 1，待办 11。
+共 219 张卡：完成 195，进行中 0，阻塞 0，挂起 2，取消 1，待办 21。
 
 ## 现在可以开工的卡（按本地文件计算）
 
 - [P6-40](P6/P6-40-multi-instance-planning.md) 规划卡：多实例部署（按项目路由），产出 ADR 草案与拆卡
-- [P6-48](P6/P6-48-mcp-write-tools-planning.md) 规划卡：MCP 写工具与人工确认机制（设计、ADR 草案与拆卡）
 - [P6-63](P6/P6-63-projection-constraints-planning.md) 规划卡：扩展投影表以支持必填、基数、枚举取值（ADR 草案与拆卡）
 - [P7-01](P7/P7-01-display-name-lookup.md) 内核：DisplayNameView 按显示名称反查实体（BS-26 的名称索引）
 
@@ -196,7 +195,7 @@
 | [P6-45](P6/P6-45-watches-rea-planning.md) | 规划卡：关注（Watches）与邮件通知逆向分析，确定首期范围并拆卡 | tasks/P6 | planning | S | 完成 | P6-21 |
 | [P6-46](P6/P6-46-tags-rea-planning.md) | 规划卡：标签（项目标签、实体标签、按条件自动打标签）逆向分析，确定首期范围并拆卡 | tasks/P6 | planning | S | 完成 | P3-19 |
 | [P6-47](P6/P6-47-manchester-rea-planning.md) | 规划卡：Manchester 语法编辑逆向分析，确定首期范围并拆卡 | tasks/P7 | planning | S | 完成 | P4-09 |
-| [P6-48](P6/P6-48-mcp-write-tools-planning.md) | 规划卡：MCP 写工具与人工确认机制（设计、ADR 草案与拆卡） | tasks/P8 | planning | S | 待办（可开工） | P6-16、P6-24 |
+| [P6-48](P6/P6-48-mcp-write-tools-planning.md) | 规划卡：MCP 写工具与人工确认机制（设计、ADR 草案与拆卡） | tasks/P8 | planning | S | 完成 | P6-16、P6-24 |
 | [P6-49](P6/P6-49-webhook-management-api.md) | 后端：项目 webhook 的管理接口（增删改查、停用时取消待投递记录、最近投递记录） | wp-app | app-security | M | 完成 | P6-20 |
 | [P6-50](P6/P6-50-upload-merge-apply-api.md) | 后端：上传并合并到已有项目的预览、应用与放弃接口（在生成锁内校验预览时的修订号） | wp-app | app-service | M | 完成 | P6-27、P6-26 |
 | [P6-51](P6/P6-51-oidc-login-flow.md) | 后端：通用 OpenID Connect 登录（授权码流程、与账号密码登录相同的会话、登录方式列表接口） | wp-app | app-security | M | 完成 | P6-37、P6-52 |
@@ -264,7 +263,19 @@
 
 ## P8
 
-暂无卡片。候选清单见 [P8/EPIC.md](P8/EPIC.md)；拆卡的规划卡：[P6-48](P6/P6-48-mcp-write-tools-planning.md)（待办）。
+| ID | 标题 | 模块 | 类型 | 规模 | 状态 | 依赖 |
+|---|---|---|---|---|---|---|
+| [P8-01](P8/P8-01-mcp-proposal-poc.md) | MCP 写工具 PoC：变更提议表（V15）、proposal 模块壳、propose_create_entities 与批准接口 | wp-app/proposal | app-security | M | 待办 | P6-48、P7-06 |
+| [P8-02](P8/P8-02-api-key-scopes.md) | API Key 范围（V16）：READ / PROPOSE / FULL，认证层拒绝 Key 访问提议操作接口，提议记录所用 Key，Key 撤销后提议作废 | wp-app/access | app-security | M | 待办 | P8-01 |
+| [P8-03](P8/P8-03-command-origin-audit.md) | 命令来源 CommandOrigin 经命令总线显式传递，ProjectHandle 统一为修订描述追加 MCP 提议标记 | wp-app/bus | app-service | S | 待办 | P8-02 |
+| [P8-04](P8/P8-04-proposal-lifecycle.md) | 提议生命周期：列表与详情（读出 EXPIRED / UNKNOWN）、拒绝、撤回、核对 UNKNOWN，批准携带 expectedHead | wp-app/proposal | app-service | M | 待办 | P8-03 |
+| [P8-05](P8/P8-05-proposal-limits.md) | 提议限额与文本检查：按提议人限速、待处理上限、参数大小、不可见字符拒绝、/mcp 请求体上限，MCP 只读提议工具 | wp-app/proposal | app-service | M | 待办 | P8-04 |
+| [P8-06](P8/P8-06-propose-frame-tool.md) | MCP 写工具 propose_update_entity_frame：五种实体 Frame 的修改提议（from / to 乐观并发）与字段差异摘要 | wp-app/web | app-service | M | 待办 | P8-05 |
+| [P8-07](P8/P8-07-propose-delete-tool.md) | MCP 写工具 propose_delete_entities：删除实体提议（≤ 100 个 IRI，摘要列出实体显示名与类型） | wp-app/web | app-service | M | 待办 | P8-06 |
+| [P8-08](P8/P8-08-web-proposals-list.md) | Web 端：项目工具栏的待批准提议按钮与抽屉列表（徽标计数、30 秒轮询、Key 已撤销标记、基于修订与当前修订） | wp-web | web | M | 待办 | P8-04、P7-08 |
+| [P8-09](P8/P8-09-web-proposal-actions.md) | Web 端：提议详情（参数预览、折叠的代理说明）与批准、拒绝、撤回、核对操作及错误提示 | wp-web | web | M | 待办 | P8-08 |
+| [P8-10](P8/P8-10-web-api-key-scope.md) | Web 端：个人设置中创建 API Key 时选择范围（READ / PROPOSE / FULL，默认 READ），列表显示范围 | wp-web | web | S | 待办 | P8-02 |
+| [P8-11](P8/P8-11-mcp-write-acceptance.md) | MCP 写工具端到端验收：PROPOSE Key → MCP 提议 → Web 批准与拒绝 → 修订历史中的来源标记 | wp-web | e2e | M | 待办 | P8-07、P8-09、P8-10 |
 
 ## P9
 

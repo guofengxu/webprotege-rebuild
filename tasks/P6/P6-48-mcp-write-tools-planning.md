@@ -7,7 +7,7 @@ type: planning
 size: S
 work_type: planning
 ecc_extra: [security]
-status: todo
+status: done
 depends_on: [P6-16, P6-24]
 ---
 
@@ -52,12 +52,20 @@ python tools/plan_lint.py --check
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 新卡片已通过评审
-- [ ] 人已确认确认机制的方向
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 新卡片已通过评审
+- [x] 人已确认确认机制的方向
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 写任何业务代码
+
+## 执行记录
+- 日期：2026-12-11
+- 分支：docs/p6-48-mcp-write-tools-planning
+- 测试：2026-12-11T13:17:49+08:00 通过（2 项）
+- 实际改动：新增 ADR-015 草案（状态“提议”）：MCP 写操作只创建变更提议，由人在 Web 端批准后以批准人身份经命令总线执行；在 tasks/P8/EPIC.md 记录 13 条决定、共享文件、迁移号与已知风险，拆出 P8-01 ~ P8-11 共 11 张卡（P8-01 为带 10 条可量化通过标准的 PoC）；重新生成 INDEX 与依赖图。
+- 偏差：按三份审查意见把卡片从 9 张调整为 11 张：新增限额与文本检查卡 P8-05，Web 面板拆为列表 P8-08 与详情操作 P8-09，其余卡号顺延；P8-03 与 P8-04 改为串行。人于 2026-12-11 决定：创建 Key 不传 scope 仍为 FULL；ADR 写明项目内的操作权限在命令总线校验、凭据能力（Key 范围、批准接口拒绝 Key）在认证层与 Web 层，作为对 ADR-007 / ADR-010 的细化，未修改已接受的 ADR。按意见修改后未再跑第二轮审查。
+- 审查：planner, architect, security-reviewer
