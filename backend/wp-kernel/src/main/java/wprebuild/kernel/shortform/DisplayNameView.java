@@ -48,7 +48,9 @@ import wprebuild.kernel.runtime.DerivedView;
  * {@link #lastChanged()} is signature entities whose display-name string differs after the latest
  * {@code onApplied}; {@code rebuild} clears it.
  *
- * <p>{@code rebuild} still collects every annotation assertion and indexes the whole signature.
+ * <p>{@code rebuild} still collects every annotation assertion and indexes the whole signature,
+ * including a reverse name index for {@link #entitiesNamed(String)}. Built-in prefixed names are
+ * looked up from a constant table, not that index (BS-26).
  * {@code onApplied} recomputes only IRIs the change can affect: the IRI subject of each added or
  * removed annotation assertion, plus every entity IRI in {@link OntologyChange#signature()}.
  * Import changes and {@code DeclareOntology} contribute an empty signature. Entities named by an
@@ -69,6 +71,8 @@ public final class DisplayNameView implements DerivedView {
 
     private static final Map<OWLEntity, String> BUILT_IN = builtInNames();
 
+    private static final Map<String, Set<OWLEntity>> BUILT_IN_BY_NAME = invertBuiltIns();
+
     private static final List<EntityType<?>> ENTITY_TYPES = List.copyOf(EntityType.values());
 
     private final List<DisplayNameSetting> settings;
@@ -78,6 +82,8 @@ public final class DisplayNameView implements DerivedView {
     private Map<IRI, Map<DisplayNameSetting, String>> annotations = new HashMap<>();
 
     private Map<OWLEntity, String> names = new HashMap<>();
+
+    private Map<String, Set<OWLEntity>> byName = new HashMap<>();
 
     private Set<OWLEntity> lastChanged = Set.of();
 
@@ -93,6 +99,7 @@ public final class DisplayNameView implements DerivedView {
         Map<IRI, Map<DisplayNameSetting, String>> collected = collect(ontologies);
         annotations = new HashMap<>(collected);
         names = index(ontologies, collected);
+        byName = reverseIndex(names);
         lastChanged = Set.of();
         ready = true;
     }
@@ -123,6 +130,26 @@ public final class DisplayNameView implements DerivedView {
         return annotations.getOrDefault(entity.getIRI(), Map.of());
     }
 
+    /**
+     * Signature entities whose current display name equals {@code displayName}, plus built-in
+     * entities whose prefixed name equals it, whether or not they are in the signature (BS-26).
+     */
+    public Set<OWLEntity> entitiesNamed(String displayName) {
+        Objects.requireNonNull(displayName, "displayName");
+        requireReady();
+        Set<OWLEntity> indexed = byName.getOrDefault(displayName, Set.of());
+        Set<OWLEntity> builtIn = BUILT_IN_BY_NAME.getOrDefault(displayName, Set.of());
+        if (indexed.isEmpty()) {
+            return builtIn;
+        }
+        if (builtIn.isEmpty()) {
+            return Set.copyOf(indexed);
+        }
+        Set<OWLEntity> combined = new LinkedHashSet<>(indexed);
+        combined.addAll(builtIn);
+        return Set.copyOf(combined);
+    }
+
     /** Entities whose display name changed in the latest {@code onApplied}. */
     public Set<OWLEntity> lastChanged() {
         requireReady();
@@ -136,13 +163,59 @@ public final class DisplayNameView implements DerivedView {
         Map<IRI, Map<DisplayNameSetting, String>> refreshed = refreshedAnnotations(after, affected);
         refreshed.forEach(this::replaceAnnotations);
         for (TrackedEntity trackedEntity : tracked) {
+            OWLEntity entity = trackedEntity.entity();
+            String previous = names.get(entity);
             if (trackedEntity.present()) {
-                names.put(trackedEntity.entity(), resolve(trackedEntity.entity(), annotations));
+                String current = resolve(entity, annotations);
+                names.put(entity, current);
+                reindex(entity, previous, current);
             } else {
-                names.remove(trackedEntity.entity());
+                names.remove(entity);
+                reindex(entity, previous, null);
             }
         }
         lastChanged = changedEntities(tracked);
+    }
+
+    private void reindex(OWLEntity entity, String previous, String current) {
+        if (BUILT_IN.containsKey(entity)) {
+            return;
+        }
+        // BS-26: previous is names.get (null if new). TrackedEntity.previousName() is always
+        // resolved, so a newly declared entity would skip the insert.
+        if (previous != null && !previous.equals(current)) {
+            Set<OWLEntity> bucket = byName.get(previous);
+            if (bucket != null) {
+                bucket.remove(entity);
+                if (bucket.isEmpty()) {
+                    byName.remove(previous);
+                }
+            }
+        }
+        if (current != null && !current.equals(previous)) {
+            byName.computeIfAbsent(current, ignored -> new LinkedHashSet<>()).add(entity);
+        }
+    }
+
+    private static Map<String, Set<OWLEntity>> reverseIndex(Map<OWLEntity, String> names) {
+        Map<String, Set<OWLEntity>> reverse = new HashMap<>();
+        for (Map.Entry<OWLEntity, String> entry : names.entrySet()) {
+            if (BUILT_IN.containsKey(entry.getKey())) {
+                continue;
+            }
+            reverse.computeIfAbsent(entry.getValue(), ignored -> new LinkedHashSet<>())
+                    .add(entry.getKey());
+        }
+        return reverse;
+    }
+
+    private static Map<String, Set<OWLEntity>> invertBuiltIns() {
+        Map<String, Set<OWLEntity>> inverted = new HashMap<>();
+        BUILT_IN.forEach((entity, name) ->
+                inverted.computeIfAbsent(name, ignored -> new LinkedHashSet<>()).add(entity));
+        Map<String, Set<OWLEntity>> frozen = HashMap.newHashMap(inverted.size());
+        inverted.forEach((name, entities) -> frozen.put(name, Set.copyOf(entities)));
+        return Map.copyOf(frozen);
     }
 
     private List<TrackedEntity> trackedEntities(ProjectOntologies after, Set<IRI> affected) {
