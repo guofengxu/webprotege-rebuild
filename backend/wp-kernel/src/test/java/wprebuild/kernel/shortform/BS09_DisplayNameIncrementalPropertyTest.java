@@ -122,12 +122,25 @@ class BS09_DisplayNameIncrementalPropertyTest {
             DisplayNameView incremental, DisplayNameView rebuilt, ProjectOntologies ontologies) {
         Set<IRI> iris = new HashSet<>(SUBJECTS);
         ontologies.signature().map(OWLEntity::getIRI).forEach(iris::add);
+        Set<String> lookupKeys = new HashSet<>();
+        lookupKeys.add("owl:Thing");
+        lookupKeys.add("rdfs:label");
+        lookupKeys.add("xsd:string");
+        lookupKeys.add("alpha");
+        lookupKeys.add("beta");
+        lookupKeys.add("甲");
+        lookupKeys.add("missing");
         for (IRI iri : iris) {
             for (EntityType<?> type : EntityType.values()) {
                 OWLEntity entity = ontologies.dataFactory().getOWLEntity(type, iri);
                 assertThat(incremental.displayName(entity)).isEqualTo(rebuilt.displayName(entity));
                 assertThat(incremental.allNames(entity)).isEqualTo(rebuilt.allNames(entity));
+                lookupKeys.add(incremental.displayName(entity));
+                lookupKeys.add(rebuilt.displayName(entity));
             }
+        }
+        for (String name : lookupKeys) {
+            assertThat(incremental.entitiesNamed(name)).isEqualTo(rebuilt.entitiesNamed(name));
         }
     }
 

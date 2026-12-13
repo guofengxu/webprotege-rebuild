@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: kernel
 ecc_extra: [rea]
-status: todo
+status: done
 depends_on: [P1-25]
 ---
 
@@ -51,10 +51,18 @@ depends_on: [P1-25]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - Manchester 渲染与解析（P7-02、P7-03）；按其它语言的标签解析名称（第二期）；搜索模块（Lucene）的任何改动。
+
+## 执行记录
+- 日期：2026-12-13
+- 分支：feature/p7-01-display-name-lookup
+- 测试：2026-12-13T17:57:58+08:00 通过（3 项）
+- 实际改动：DisplayNameView 增加 entitiesNamed 与随 rebuild/onApplied 维护的名称反查索引；内置前缀名走常量表。BS26 守护测试覆盖标签、改名、移出签名、重名、类/属性同名、内置名与 IRI 片段；增量性质测试断言反查与 rebuild 一致。
+- 偏差：无
+- 审查：java-reviewer, type-design-analyzer, silent-failure-hunter
