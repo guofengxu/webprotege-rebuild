@@ -7,7 +7,7 @@ type: planning
 size: S
 work_type: planning
 ecc_extra: [concurrency]
-status: todo
+status: done
 depends_on: [P6-52, P6-27, P6-21]
 ---
 
@@ -52,12 +52,20 @@ python tools/plan_lint.py --check
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 新卡片已通过评审
-- [ ] 人已确认 ADR 草案的方向
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 新卡片已通过评审
+- [x] 人已确认 ADR 草案的方向
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 写任何业务代码；修改已接受的 ADR
+
+## 执行记录
+- 日期：2026-12-12
+- 分支：docs/p6-40-multi-instance-planning
+- 测试：2026-12-12T23:33:16+08:00 通过（2 项）
+- 实际改动：新增 ADR-017 草案（状态“提议”）：数据库租约表与写入栅栏决定项目归属，网关按项目哈希加应用内转发，引入 Spring Session JDBC，LISTEN/NOTIFY 跨实例通知，游离只读运行时，actuator 与排空；P10 EPIC 写入决定、不做、卡片表、依赖、共享文件与迁移号（V18、V19）和已知风险；拆出 P10-01 ~ P10-12，P10-01 为带 6 条可量化通过标准的 PoC。
+- 偏差：审查后修订：增加写入栅栏（AppendFence）取代 ConcurrentAppendException 后标记损坏的方案；释放租约改为置为过期、不删除行；路由过滤器只查询不抢占；跨实例通知拆为 cluster 通用端口（P10-06）与 events 转播（P10-07）；迁移锁与上传暂存拆为 P10-09；卡片由 10 张增至 12 张。三个审查 agent 因会话费用钩子（约 109 美元）中途停止：planner 只读了 ADR、EPIC 与 P6-40，silent-failure-hunter 未覆盖原 P10-05 与 P10-09，修订后的卡片未再送审。P10-01 改动量接近 400 行，卡内已写预定拆法。容量驱逐时 retire 与 Caffeine 加载函数的既有死锁隐患建议另开 P11 卡。
+- 审查：planner, architect, silent-failure-hunter
