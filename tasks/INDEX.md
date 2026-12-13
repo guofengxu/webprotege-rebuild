@@ -2,11 +2,10 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 227 张卡：完成 196，进行中 0，阻塞 0，挂起 2，取消 1，待办 28。
+共 239 张卡：完成 197，进行中 0，阻塞 0，挂起 2，取消 1，待办 39。
 
 ## 现在可以开工的卡（按本地文件计算）
 
-- [P6-40](P6/P6-40-multi-instance-planning.md) 规划卡：多实例部署（按项目路由），产出 ADR 草案与拆卡
 - [P7-01](P7/P7-01-display-name-lookup.md) 内核：DisplayNameView 按显示名称反查实体（BS-26 的名称索引）
 - [P9-01](P9/P9-01-projection-constraint-rows.md) 编辑器投影：从 TBox 抽出基数限制、函数属性与枚举成员（纯计算，不写库）
 
@@ -187,7 +186,7 @@
 | [P6-37](P6/P6-37-external-identities.md) | 后端：外部身份绑定（user_identities 表，按 issuer + subject 解析本地账户的规则），供 OIDC 与企业微信登录使用 | wp-app | app-security | M | 完成 | P6-29 |
 | [P6-38](P6/P6-38-web-oidc-login.md) | Web 端：登录页显示“企业账号登录”入口，并提示外部账号未绑定等错误 | wp-web | web | S | 完成 | P6-51、P6-28 |
 | [P6-39](P6/P6-39-wecom-login.md) | 后端：企业微信扫码登录（复用 P6-37 的外部身份绑定与会话建立） | wp-app | app-security | M | 挂起 | P6-51 |
-| [P6-40](P6/P6-40-multi-instance-planning.md) | 规划卡：多实例部署（按项目路由），产出 ADR 草案与拆卡 | tasks/P10 | planning | S | 待办（可开工） | P6-52、P6-27、P6-21 |
+| [P6-40](P6/P6-40-multi-instance-planning.md) | 规划卡：多实例部署（按项目路由），产出 ADR 草案与拆卡 | tasks/P10 | planning | S | 完成 | P6-52、P6-27、P6-21 |
 | [P6-41](P6/P6-41-web-vue-3-6-upgrade.md) | Web 端：升级到 Vue 3.6 正式版（不启用 Vapor 模式），验证生态库兼容 | wp-web | web | S | 挂起 | P6-42 |
 | [P6-42](P6/P6-42-web-typescript-7-evaluation.md) | Web 端：评估 TypeScript 7（原生编译器）与 vue-tsc、typescript-eslint 的兼容性，能升则升，不能升则记录阻塞点 | wp-web | web | S | 完成 | P6-07、P6-65 |
 | [P6-43](P6/P6-43-forms-rea-planning.md) | 规划卡：表单（Forms）逆向分析，确定首期范围并拆卡 | tasks/P6 | planning | S | 完成 | P4-22 |
@@ -292,7 +291,20 @@
 
 ## P10
 
-暂无卡片。候选清单见 [P10/EPIC.md](P10/EPIC.md)；拆卡的规划卡：[P6-40](P6/P6-40-multi-instance-planning.md)（待办）。
+| ID | 标题 | 模块 | 类型 | 规模 | 状态 | 依赖 |
+|---|---|---|---|---|---|---|
+| [P10-01](P10/P10-01-cluster-lease-poc.md) | PoC：项目租约表、写入栅栏与注册表接入，两实例在同一数据库上互斥持有项目，附可量化通过标准 | wp-app/cluster | app-service | M | 待办 | P6-40、P9-02、P8-05 |
+| [P10-02](P10/P10-02-lease-lifecycle-drain.md) | 租约生命周期：排空与关闭时释放，失去租约时关闭事件连接与索引句柄，数据目录独占锁 | wp-app/cluster | app-service | M | 待办 | P10-01 |
+| [P10-03](P10/P10-03-project-request-forwarding.md) | 按项目转发请求：非持有实例把 /api/projects/{id}/… 流式转发给持有者（含 SSE 与长轮询），过滤器只查询不抢占，最多一跳 | wp-app/cluster | app-service | M | 待办 | P10-02 |
+| [P10-04](P10/P10-04-mcp-request-routing.md) | /mcp 按请求体中的项目 ID 转发：缓冲 JSON-RPC 请求体，tools/call 的 projectId 由另一实例持有时转发给持有者 | wp-app/cluster | app-service | S | 待办 | P10-03 |
+| [P10-05](P10/P10-05-spring-session-jdbc.md) | Web 会话存入数据库：引入 Spring Session JDBC，删除用户时的会话失效跨实例生效 | wp-app/web | app-security | M | 待办 | P10-01 |
+| [P10-06](P10/P10-06-cluster-broadcast.md) | 跨实例通知端口：cluster 模块的 ClusterBroadcast（PostgreSQL LISTEN/NOTIFY），独立监听连接、健康检查与重连 | wp-app/cluster | app-service | S | 待办 | P10-01 |
+| [P10-07](P10/P10-07-events-cluster-relay.md) | 事件跨实例转播：删除用户与角色变更经 ClusterBroadcast 转播，权限推送与订阅复核只针对本实例持有的项目 | wp-app/events | app-service | M | 待办 | P10-06、P10-05 |
+| [P10-08](P10/P10-08-background-consumers-detached-runtime.md) | 后台消费者：投影、关注邮件与投影重建在非持有实例上用只读游离运行时，不抢占其它实例持有的项目 | wp-app/ontology | app-service | M | 待办 | P10-01 |
+| [P10-09](P10/P10-09-migration-lock-upload-staging.md) | 本地文件与启动导入：迁移导入加咨询锁，上传暂存默认移到独占的数据目录下并在启动时清理残留 | wp-app | app-service | S | 待办 | P10-02 |
+| [P10-10](P10/P10-10-actuator-health-drain.md) | wp-app 健康检查与指标：引入 actuator，readiness 反映数据库、租约、通知监听与排空状态，优雅停止 | wp-app/web | app-service | M | 待办 | P10-02、P10-05、P10-06 |
+| [P10-11](P10/P10-11-cluster-compose-ops-doc.md) | 多实例部署示例与运维文档：Compose 叠加文件（两个后端）、nginx 按项目哈希、滚动发布与故障处理说明 | root | ci-devops | S | 待办 | P10-10、P10-04、P10-07、P10-08、P10-09 |
+| [P10-12](P10/P10-12-multi-instance-acceptance.md) | 多实例验收：两实例端到端场景（会话、编辑、SSE、MCP、删除用户、排空与崩溃接管），P10 收尾 | wp-app | app-service | M | 待办 | P10-11 |
 
 ## P11
 
