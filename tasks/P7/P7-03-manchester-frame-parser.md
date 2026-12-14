@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: kernel
 ecc_extra: [rea]
-status: todo
+status: done
 depends_on: [P7-02]
 ---
 
@@ -59,10 +59,18 @@ depends_on: [P7-02]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 渲染与名称写法（P7-02）；from 校验、差分、落点与检查结果（P7-04）；命令与 REST；补全；`[in 本体]`；按其它语言的标签解析名称。
+
+## 执行记录
+- 日期：2026-12-14
+- 分支：feature/p7-03-manchester-frame-parser
+- 测试：2026-12-14T10:19:01+08:00 通过（3 项）
+- 实际改动：内核解析 Manchester Frame 文本：按临时实体、IRI、内置前缀名、唯一显示名解析实体；去掉主体 Declaration；列出与主体无关的公理；语法错误带行列偏移与嵌套深度。
+- 偏差：ManchesterSyntaxError 做成顶层 record，供后续检查/DTO 在不抛异常时携带；temporaryIri 做成实例方法，因为需要请求中的名称。
+- 审查：java-reviewer, type-design-analyzer, silent-failure-hunter
