@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: kernel
 ecc_extra: [rea]
-status: todo
+status: done
 depends_on: [P7-01]
 ---
 
@@ -57,10 +57,18 @@ depends_on: [P7-01]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 解析、名称解析、错误与往返测试（P7-03）；差分与落点（P7-04）；命令与 REST；补全；渲染扩展与 `[in 本体]`；数据类型主体。
+
+## 执行记录
+- 日期：2026-12-14
+- 分支：feature/p7-02-manchester-frame-renderer
+- 测试：2026-12-13T23:58:35+08:00 通过（3 项）
+- 实际改动：Added ManchesterNames and ManchesterFrameRenderer. Frames use OWL API 5 on a prefiltered in-memory view; names follow BS-25 quoting. Annotation-property Domain/Range stay in the prefilter.
+- 偏差：无
+- 审查：java-reviewer, type-design-analyzer, silent-failure-hunter
