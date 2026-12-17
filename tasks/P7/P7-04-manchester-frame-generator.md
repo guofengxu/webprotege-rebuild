@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: kernel
 ecc_extra: [rea, concurrency]
-status: todo
+status: done
 depends_on: [P7-03]
 ---
 
@@ -65,10 +65,18 @@ depends_on: [P7-03]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 命令、权限、请求校验、错误码映射与 REST（P7-05、P7-06）；把结构化 Frame 或表单生成器改用 `AxiomPlacement`（第二期候选）；渲染扩展与 `[in 本体]`。
+
+## 执行记录
+- 日期：2026-12-14
+- 分支：feature/p7-04-manchester-frame-generator
+- 测试：2026-12-14T13:45:43+08:00 通过（3 项）
+- 实际改动：实现 AxiomPlacement、ManchesterFrameEdit、ManchesterFrameChangeGenerator 与 ManchesterFrameCheck：保存时在生成锁内校验 from 并差分公理，经 ChangePipeline 提交；检查不写修订、不铸造临时 IRI。审查未改代码：落点与删除按卡片用 containsAxiom（F_cur 为 writeFrame 原公理）；CheckOutcome 保持 UNCHANGED/CHANGED/ERROR。
+- 偏差：无
+- 审查：java-reviewer, type-design-analyzer, silent-failure-hunter
