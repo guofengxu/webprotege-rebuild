@@ -47,6 +47,9 @@ export const queryKeys = {
   frame(id: string, entityType: string, iri: string) {
     return [...queryKeys.frames(id), entityType, iri] as const;
   },
+  manchesterFrame(id: string, entityType: string, iri: string) {
+    return [...queryKeys.frames(id), "manchester", entityType, iri] as const;
+  },
   individualsAll(id: string) {
     return [...queryKeys.project(id), "individuals"] as const;
   },

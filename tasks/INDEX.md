@@ -2,11 +2,11 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 239 张卡：完成 203，进行中 0，阻塞 0，挂起 2，取消 1，待办 33。
+共 239 张卡：完成 204，进行中 0，阻塞 0，挂起 2，取消 1，待办 32。
 
 ## 现在可以开工的卡（按本地文件计算）
 
-- [P7-07](P7/P7-07-web-manchester-tab.md) Web 端：实体详情的 Manchester 标签页（载入、编辑、保存与冲突）
+- [P7-08](P7/P7-08-web-manchester-check.md) Web 端：Manchester 标签页的自动检查、错误定位与“创建为…”
 - [P8-01](P8/P8-01-mcp-proposal-poc.md) MCP 写工具 PoC：变更提议表（V15）、proposal 模块壳、propose_create_entities 与批准接口
 - [P9-01](P9/P9-01-projection-constraint-rows.md) 编辑器投影：从 TBox 抽出基数限制、函数属性与枚举成员（纯计算，不写库）
 
@@ -258,8 +258,8 @@
 | [P7-04](P7/P7-04-manchester-frame-generator.md) | 内核：Manchester Frame 变更生成器、检查与落点辅助类（BS-27、BS-28） | wp-kernel | kernel | M | 完成 | P7-03 |
 | [P7-05](P7/P7-05-manchester-frame-read-api.md) | 后端：取得与检查 Manchester Frame 接口 | wp-app/ontology | app-service | M | 完成 | P7-04 |
 | [P7-06](P7/P7-06-manchester-frame-save-api.md) | 后端：保存 Manchester Frame 接口（409 FRAME_CHANGED、400 语法错误与外来公理） | wp-app/ontology | app-service | M | 完成 | P7-05 |
-| [P7-07](P7/P7-07-web-manchester-tab.md) | Web 端：实体详情的 Manchester 标签页（载入、编辑、保存与冲突） | wp-web | web | M | 待办（可开工） | P7-06 |
-| [P7-08](P7/P7-08-web-manchester-check.md) | Web 端：Manchester 标签页的自动检查、错误定位与“创建为…” | wp-web | web | M | 待办 | P7-07 |
+| [P7-07](P7/P7-07-web-manchester-tab.md) | Web 端：实体详情的 Manchester 标签页（载入、编辑、保存与冲突） | wp-web | web | M | 完成 | P7-06 |
+| [P7-08](P7/P7-08-web-manchester-check.md) | Web 端：Manchester 标签页的自动检查、错误定位与“创建为…” | wp-web | web | M | 待办（可开工） | P7-07 |
 
 ## P8
 

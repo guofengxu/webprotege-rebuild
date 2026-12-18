@@ -29,6 +29,7 @@ test("project data keys start with project(id)", () => {
     queryKeys.hierarchyPaths(id, kind, iri),
     queryKeys.frames(id),
     queryKeys.frame(id, "CLASS", iri),
+    queryKeys.manchesterFrame(id, "CLASS", iri),
     queryKeys.individualsAll(id),
     queryKeys.individuals(id, iri, 0, 50),
     queryKeys.searchAll(id),
@@ -192,6 +193,7 @@ test("parameterized keys start with their prefix and differ by parameter", () =>
   );
   expectPrefix(queryKeys.individuals(id, iri, 0, 50), queryKeys.individualsAll(id));
   expectPrefix(queryKeys.frame(id, "CLASS", iri), queryKeys.frames(id));
+  expectPrefix(queryKeys.manchesterFrame(id, "CLASS", iri), queryKeys.frames(id));
   expectPrefix(queryKeys.search(id, "owl", ["CLASS"], 50), queryKeys.searchAll(id));
   expectPrefix(queryKeys.revisions(id, 0, 20), queryKeys.revisionsAll(id));
   expectPrefix(
@@ -205,6 +207,12 @@ test("parameterized keys start with their prefix and differ by parameter", () =>
   );
   expect(queryKeys.frame(id, "CLASS", iri)).not.toEqual(
     queryKeys.frame(id, "OBJECT_PROPERTY", iri),
+  );
+  expect(queryKeys.manchesterFrame(id, "CLASS", iri)).not.toEqual(
+    queryKeys.manchesterFrame(id, "OBJECT_PROPERTY", iri),
+  );
+  expect(queryKeys.manchesterFrame(id, "CLASS", iri)).not.toEqual(
+    queryKeys.frame(id, "CLASS", iri),
   );
   expect(queryKeys.search(id, "owl", ["CLASS"], 50)).not.toEqual(
     queryKeys.search(id, "owl", ["CLASS"], 20),
@@ -224,4 +232,19 @@ test("parameterized keys start with their prefix and differ by parameter", () =>
   const searchKey = queryKeys.search(id, "owl", types, 50);
   types.push("INDIVIDUAL");
   expect(searchKey[4]).toEqual(["CLASS"]);
+});
+
+test("manchesterFrame nests under frames(id) with a manchester segment", () => {
+  expect(queryKeys.manchesterFrame(id, "CLASS", iri)).toEqual([
+    ...queryKeys.frames(id),
+    "manchester",
+    "CLASS",
+    iri,
+  ]);
+  expect(queryKeys.manchesterFrame(id, "CLASS", iri)).not.toEqual(
+    queryKeys.manchesterFrame(id, "CLASS", "http://example.org/Other"),
+  );
+  expect(queryKeys.manchesterFrame(id, "CLASS", iri)).not.toEqual(
+    queryKeys.manchesterFrame("other", "CLASS", iri),
+  );
 });
