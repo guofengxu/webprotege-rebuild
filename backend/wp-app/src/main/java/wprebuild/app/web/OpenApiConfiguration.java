@@ -14,6 +14,7 @@ import io.swagger.v3.oas.models.responses.ApiResponses;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import wprebuild.app.web.openapi.ResponseSchemasCustomizer;
 
 /** OpenAPI document for {@code /v3/api-docs}. Errors share the RFC 9457 ProblemDetail schema. */
@@ -36,11 +37,13 @@ public class OpenApiConfiguration {
     }
 
     @Bean
+    @Order(1)
     OpenApiCustomizer responseSchemas() {
         return new ResponseSchemasCustomizer();
     }
 
     @Bean
+    @Order(0)
     OpenApiCustomizer problemDetailResponses() {
         return openApi -> {
             if (openApi.getComponents() == null) {
@@ -68,6 +71,13 @@ public class OpenApiConfiguration {
     }
 
     private static void putProblem(ApiResponses responses, String code, String description) {
+        ApiResponse existing = responses.get(code);
+        if (existing != null && existing.getContent() != null) {
+            MediaType media = existing.getContent().get(PROBLEM_MEDIA);
+            if (media != null && media.getSchema() != null && media.getSchema().getOneOf() != null) {
+                return;
+            }
+        }
         responses.addApiResponse(code, problemResponse(description));
     }
 

@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [rea]
-status: todo
+status: done
 depends_on: [P7-05]
 ---
 
@@ -55,10 +55,18 @@ pnpm -C frontend --filter @wp/api-types run check
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - Web（P7-07、P7-08）；补全；新的权限动作或事件类型；修改结构化 Frame 接口或其生成器。
+
+## 执行记录
+- 日期：2026-12-18
+- 分支：feature/p7-06-manchester-frame-save-api
+- 测试：2026-12-18T11:33:14+08:00 通过（4 项）
+- 实际改动：Added PUT /api/projects/{id}/frames/manchester: apply ManchesterFrameChangeGenerator outside any read lock, then re-render under a fresh read lock. Maps FRAME_CHANGED 409, MANCHESTER_SYNTAX_ERROR / MANCHESTER_FOREIGN_AXIOM 400 (syntax errors resolve EntityNodes via HierarchyQuery), VALIDATION_FAILED, and existing 403 create-deny. Updated OpenAPI snapshot and @wp/api-types.
+- 偏差：无
+- 审查：java-reviewer, code-reviewer

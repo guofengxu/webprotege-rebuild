@@ -532,7 +532,8 @@ export interface paths {
         };
         /** Read an entity Manchester Frame */
         get: operations["getManchesterFrame"];
-        put?: never;
+        /** Save an entity Manchester Frame */
+        put: operations["updateManchesterFrame"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1693,6 +1694,11 @@ export interface components {
             password?: string;
             username?: string;
         };
+        ManchesterForeignAxiomProblem: {
+            /** @enum {string} */
+            code: "MANCHESTER_FOREIGN_AXIOM";
+            foreignAxiom: string;
+        };
         ManchesterFrameResult: {
             /** Format: int64 */
             revision: number;
@@ -1702,6 +1708,22 @@ export interface components {
         };
         ManchesterSyntaxErrorBody: {
             ambiguousEntities: components["schemas"]["EntityNode"][];
+            /** Format: int32 */
+            column: number;
+            expectedEntityTypes: string[];
+            expectedKeywords: string[];
+            /** Format: int32 */
+            line: number;
+            message: string;
+            /** Format: int32 */
+            offset: number;
+            ontologyLocator: boolean;
+            token?: string;
+        };
+        ManchesterSyntaxErrorProblem: {
+            ambiguousEntities: components["schemas"]["EntityNode"][];
+            /** @enum {string} */
+            code: "MANCHESTER_SYNTAX_ERROR";
             /** Format: int32 */
             column: number;
             expectedEntityTypes: string[];
@@ -2044,6 +2066,13 @@ export interface components {
             entityType: string;
             from: string[];
             to: string[];
+        };
+        UpdateManchesterFrameRequest: {
+            freshEntities?: components["schemas"]["FreshEntityRequestBody"][];
+            from: string;
+            lang?: string;
+            message?: string;
+            to: string;
         };
         UpdateNamedIndividualFrameRequest: {
             from?: components["schemas"]["NamedIndividualFrame"];
@@ -4828,6 +4857,80 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    updateManchesterFrame: {
+        parameters: {
+            query: {
+                type: string;
+                iri: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateManchesterFrameRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManchesterFrameResult"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"] | components["schemas"]["ManchesterSyntaxErrorProblem"] | components["schemas"]["ManchesterForeignAxiomProblem"];
                 };
             };
             /** @description Authentication required */
