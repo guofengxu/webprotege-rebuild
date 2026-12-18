@@ -65,6 +65,7 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer {
         documentEntityNode(components);
         documentEvents(api, components);
         documentSettings(components);
+        documentManchester(api, components);
         REQUIRED.forEach((name, fields) -> schema(components, name).setRequired(new ArrayList<>(fields)));
     }
 
@@ -111,6 +112,21 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer {
         required.put("OboEntityCrudKit", List.of("type", "totalDigits", "userRanges"));
         required.put("OboUserRange", List.of("userId", "start", "end"));
         required.put("DisplayNameSetting", List.of("annotationProperty", "lang"));
+        required.put("ManchesterFrameResult", List.of("subject", "text", "tooLarge", "revision"));
+        required.put("CheckManchesterFrameResult", List.of("result"));
+        required.put("CheckManchesterFrameRequest", List.of("to"));
+        required.put("FreshEntityRequestBody", List.of("name", "entityType"));
+        required.put(
+                "ManchesterSyntaxErrorBody",
+                List.of(
+                        "line",
+                        "column",
+                        "offset",
+                        "expectedEntityTypes",
+                        "expectedKeywords",
+                        "ambiguousEntities",
+                        "ontologyLocator",
+                        "message"));
         return Map.copyOf(required);
     }
 
@@ -143,6 +159,16 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer {
         setSchema(api, "putNewEntitySettings", "200", JSON, ref("NewEntitySettings"));
         setSchema(api, "getDisplayNameSettings", "200", JSON, nameArray());
         setSchema(api, "putDisplayNameSettings", "200", JSON, nameArray());
+        setSchema(api, "getManchesterFrame", "200", JSON, ref("ManchesterFrameResult"));
+        setSchema(api, "checkManchesterFrame", "200", JSON, ref("CheckManchesterFrameResult"));
+    }
+
+    private static void documentManchester(OpenAPI api, Components components) {
+        setEnum(schema(components, "CheckManchesterFrameResult"), "result", List.of("UNCHANGED", "CHANGED", "ERROR"));
+        setEnum(
+                schema(components, "FreshEntityRequestBody"),
+                "entityType",
+                List.of("CLASS", "OBJECT_PROPERTY", "DATA_PROPERTY", "ANNOTATION_PROPERTY", "NAMED_INDIVIDUAL"));
     }
 
     private static ObjectSchema frameUpdate(String frame) {
