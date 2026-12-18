@@ -10,19 +10,24 @@ import { WORKSPACE_KIND_PATH } from "@/features/workspace/routes";
 import { queryKeys } from "@/shared/api/queryKeys";
 import { renderWithProviders } from "@/shared/testing/renderWithProviders";
 import {
+  AMBIGUOUS_A,
+  AMBIGUOUS_B,
   COMMIT_MESSAGE,
   EDITED_TEXT,
   FRESH_ENTITY,
+  GADGET_TEXT,
   INITIAL_TEXT,
   IRI,
   manchesterResult,
   PROJECT_ID,
   RENAMED_TEXT,
   SAVED_TEXT,
+  syntaxError,
 } from "./fixtures";
 import manchesterEn from "./locales/en-US";
 import manchesterZh from "./locales/zh-CN";
 import ManchesterTab from "./ManchesterTab.vue";
+import { MANCHESTER_CHECK_DEBOUNCE_MS } from "./useManchesterCheck";
 import { registration } from "./register";
 
 type UpdateManchesterFrameRequest =
@@ -30,6 +35,7 @@ type UpdateManchesterFrameRequest =
 
 afterEach(() => {
   localStorage.removeItem("wp.locale");
+  vi.useRealTimers();
   vi.restoreAllMocks();
   document.body
     .querySelectorAll(".el-popper, .el-select__popper, .el-message, .el-overlay")
@@ -247,8 +253,8 @@ test("409 FRAME_CHANGED keeps the draft and prompts reload", async () => {
   wrapper.unmount();
 });
 
-test("400 MANCHESTER_SYNTAX_ERROR keeps the draft and shows the server message", async () => {
-  const serverMessage = "Encountered <Zzz> at line 2 column 7";
+test("400 MANCHESTER_SYNTAX_ERROR keeps the draft and shows the error panel", async () => {
+  const error = syntaxError();
   const { wrapper } = await mountTab({
     handlers: {
       "PUT /api/projects/{id}/frames/manchester": () => ({
@@ -256,14 +262,22 @@ test("400 MANCHESTER_SYNTAX_ERROR keeps the draft and shows the server message",
         problem: {
           status: 400,
           code: "MANCHESTER_SYNTAX_ERROR",
-          message: serverMessage,
+          line: error.line,
+          column: error.column,
+          offset: error.offset,
+          token: error.token,
+          expectedEntityTypes: error.expectedEntityTypes,
+          expectedKeywords: error.expectedKeywords,
+          ambiguousEntities: error.ambiguousEntities,
+          ontologyLocator: error.ontologyLocator,
+          message: error.message,
         },
       }),
     },
   });
   await flushPromises();
 
-  await wrapper.get('[data-testid="manchester-text"]').setValue(EDITED_TEXT);
+  await wrapper.get('[data-testid="manchester-text"]').setValue(GADGET_TEXT);
   await flushPromises();
   await clickSave(wrapper);
   await flushPromises();
@@ -271,11 +285,12 @@ test("400 MANCHESTER_SYNTAX_ERROR keeps the draft and shows the server message",
   expect(
     (wrapper.get('[data-testid="manchester-text"]').element as HTMLTextAreaElement)
       .value,
-  ).toBe(EDITED_TEXT);
-  const live = wrapper.get('[data-testid="manchester-save-error"]');
+  ).toBe(GADGET_TEXT);
+  const live = wrapper.get('[data-testid="manchester-error-panel"]');
   expect(live.attributes("aria-live")).toBe("polite");
   expect(live.attributes("role")).toBe("status");
-  expect(live.text()).toContain(serverMessage);
+  expect(live.text()).toContain("第 3 行第 9 列");
+  expect(live.text()).toContain("记号 Gadget");
   expect(
     wrapper.get('[data-testid="manchester-text"]').attributes("aria-invalid"),
   ).toBe("true");
@@ -308,7 +323,7 @@ test("400 MANCHESTER_FOREIGN_AXIOM keeps the draft and shows the server message"
     (wrapper.get('[data-testid="manchester-text"]').element as HTMLTextAreaElement)
       .value,
   ).toBe(EDITED_TEXT);
-  expect(wrapper.get('[data-testid="manchester-save-error"]').text()).toContain(
+  expect(wrapper.get('[data-testid="manchester-error-panel"]').text()).toContain(
     serverMessage,
   );
   wrapper.unmount();
@@ -391,6 +406,88 @@ test("renamed referenced entity (text changes, axioms unchanged) shows server-ch
   wrapper.unmount();
 });
 
+test("live check after idle locates the token and create-as upserts then rechecks", async () => {
+  vi.useFakeTimers();
+  const error = syntaxError({
+    expectedEntityTypes: ["CLASS", "OBJECT_PROPERTY"],
+  });
+  const { wrapper, requests } = await mountTab({
+    handlers: {
+      "POST /api/projects/{id}/frames/manchester/check": () => ({
+        json: { result: "ERROR", error },
+      }),
+    },
+  });
+  await flushPromises();
+
+  await wrapper.get('[data-testid="manchester-text"]').setValue(GADGET_TEXT);
+  await flushPromises();
+  await vi.advanceTimersByTimeAsync(MANCHESTER_CHECK_DEBOUNCE_MS);
+  await flushPromises();
+
+  expect(wrapper.get('[data-testid="manchester-error-panel"]').text()).toContain(
+    "记号 Gadget",
+  );
+  const textarea = wrapper.get(
+    '[data-testid="manchester-text"]',
+  ).element as HTMLTextAreaElement;
+  await wrapper.get('[data-testid="manchester-locate"]').trigger("click");
+  expect(textarea.selectionStart).toBe(error.offset);
+
+  await wrapper.get('[data-testid="manchester-create-as-CLASS"]').trigger("click");
+  await flushPromises();
+  const tab = wrapper.getComponent(ManchesterTab);
+  expect(tab.vm.freshEntities).toEqual([{ name: "Gadget", entityType: "CLASS" }]);
+
+  await wrapper
+    .get('[data-testid="manchester-create-as-OBJECT_PROPERTY"]')
+    .trigger("click");
+  await flushPromises();
+  expect(tab.vm.freshEntities).toEqual([
+    { name: "Gadget", entityType: "OBJECT_PROPERTY" },
+  ]);
+
+  const checks = requests.filter(
+    (entry) =>
+      entry.method === "POST" &&
+      entry.path === "/api/projects/p1/frames/manchester/check",
+  );
+  expect(checks.length).toBeGreaterThanOrEqual(2);
+  expect(
+    (checks[checks.length - 1]?.body as { freshEntities?: unknown }).freshEntities,
+  ).toEqual([{ name: "Gadget", entityType: "OBJECT_PROPERTY" }]);
+  wrapper.unmount();
+  vi.useRealTimers();
+});
+
+test("live check hides create-as when the name is ambiguous", async () => {
+  vi.useFakeTimers();
+  const { wrapper } = await mountTab({
+    handlers: {
+      "POST /api/projects/{id}/frames/manchester/check": () => ({
+        json: {
+          result: "ERROR",
+          error: syntaxError({
+            ambiguousEntities: [AMBIGUOUS_A, AMBIGUOUS_B],
+          }),
+        },
+      }),
+    },
+  });
+  await flushPromises();
+  await wrapper.get('[data-testid="manchester-text"]').setValue(GADGET_TEXT);
+  await flushPromises();
+  await vi.advanceTimersByTimeAsync(MANCHESTER_CHECK_DEBOUNCE_MS);
+  await flushPromises();
+
+  expect(wrapper.text()).toContain("名称有歧义");
+  expect(wrapper.find('[data-testid="manchester-create-as-CLASS"]').exists()).toBe(
+    false,
+  );
+  wrapper.unmount();
+  vi.useRealTimers();
+});
+
 const VIEW_ACTIONS = [
   "VIEW_PROJECT",
   "VIEW_CHANGES",
@@ -445,6 +542,9 @@ async function mountTab(options?: {
           }),
         };
       },
+      "POST /api/projects/{id}/frames/manchester/check": () => ({
+        json: { result: "CHANGED" },
+      }),
       "GET /api/projects/{id}/permissions/me": () => ({
         json: {
           projectId: PROJECT_ID,

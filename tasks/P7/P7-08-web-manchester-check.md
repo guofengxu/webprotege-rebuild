@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: web
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P7-07]
 ---
 
@@ -49,10 +49,18 @@ pnpm -C frontend --filter wp-web run typecheck
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 代码编辑器组件、语法高亮与补全（第二期）；创建数据类型；后端接口改动；移动端；端到端测试。
+
+## 执行记录
+- 日期：2026-12-18
+- 分支：feature/p7-08-web-manchester-check
+- 测试：2026-12-18T18:35:01+08:00 通过（4 项）
+- 实际改动：Manchester tab now live-checks after 500ms idle, shows a localized error panel with locate and create-as (same-name type replace), and maps save 400 syntax/foreign-axiom bodies onto that panel.
+- 偏差：无
+- 审查：vue-reviewer, typescript-reviewer, a11y-architect
