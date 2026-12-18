@@ -61,7 +61,7 @@ public record ManchesterSyntaxErrorBody(
                 error.message());
     }
 
-    static String apiName(EntityType<?> type) {
+    public static String apiName(EntityType<?> type) {
         Objects.requireNonNull(type, "entity type");
         if (EntityType.CLASS.equals(type)) {
             return "CLASS";

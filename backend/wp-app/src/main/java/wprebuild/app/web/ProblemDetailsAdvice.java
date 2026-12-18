@@ -17,12 +17,18 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import wprebuild.app.integration.WebhookRejectedException;
+import wprebuild.app.ontology.ManchesterSyntaxErrorBody;
+import wprebuild.app.ontology.ManchesterSyntaxProblemException;
 import wprebuild.app.ontology.OntologyParseException;
+import wprebuild.app.ontology.dto.EntityNode;
 import wprebuild.app.shared.ConflictException;
 import wprebuild.app.shared.NotFoundException;
 import wprebuild.app.shared.PermissionDeniedException;
 import wprebuild.kernel.generator.MergeEntitiesException;
 import wprebuild.kernel.iri.CreatePermissionDeniedException;
+import wprebuild.kernel.mansyntax.ManchesterForeignAxiomException;
+import wprebuild.kernel.mansyntax.ManchesterSyntaxError;
+import wprebuild.kernel.mansyntax.ManchesterSyntaxException;
 import wprebuild.kernel.revision.ConcurrentAppendException;
 
 /** Maps application failures to RFC 9457 bodies. {@code code} is a top-level extension. */
@@ -38,6 +44,8 @@ public class ProblemDetailsAdvice {
     public static final String INVALID_MERGE = "INVALID_MERGE";
 
     public static final String CONCURRENT_APPEND = "CONCURRENT_APPEND";
+
+    public static final String MANCHESTER_SYNTAX_ERROR = "MANCHESTER_SYNTAX_ERROR";
 
     /** A handler rejected its own return value. That is a server fault, not a client error. */
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
@@ -87,6 +95,40 @@ public class ProblemDetailsAdvice {
         return problem(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, bindingDetail(exception));
     }
 
+    @ExceptionHandler(ManchesterSyntaxProblemException.class)
+    ResponseEntity<ProblemDetail> manchesterSyntaxProblem(ManchesterSyntaxProblemException exception) {
+        return syntaxProblem(exception.getMessage(), exception.error());
+    }
+
+    @ExceptionHandler(ManchesterSyntaxException.class)
+    ResponseEntity<ProblemDetail> manchesterSyntax(ManchesterSyntaxException exception) {
+        ManchesterSyntaxError error = exception.error();
+        return syntaxProblem(
+                exception.getMessage(),
+                ManchesterSyntaxErrorBody.from(
+                        error,
+                        error.ambiguousEntities().stream()
+                                .map(entity -> new EntityNode(
+                                        entity.getIRI().toString(),
+                                        ManchesterSyntaxErrorBody.apiName(entity.getEntityType()),
+                                        entity.getIRI()
+                                                .getRemainder()
+                                                .orElseGet(() -> entity.getIRI().toString()),
+                                        false,
+                                        false))
+                                .toList()));
+    }
+
+    @ExceptionHandler(ManchesterForeignAxiomException.class)
+    ResponseEntity<ProblemDetail> manchesterForeign(ManchesterForeignAxiomException exception) {
+        ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+        body.setProperty("code", exception.code());
+        body.setProperty("foreignAxiom", exception.renderedText());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(body);
+    }
+
     @ExceptionHandler(OntologyParseException.class)
     ResponseEntity<ProblemDetail> parseFailed(OntologyParseException exception) {
         ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
@@ -125,6 +167,25 @@ public class ProblemDetailsAdvice {
             return problem(HttpStatus.INTERNAL_SERVER_ERROR, INTERNAL_ERROR, "response validation failed");
         }
         return problem(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, methodDetail(exception));
+    }
+
+    private static ResponseEntity<ProblemDetail> syntaxProblem(String detail, ManchesterSyntaxErrorBody error) {
+        ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+        body.setProperty("code", MANCHESTER_SYNTAX_ERROR);
+        body.setProperty("line", error.line());
+        body.setProperty("column", error.column());
+        body.setProperty("offset", error.offset());
+        if (error.token() != null) {
+            body.setProperty("token", error.token());
+        }
+        body.setProperty("expectedEntityTypes", error.expectedEntityTypes());
+        body.setProperty("expectedKeywords", error.expectedKeywords());
+        body.setProperty("ambiguousEntities", error.ambiguousEntities());
+        body.setProperty("ontologyLocator", error.ontologyLocator());
+        body.setProperty("message", error.message());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(body);
     }
 
     private static ResponseEntity<ProblemDetail> problem(HttpStatus status, String code, String detail) {

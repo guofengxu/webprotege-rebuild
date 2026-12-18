@@ -113,7 +113,10 @@ class OpenApiResponseSchemasTest {
             // P7-05 Manchester Frame read/check (called by Surefire OpenApiResponseSchemasTest;
             // Glob found this file; no data files; user asked 完成P7-05-manchester-frame-read-api)
             new Success("getManchesterFrame", "200", JSON),
-            new Success("checkManchesterFrame", "200", JSON));
+            new Success("checkManchesterFrame", "200", JSON),
+            // P7-06 Manchester Frame save. Callers: Surefire OpenApiResponseSchemasTest via
+            // tasks/P7/P7-06-manchester-frame-save-api.md line 53. Existing file; no data files.
+            new Success("updateManchesterFrame", "200", JSON));
 
     private final MockMvc mockMvc;
 
@@ -271,6 +274,53 @@ class OpenApiResponseSchemasTest {
                         .path("enum")))
                 .containsExactly(
                         "CLASS", "OBJECT_PROPERTY", "DATA_PROPERTY", "ANNOTATION_PROPERTY", "NAMED_INDIVIDUAL");
+        // P7-06 save request and 400 problem shapes (called by Surefire OpenApiResponseSchemasTest;
+        // Glob found this file; no data files; user asked 完成任务卡 P7-06-manchester-frame-save-api)
+        assertThat(texts(schema(spec, "UpdateManchesterFrameRequest").path("required")))
+                .contains("from", "to");
+        assertThat(schema(spec, "UpdateManchesterFrameRequest")
+                        .path("properties")
+                        .path("from")
+                        .path("maxLength")
+                        .asInt())
+                .isEqualTo(200_000);
+        assertThat(schema(spec, "UpdateManchesterFrameRequest")
+                        .path("properties")
+                        .path("to")
+                        .path("maxLength")
+                        .asInt())
+                .isEqualTo(200_000);
+        assertThat(schema(spec, "UpdateManchesterFrameRequest")
+                        .path("properties")
+                        .path("message")
+                        .path("maxLength")
+                        .asInt())
+                .isEqualTo(1_000);
+        JsonNode syntax = schema(spec, "ManchesterSyntaxErrorProblem");
+        assertThat(texts(syntax.path("required")))
+                .contains(
+                        "code",
+                        "line",
+                        "column",
+                        "offset",
+                        "expectedEntityTypes",
+                        "expectedKeywords",
+                        "ambiguousEntities",
+                        "ontologyLocator",
+                        "message");
+        assertThat(texts(syntax.path("properties").path("code").path("enum")))
+                .containsExactly("MANCHESTER_SYNTAX_ERROR");
+        JsonNode foreign = schema(spec, "ManchesterForeignAxiomProblem");
+        assertThat(texts(foreign.path("required"))).contains("code", "foreignAxiom");
+        assertThat(texts(foreign.path("properties").path("code").path("enum")))
+                .containsExactly("MANCHESTER_FOREIGN_AXIOM");
+        JsonNode save400 = operation(spec, "updateManchesterFrame")
+                .path("responses")
+                .path("400")
+                .path("content")
+                .path("application/problem+json")
+                .path("schema");
+        assertThat(save400.path("oneOf").size()).isEqualTo(3);
     }
 
     @Test

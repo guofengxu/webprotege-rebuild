@@ -16,6 +16,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -27,12 +28,14 @@ import wprebuild.app.ontology.CheckManchesterFrameResult;
 import wprebuild.app.ontology.EntityActions;
 import wprebuild.app.ontology.GetManchesterFrame;
 import wprebuild.app.ontology.ManchesterFrameResult;
+import wprebuild.app.ontology.UpdateManchesterFrame;
+import wprebuild.app.ontology.UpdateManchesterFrameRequest;
 import wprebuild.kernel.id.ProjectId;
 import wprebuild.kernel.id.UserId;
 
 /**
- * Manchester Frame read and check API (P7-05 / BS-25 / BS-27). Permission is checked by
- * {@link CommandBus}.
+ * Manchester Frame read, check, and save API (P7-05 / P7-06 / BS-25 / BS-27 / BS-28). Permission is
+ * checked by {@link CommandBus}.
  *
  * <p>GateGuard facts: called by BS25_ManchesterFrameReadApiTest and BS27_ManchesterFrameCheckApiTest;
  * Glob found ProjectController frame routes only; no data files; user asked
@@ -93,6 +96,46 @@ public class ManchesterFrameController {
                             entityIri(iri),
                             body.to(),
                             body.freshEntities(),
+                            body.lang())));
+        });
+    }
+
+    @Operation(summary = "Save an entity Manchester Frame", operationId = "updateManchesterFrame")
+    @ApiResponse(
+            responseCode = "200",
+            content =
+                    @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ManchesterFrameResult.class)))
+    @PutMapping(path = "/{id}/frames/manchester", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> update(
+            @PathVariable String id,
+            @RequestParam("type") String type,
+            @RequestParam("iri") String iri,
+            @RequestBody UpdateManchesterFrameRequest body) {
+        return withProject(id, (user, projectId) -> {
+            if (body == null || body.from() == null || body.to() == null) {
+                return invalid("from and to are required");
+            }
+            if (body.from().length() > UpdateManchesterFrame.MAX_FRAME_CHARS) {
+                return invalid("from exceeds " + UpdateManchesterFrame.MAX_FRAME_CHARS + " characters");
+            }
+            if (body.to().length() > UpdateManchesterFrame.MAX_FRAME_CHARS) {
+                return invalid("to exceeds " + UpdateManchesterFrame.MAX_FRAME_CHARS + " characters");
+            }
+            if (body.message() != null && body.message().length() > UpdateManchesterFrame.MAX_MESSAGE_CHARS) {
+                return invalid("message exceeds " + UpdateManchesterFrame.MAX_MESSAGE_CHARS + " characters");
+            }
+            return ResponseEntity.ok(bus.execute(
+                    user,
+                    new UpdateManchesterFrame(
+                            projectId,
+                            EntityActions.parse(type),
+                            entityIri(iri),
+                            body.from(),
+                            body.to(),
+                            body.freshEntities(),
+                            body.message(),
                             body.lang())));
         });
     }

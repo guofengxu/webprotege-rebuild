@@ -36,6 +36,9 @@ import wprebuild.kernel.id.ProjectId;
 import wprebuild.kernel.id.RevisionNumber;
 import wprebuild.kernel.id.UserId;
 import wprebuild.kernel.iri.CreatePermissionDeniedException;
+import wprebuild.kernel.mansyntax.ManchesterForeignAxiomException;
+import wprebuild.kernel.mansyntax.ManchesterSyntaxError;
+import wprebuild.kernel.mansyntax.ManchesterSyntaxException;
 import wprebuild.kernel.revision.ConcurrentAppendException;
 
 /** Each mapped exception becomes a ProblemDetail with a stable {@code code}. */
@@ -110,6 +113,28 @@ class ProblemDetailsAdviceTest {
     }
 
     @Test
+    void manchester_syntax_error_is_400_with_position_fields() throws Exception {
+        mockMvc.perform(get("/probe/manchester-syntax"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.code").value("MANCHESTER_SYNTAX_ERROR"))
+                .andExpect(jsonPath("$.line").value(2))
+                .andExpect(jsonPath("$.column").value(7))
+                .andExpect(jsonPath("$.offset").value(12));
+    }
+
+    @Test
+    void manchester_foreign_axiom_is_400_with_rendered_text() throws Exception {
+        mockMvc.perform(get("/probe/manchester-foreign"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.code").value("MANCHESTER_FOREIGN_AXIOM"))
+                .andExpect(jsonPath("$.foreignAxiom").value("Class: Bin"));
+    }
+
+    @Test
     void invalid_argument_is_400() throws Exception {
         mockMvc.perform(post("/probe/invalid"))
                 .andExpect(status().isBadRequest())
@@ -162,6 +187,21 @@ class ProblemDetailsAdviceTest {
         @GetMapping("/conflict")
         void conflict() {
             throw new ConflictException("FRAME_CHANGED", "frame changed");
+        }
+
+        @GetMapping("/manchester-syntax")
+        void manchesterSyntax() {
+            throw new ManchesterSyntaxException(new ManchesterSyntaxError(
+                    2, 7, 12, java.util.Optional.of("Zzz"), List.of(), List.of(), List.of(), false, "unknown name"));
+        }
+
+        @GetMapping("/manchester-foreign")
+        void manchesterForeign() {
+            throw new ManchesterForeignAxiomException(
+                    org.semanticweb.owlapi.apibinding.OWLManager.getOWLDataFactory()
+                            .getOWLDeclarationAxiom(org.semanticweb.owlapi.apibinding.OWLManager.getOWLDataFactory()
+                                    .getOWLClass(org.semanticweb.owlapi.model.IRI.create("http://example.org/Bin"))),
+                    "Class: Bin");
         }
 
         @GetMapping("/concurrent")

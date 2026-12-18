@@ -5,6 +5,7 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.media.ArraySchema;
+import io.swagger.v3.oas.models.media.BooleanSchema;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.Discriminator;
 import io.swagger.v3.oas.models.media.IntegerSchema;
@@ -18,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springframework.core.Ordered;
 
 /**
  * Fills response schemas that controller annotations cannot express, and closes enums the domain
@@ -27,9 +29,16 @@ import org.springdoc.core.customizers.OpenApiCustomizer;
  * {@code EntityNode} responses stay {@code $ref}s. Nested arrays and the five frame-update results
  * are assembled here.
  */
-public final class ResponseSchemasCustomizer implements OpenApiCustomizer {
+public final class ResponseSchemasCustomizer implements OpenApiCustomizer, Ordered {
+
+    @Override
+    public int getOrder() {
+        return Ordered.LOWEST_PRECEDENCE;
+    }
 
     private static final String JSON = "application/json";
+
+    private static final String PROBLEM = "application/problem+json";
 
     private static final String EVENT_STREAM = "text/event-stream";
 
@@ -115,6 +124,7 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer {
         required.put("ManchesterFrameResult", List.of("subject", "text", "tooLarge", "revision"));
         required.put("CheckManchesterFrameResult", List.of("result"));
         required.put("CheckManchesterFrameRequest", List.of("to"));
+        required.put("UpdateManchesterFrameRequest", List.of("from", "to"));
         required.put("FreshEntityRequestBody", List.of("name", "entityType"));
         required.put(
                 "ManchesterSyntaxErrorBody",
@@ -161,6 +171,7 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer {
         setSchema(api, "putDisplayNameSettings", "200", JSON, nameArray());
         setSchema(api, "getManchesterFrame", "200", JSON, ref("ManchesterFrameResult"));
         setSchema(api, "checkManchesterFrame", "200", JSON, ref("CheckManchesterFrameResult"));
+        setSchema(api, "updateManchesterFrame", "200", JSON, ref("ManchesterFrameResult"));
     }
 
     private static void documentManchester(OpenAPI api, Components components) {
@@ -169,6 +180,51 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer {
                 schema(components, "FreshEntityRequestBody"),
                 "entityType",
                 List.of("CLASS", "OBJECT_PROPERTY", "DATA_PROPERTY", "ANNOTATION_PROPERTY", "NAMED_INDIVIDUAL"));
+        components.addSchemas("ManchesterSyntaxErrorProblem", manchesterSyntaxProblem());
+        components.addSchemas("ManchesterForeignAxiomProblem", manchesterForeignProblem());
+        Schema<?> save400 = new Schema<>();
+        save400.setOneOf(List.of(
+                ref("ProblemDetail"), ref("ManchesterSyntaxErrorProblem"), ref("ManchesterForeignAxiomProblem")));
+        setSchema(api, "updateManchesterFrame", "400", PROBLEM, save400);
+    }
+
+    private static ObjectSchema manchesterSyntaxProblem() {
+        ObjectSchema schema = new ObjectSchema();
+        schema.addProperty("code", enumString("MANCHESTER_SYNTAX_ERROR"));
+        schema.addProperty("line", new IntegerSchema());
+        schema.addProperty("column", new IntegerSchema());
+        schema.addProperty("offset", new IntegerSchema());
+        schema.addProperty("token", new StringSchema());
+        schema.addProperty("expectedEntityTypes", new ArraySchema().items(new StringSchema()));
+        schema.addProperty("expectedKeywords", new ArraySchema().items(new StringSchema()));
+        schema.addProperty("ambiguousEntities", new ArraySchema().items(ref("EntityNode")));
+        schema.addProperty("ontologyLocator", new BooleanSchema());
+        schema.addProperty("message", new StringSchema());
+        schema.setRequired(List.of(
+                "code",
+                "line",
+                "column",
+                "offset",
+                "expectedEntityTypes",
+                "expectedKeywords",
+                "ambiguousEntities",
+                "ontologyLocator",
+                "message"));
+        return schema;
+    }
+
+    private static ObjectSchema manchesterForeignProblem() {
+        ObjectSchema schema = new ObjectSchema();
+        schema.addProperty("code", enumString("MANCHESTER_FOREIGN_AXIOM"));
+        schema.addProperty("foreignAxiom", new StringSchema());
+        schema.setRequired(List.of("code", "foreignAxiom"));
+        return schema;
+    }
+
+    private static StringSchema enumString(String value) {
+        StringSchema schema = new StringSchema();
+        schema.setEnum(List.of(value));
+        return schema;
     }
 
     private static ObjectSchema frameUpdate(String frame) {
@@ -280,10 +336,19 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer {
 
     private static ApiResponse response(OpenAPI api, String operationId, String code) {
         Operation operation = operation(api, operationId);
-        if (operation.getResponses() == null || operation.getResponses().get(code) == null) {
+        if (operation.getResponses() == null) {
+            throw new IllegalStateException(operationId + " has no responses");
+        }
+        ApiResponse existing = operation.getResponses().get(code);
+        if (existing != null) {
+            return existing;
+        }
+        if (!"400".equals(code)) {
             throw new IllegalStateException(operationId + " has no " + code + " response");
         }
-        return operation.getResponses().get(code);
+        ApiResponse created = new ApiResponse().description("Bad request");
+        operation.getResponses().addApiResponse(code, created);
+        return created;
     }
 
     private static Operation operation(OpenAPI api, String operationId) {
