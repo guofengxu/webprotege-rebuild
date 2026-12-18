@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: web
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P7-06]
 ---
 
@@ -51,10 +51,18 @@ pnpm -C frontend --filter wp-web run typecheck
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 停止输入后的自动检查、错误面板、定位与“创建为…”（P7-08）；代码编辑器组件、语法高亮与补全（第二期）；后端接口改动；移动端；端到端测试。
+
+## 执行记录
+- 日期：2026-12-18
+- 分支：feature/p7-07-web-manchester-tab
+- 测试：2026-12-18T14:28:32+08:00 通过（4 项）
+- 实际改动：Workspace entity details now have a Manchester tab that loads, edits, and saves description text (commit message, fresh entities, 409/400 handling, tooLarge and permission read-only) and invalidates the structured frame query after a successful save.
+- 偏差：无
+- 审查：vue-reviewer, typescript-reviewer, a11y-architect

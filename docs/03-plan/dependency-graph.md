@@ -229,7 +229,7 @@ flowchart LR
         P7_04["P7-04"]:::done
         P7_05["P7-05"]:::done
         P7_06["P7-06"]:::done
-        P7_07["P7-07"]:::todo
+        P7_07["P7-07"]:::done
         P7_08["P7-08"]:::todo
     end
     subgraph P8
