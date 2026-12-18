@@ -1,4 +1,8 @@
-import type { EntityNode, ManchesterFrameResult } from "@wp/api-types";
+import type {
+  EntityNode,
+  ManchesterFrameResult,
+  ManchesterSyntaxErrorBody,
+} from "@wp/api-types";
 
 export const PROJECT_ID = "p1";
 export const IRI = "http://ex.org#Widget";
@@ -21,6 +25,41 @@ export const FRESH_ENTITY = {
   name: "Gadget",
   entityType: "CLASS",
 } as const;
+
+export const GADGET_TEXT = "Class: Widget\nSubClassOf:\n        Gadget\n\n";
+
+export const AMBIGUOUS_A: EntityNode = {
+  iri: "http://ex.org#GadgetA",
+  entityType: "CLASS",
+  displayName: "Gadget",
+  deprecated: false,
+  hasChildren: false,
+};
+
+export const AMBIGUOUS_B: EntityNode = {
+  iri: "http://ex.org#GadgetB",
+  entityType: "CLASS",
+  displayName: "Gadget",
+  deprecated: false,
+  hasChildren: false,
+};
+
+export function syntaxError(
+  overrides: Partial<ManchesterSyntaxErrorBody> = {},
+): ManchesterSyntaxErrorBody {
+  return {
+    line: 3,
+    column: 9,
+    offset: GADGET_TEXT.indexOf("Gadget"),
+    token: "Gadget",
+    expectedEntityTypes: ["CLASS"],
+    expectedKeywords: [],
+    ambiguousEntities: [],
+    ontologyLocator: false,
+    message: "Encountered Gadget",
+    ...overrides,
+  };
+}
 
 export function manchesterResult(
   overrides: Partial<ManchesterFrameResult> = {},

@@ -19,6 +19,15 @@ import {
   getManchesterFrame,
   saveManchesterFrame,
 } from "./api";
+import ManchesterErrorPanel from "./ManchesterErrorPanel.vue";
+import {
+  errorModelFromCheck,
+  errorModelFromProblem,
+  upsertFreshEntity,
+  type CreateAsType,
+  type ManchesterErrorModel,
+} from "./manchesterError";
+import { useManchesterCheck } from "./useManchesterCheck";
 
 const COMMIT_MESSAGE_MAX = 1000;
 
@@ -50,8 +59,9 @@ const supported = computed(() =>
 
 const tooLarge = ref(false);
 const commitMessage = ref("");
-const saveError = ref("");
+const saveErrorModel = ref<ManchesterErrorModel | undefined>();
 const freshEntities = ref<FreshEntityRequestBody[]>([]);
+const textInput = ref<{ textarea?: HTMLTextAreaElement } | null>(null);
 
 const frameKey = computed(() =>
   queryKeys.manchesterFrame(props.projectId, entityType.value, props.iri),
@@ -91,7 +101,7 @@ const editor = useFrameEditor<string>({
     return { frame: result.text, revision: result.revision };
   },
   onSaved: async (result) => {
-    saveError.value = "";
+    saveErrorModel.value = undefined;
     ElMessage.success(
       t("manchester.saveSuccess", { revision: String(result.revision) }),
     );
@@ -101,14 +111,36 @@ const editor = useFrameEditor<string>({
   },
 });
 
+const {
+  result: checkResult,
+  checking,
+  recheckNow,
+} = useManchesterCheck({
+  projectId: () => props.projectId,
+  entityType,
+  iri: () => props.iri,
+  draft: editor.draft,
+  serverText: editor.server,
+  freshEntities,
+  enabled: computed(
+    () =>
+      supported.value &&
+      !tooLarge.value &&
+      editor.draft.value !== undefined,
+  ),
+});
+
 const readOnly = computed(() => editor.readOnly.value || tooLarge.value);
+const panelModel = computed(
+  () => saveErrorModel.value ?? errorModelFromCheck(checkResult.value),
+);
 const editorDescribedBy = computed(() => {
   const ids: string[] = [];
   if (tooLarge.value) {
     ids.push("manchester-too-large");
   }
-  if (saveError.value !== "") {
-    ids.push("manchester-save-error");
+  if (panelModel.value !== undefined) {
+    ids.push("manchester-error-panel");
   }
   return ids.length > 0 ? ids.join(" ") : undefined;
 });
@@ -118,7 +150,7 @@ useUnsavedGuard(editor.isDirty, readOnly);
 watch(frameKey, async () => {
   tooLarge.value = false;
   commitMessage.value = "";
-  saveError.value = "";
+  saveErrorModel.value = undefined;
   freshEntities.value = [];
   await editor.reloadFromServer();
 });
@@ -139,53 +171,53 @@ function onTextInput(value: string): void {
   if (readOnly.value || draft.value === undefined) {
     return;
   }
-  saveError.value = "";
+  saveErrorModel.value = undefined;
   draft.value = value;
 }
 
 function onReset(): void {
-  saveError.value = "";
+  saveErrorModel.value = undefined;
   reset();
 }
 
 async function onReload(): Promise<void> {
-  saveError.value = "";
+  saveErrorModel.value = undefined;
   await reloadFromServer();
 }
 
 async function onSave(): Promise<void> {
-  saveError.value = "";
+  saveErrorModel.value = undefined;
   try {
     await save();
   } catch (error) {
-    const message = manchesterSaveMessage(error);
-    if (message !== undefined) {
-      saveError.value = message;
-      return;
+    if (error instanceof ApiError) {
+      const model = errorModelFromProblem(error.problem, error.code);
+      if (model !== undefined) {
+        saveErrorModel.value = model;
+        return;
+      }
     }
     ElMessage.error(problemMessage(error, t));
   }
 }
 
-function manchesterSaveMessage(error: unknown): string | undefined {
-  if (!(error instanceof ApiError)) {
-    return undefined;
+function onLocate(offset: number): void {
+  const native = textInput.value?.textarea;
+  if (!(native instanceof HTMLTextAreaElement)) {
+    return;
   }
-  if (
-    error.code !== "MANCHESTER_SYNTAX_ERROR" &&
-    error.code !== "MANCHESTER_FOREIGN_AXIOM"
-  ) {
-    return undefined;
-  }
-  const message = error.problem?.["message"];
-  if (typeof message === "string" && message.length > 0) {
-    return message;
-  }
-  const foreignAxiom = error.problem?.["foreignAxiom"];
-  if (typeof foreignAxiom === "string" && foreignAxiom.length > 0) {
-    return foreignAxiom;
-  }
-  return error.detail;
+  const token = panelModel.value?.error?.token ?? "";
+  native.focus();
+  native.setSelectionRange(offset, offset + token.length);
+}
+
+function onCreateAs(name: string, entityTypeToCreate: CreateAsType): void {
+  freshEntities.value = upsertFreshEntity(
+    freshEntities.value,
+    name,
+    entityTypeToCreate,
+  );
+  recheckNow();
 }
 
 defineExpose({
@@ -203,7 +235,7 @@ defineExpose({
     class="manchester-tab"
     data-testid="manchester-tab"
     :aria-label="t('manchester.panelLabel')"
-    :aria-busy="supported && draft === undefined ? 'true' : undefined"
+    :aria-busy="supported && (draft === undefined || checking) ? 'true' : undefined"
   >
     <p
       v-if="!supported"
@@ -248,29 +280,25 @@ defineExpose({
         />
       </div>
 
-      <p
-        v-show="saveError !== ''"
-        id="manchester-save-error"
-        class="manchester-tab__error"
-        data-testid="manchester-save-error"
-        role="status"
-        aria-live="polite"
-      >
-        <template v-if="saveError !== ''">
-          {{ t("manchester.saveError") }}: {{ saveError }}
-        </template>
-      </p>
+      <ManchesterErrorPanel
+        :error="panelModel?.error"
+        :foreign-axiom="panelModel?.foreignAxiom"
+        :can-edit="editPermission === 'allowed'"
+        @locate="onLocate"
+        @create-as="onCreateAs"
+      />
 
       <label class="manchester-tab__field">
         <span class="manchester-tab__label">{{ t("manchester.textLabel") }}</span>
         <el-input
+          ref="textInput"
           class="manchester-tab__text"
           type="textarea"
           :rows="16"
           :model-value="draft"
           :readonly="readOnly"
           data-testid="manchester-text"
-          :aria-invalid="saveError !== '' ? 'true' : undefined"
+          :aria-invalid="panelModel !== undefined ? 'true' : undefined"
           :aria-describedby="editorDescribedBy"
           :aria-label="t('manchester.textLabel')"
           @update:model-value="onTextInput"
@@ -314,12 +342,6 @@ defineExpose({
 .manchester-tab__status {
   margin: 0;
   color: var(--el-text-color-secondary);
-}
-
-.manchester-tab__error {
-  margin: 0;
-  color: var(--el-color-danger);
-  font-size: 0.875rem;
 }
 
 .manchester-tab__field {
