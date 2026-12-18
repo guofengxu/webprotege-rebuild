@@ -210,6 +210,41 @@
         "required" : [ "displayName", "entity", "revNo", "type" ],
         "type" : "object"
       },
+      "CheckManchesterFrameRequest" : {
+        "properties" : {
+          "freshEntities" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FreshEntityRequestBody"
+            },
+            "type" : "array"
+          },
+          "lang" : {
+            "type" : "string"
+          },
+          "to" : {
+            "maxLength" : 200000,
+            "type" : "string"
+          }
+        },
+        "required" : [ "to" ],
+        "type" : "object"
+      },
+      "CheckManchesterFrameResult" : {
+        "properties" : {
+          "error" : {
+            "$ref" : "#/components/schemas/ManchesterSyntaxErrorBody"
+          },
+          "foreignAxiom" : {
+            "type" : "string"
+          },
+          "result" : {
+            "enum" : [ "UNCHANGED", "CHANGED", "ERROR" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "result" ],
+        "type" : "object"
+      },
       "ClassFrame" : {
         "properties" : {
           "annotations" : {
@@ -999,6 +1034,19 @@
         },
         "type" : "object"
       },
+      "FreshEntityRequestBody" : {
+        "properties" : {
+          "entityType" : {
+            "enum" : [ "CLASS", "OBJECT_PROPERTY", "DATA_PROPERTY", "ANNOTATION_PROPERTY", "NAMED_INDIVIDUAL" ],
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "entityType", "name" ],
+        "type" : "object"
+      },
       "FreshFormIdResponse" : {
         "properties" : {
           "formId" : {
@@ -1236,6 +1284,70 @@
             "type" : "string"
           }
         },
+        "type" : "object"
+      },
+      "ManchesterFrameResult" : {
+        "properties" : {
+          "revision" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "subject" : {
+            "$ref" : "#/components/schemas/EntityNode"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "tooLarge" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "revision", "subject", "text", "tooLarge" ],
+        "type" : "object"
+      },
+      "ManchesterSyntaxErrorBody" : {
+        "properties" : {
+          "ambiguousEntities" : {
+            "items" : {
+              "$ref" : "#/components/schemas/EntityNode"
+            },
+            "type" : "array"
+          },
+          "column" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "expectedEntityTypes" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "expectedKeywords" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "line" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "offset" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "ontologyLocator" : {
+            "type" : "boolean"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "ambiguousEntities", "column", "expectedEntityTypes", "expectedKeywords", "line", "message", "offset", "ontologyLocator" ],
         "type" : "object"
       },
       "MemberResponse" : {
@@ -5544,6 +5656,198 @@
           }
         },
         "summary" : "Update a named individual frame",
+        "tags" : [ "Projects" ]
+      }
+    },
+    "/api/projects/{id}/frames/manchester" : {
+      "get" : {
+        "operationId" : "getManchesterFrame",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "type",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "iri",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManchesterFrameResult"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Access denied"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          }
+        },
+        "summary" : "Read an entity Manchester Frame",
+        "tags" : [ "Projects" ]
+      }
+    },
+    "/api/projects/{id}/frames/manchester/check" : {
+      "post" : {
+        "operationId" : "checkManchesterFrame",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "type",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "iri",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CheckManchesterFrameRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CheckManchesterFrameResult"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Access denied"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          }
+        },
+        "summary" : "Check edited Manchester Frame text",
         "tags" : [ "Projects" ]
       }
     },

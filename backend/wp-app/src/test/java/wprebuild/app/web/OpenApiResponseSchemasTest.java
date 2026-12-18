@@ -109,7 +109,11 @@ class OpenApiResponseSchemasTest {
             new Success("getProjectTags", "200", JSON),
             new Success("setProjectTags", "200", JSON),
             new Success("getEntityTags", "200", JSON),
-            new Success("updateEntityTags", "200", JSON));
+            new Success("updateEntityTags", "200", JSON),
+            // P7-05 Manchester Frame read/check (called by Surefire OpenApiResponseSchemasTest;
+            // Glob found this file; no data files; user asked 完成P7-05-manchester-frame-read-api)
+            new Success("getManchesterFrame", "200", JSON),
+            new Success("checkManchesterFrame", "200", JSON));
 
     private final MockMvc mockMvc;
 
@@ -236,6 +240,37 @@ class OpenApiResponseSchemasTest {
         assertThat(texts(schema(spec, "RevisionResponse").path("required"))).contains("revision");
         assertThat(texts(schema(spec, "ProjectChanged").path("required")))
                 .contains("type", "revNo", "user", "timestamp", "description", "changeCount");
+        // P7-05 Manchester Frame (called by Surefire OpenApiResponseSchemasTest; Glob found this
+        // file; no data files; user asked 完成P7-05-manchester-frame-read-api)
+        assertThat(texts(schema(spec, "ManchesterFrameResult").path("required")))
+                .contains("subject", "text", "tooLarge", "revision");
+        assertThat(texts(schema(spec, "CheckManchesterFrameResult").path("required")))
+                .contains("result");
+        assertThat(texts(schema(spec, "CheckManchesterFrameRequest").path("required")))
+                .contains("to");
+        assertThat(texts(schema(spec, "FreshEntityRequestBody").path("required")))
+                .contains("name", "entityType");
+        assertThat(texts(schema(spec, "ManchesterSyntaxErrorBody").path("required")))
+                .contains(
+                        "line",
+                        "column",
+                        "offset",
+                        "expectedEntityTypes",
+                        "expectedKeywords",
+                        "ambiguousEntities",
+                        "ontologyLocator",
+                        "message");
+        assertThat(texts(schema(spec, "CheckManchesterFrameResult")
+                        .path("properties")
+                        .path("result")
+                        .path("enum")))
+                .containsExactly("UNCHANGED", "CHANGED", "ERROR");
+        assertThat(texts(schema(spec, "FreshEntityRequestBody")
+                        .path("properties")
+                        .path("entityType")
+                        .path("enum")))
+                .containsExactly(
+                        "CLASS", "OBJECT_PROPERTY", "DATA_PROPERTY", "ANNOTATION_PROPERTY", "NAMED_INDIVIDUAL");
     }
 
     @Test

@@ -523,6 +523,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/frames/manchester": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an entity Manchester Frame */
+        get: operations["getManchesterFrame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/frames/manchester/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check edited Manchester Frame text */
+        post: operations["checkManchesterFrame"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/frames/object-property": {
         parameters: {
             query?: never;
@@ -1246,6 +1280,17 @@ export interface components {
              */
             type: "BrowserTextChanged";
         };
+        CheckManchesterFrameRequest: {
+            freshEntities?: components["schemas"]["FreshEntityRequestBody"][];
+            lang?: string;
+            to: string;
+        };
+        CheckManchesterFrameResult: {
+            error?: components["schemas"]["ManchesterSyntaxErrorBody"];
+            foreignAxiom?: string;
+            /** @enum {string} */
+            result: "UNCHANGED" | "CHANGED" | "ERROR";
+        };
         ClassFrame: {
             annotations?: components["schemas"]["AnnotationValue"][];
             otherAxioms?: string[];
@@ -1544,6 +1589,11 @@ export interface components {
             entityType?: string;
             iri?: string;
         };
+        FreshEntityRequestBody: {
+            /** @enum {string} */
+            entityType: "CLASS" | "OBJECT_PROPERTY" | "DATA_PROPERTY" | "ANNOTATION_PROPERTY" | "NAMED_INDIVIDUAL";
+            name: string;
+        };
         FreshFormIdResponse: {
             /** Format: uuid */
             formId: string;
@@ -1642,6 +1692,27 @@ export interface components {
         LoginRequest: {
             password?: string;
             username?: string;
+        };
+        ManchesterFrameResult: {
+            /** Format: int64 */
+            revision: number;
+            subject: components["schemas"]["EntityNode"];
+            text: string;
+            tooLarge: boolean;
+        };
+        ManchesterSyntaxErrorBody: {
+            ambiguousEntities: components["schemas"]["EntityNode"][];
+            /** Format: int32 */
+            column: number;
+            expectedEntityTypes: string[];
+            expectedKeywords: string[];
+            /** Format: int32 */
+            line: number;
+            message: string;
+            /** Format: int32 */
+            offset: number;
+            ontologyLocator: boolean;
+            token?: string;
         };
         MemberResponse: {
             role?: string;
@@ -4678,6 +4749,150 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NamedIndividualFrameUpdateResult"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getManchesterFrame: {
+        parameters: {
+            query: {
+                type: string;
+                iri: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManchesterFrameResult"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    checkManchesterFrame: {
+        parameters: {
+            query: {
+                type: string;
+                iri: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckManchesterFrameRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckManchesterFrameResult"];
                 };
             };
             /** @description Bad request */
