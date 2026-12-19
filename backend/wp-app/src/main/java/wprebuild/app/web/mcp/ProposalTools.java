@@ -1,0 +1,337 @@
+package wprebuild.app.web.mcp;
+
+import io.modelcontextprotocol.common.McpTransportContext;
+import io.modelcontextprotocol.spec.McpSchema.CallToolRequest;
+import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
+import io.modelcontextprotocol.spec.McpSchema.Tool;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.semanticweb.owlapi.model.EntityType;
+import org.semanticweb.owlapi.model.IRI;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+import wprebuild.app.bus.CommandBus;
+import wprebuild.app.ontology.CreateEntities;
+import wprebuild.app.ontology.EntityActions;
+import wprebuild.app.ontology.GetAnnotationPropertyFrame;
+import wprebuild.app.ontology.GetClassFrame;
+import wprebuild.app.ontology.GetDataPropertyFrame;
+import wprebuild.app.ontology.GetObjectPropertyFrame;
+import wprebuild.app.ontology.ListRevisions;
+import wprebuild.app.proposal.ChangeProposal;
+import wprebuild.app.proposal.CreateChangeProposal;
+import wprebuild.app.revision.RevisionPage;
+import wprebuild.app.web.proposal.CreateEntitiesExecutor;
+import wprebuild.kernel.id.ProjectId;
+import wprebuild.kernel.id.UserId;
+
+/** MCP write tool that creates a {@code propose_create_entities} change proposal. */
+public final class ProposalTools {
+
+    static final String PROPOSE_CREATE_ENTITIES = CreateEntitiesExecutor.TOOL;
+
+    static final int MAX_NAMES = 50;
+
+    static final int MAX_DESCRIPTION = 500;
+
+    static final int NAME_LIMIT = 60;
+
+    private final CommandBus bus;
+    private final JsonMapper json;
+    private final McpResultLimits limits;
+
+    ProposalTools(CommandBus bus, JsonMapper json, McpResultLimits limits) {
+        this.bus = Objects.requireNonNull(bus, "command bus");
+        this.json = Objects.requireNonNull(json, "json mapper");
+        this.limits = Objects.requireNonNull(limits, "result limits");
+    }
+
+    Tool definition() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("projectId", stringProp("Project id"));
+        properties.put(
+                "entityType",
+                enumProp(
+                        "OWL entity type (same tokens as REST createEntities)",
+                        List.of(
+                                "CLASS",
+                                "OBJECT_PROPERTY",
+                                "DATA_PROPERTY",
+                                "ANNOTATION_PROPERTY",
+                                "NAMED_INDIVIDUAL")));
+        Map<String, Object> names = new LinkedHashMap<>();
+        names.put("type", "array");
+        names.put("description", "Entity names to create (1–" + MAX_NAMES + ")");
+        names.put("minItems", 1);
+        names.put("maxItems", MAX_NAMES);
+        names.put("items", Map.of("type", "string"));
+        properties.put("names", names);
+        properties.put("lang", stringProp("Optional language tag for labels"));
+        Map<String, Object> parents = new LinkedHashMap<>();
+        parents.put("type", "array");
+        parents.put("description", "Absolute IRIs of parent entities");
+        parents.put("items", Map.of("type", "string"));
+        properties.put("parents", parents);
+        Map<String, Object> description = stringProp("Optional agent note (plain text, at most " + MAX_DESCRIPTION
+                + " characters). Stored separately; not used in the summary.");
+        description.put("maxLength", MAX_DESCRIPTION);
+        properties.put("description", description);
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("properties", properties);
+        schema.put("required", List.of("projectId", "entityType", "names"));
+        schema.put("additionalProperties", false);
+        return Tool.builder(PROPOSE_CREATE_ENTITIES, schema)
+                .description(
+                        "Propose creating entities. The proposal is not applied until a person approves it in the Web UI.")
+                .build();
+    }
+
+    CallToolResult call(McpTransportContext context, CallToolRequest request) {
+        try {
+            UserId user = McpUserContext.requireUser(context);
+            Map<String, Object> arguments = request.arguments() == null ? Map.of() : request.arguments();
+            ProjectId projectId = ProjectId.of(requireText(arguments.get("projectId"), "projectId"));
+            List<String> names = parseNames(arguments.get("names"));
+            Optional<String> lang = optionalText(arguments.get("lang"));
+            Set<IRI> parents = parseParents(arguments.get("parents"));
+            String description = parseDescription(arguments.get("description"));
+            EntityType<?> entityType = EntityActions.parse(requireText(arguments.get("entityType"), "entityType"));
+            CreateEntities validated = new CreateEntities(projectId, entityType, names, lang, parents);
+            JsonNode canonical = canonicalArguments(validated);
+            long head = headRevision(user, projectId);
+            String summary = summary(user, projectId, validated);
+            ChangeProposal stored = bus.execute(
+                    user,
+                    new CreateChangeProposal(
+                            projectId, PROPOSE_CREATE_ENTITIES, canonical, summary, description, head));
+            return limits.encode(
+                    new ProposedChange(
+                            stored.proposalId(), stored.status().name(), stored.expiresAt(), stored.summary()),
+                    McpResultLimits.HINT_PAGE);
+        } catch (Exception failure) {
+            return McpToolErrors.from(failure, json);
+        }
+    }
+
+    private JsonNode canonicalArguments(CreateEntities command) {
+        ObjectNode node = json.createObjectNode();
+        node.put("entityType", typeToken(command.entityType()));
+        ArrayNode names = node.putArray("names");
+        command.names().forEach(names::add);
+        command.lang().ifPresentOrElse(value -> node.put("lang", value), () -> node.putNull("lang"));
+        ArrayNode parentIris = node.putArray("parents");
+        command.parents().stream().map(IRI::toString).sorted().forEach(parentIris::add);
+        return node;
+    }
+
+    private long headRevision(UserId user, ProjectId projectId) {
+        RevisionPage page = bus.execute(user, new ListRevisions(projectId, 0, 1));
+        if (page.revisions().isEmpty()) {
+            return 0;
+        }
+        return page.revisions().getFirst().revNo();
+    }
+
+    private String summary(UserId user, ProjectId projectId, CreateEntities command) {
+        String typeLabel = typeLabel(command.entityType());
+        String names = command.names().stream()
+                .map(ProposalTools::quoted)
+                .reduce((left, right) -> left + "、" + right)
+                .orElse("");
+        String created = "创建 " + command.names().size() + " 个" + typeLabel + "：" + names;
+        if (command.parents().isEmpty()) {
+            return created;
+        }
+        List<String> parentBits = new ArrayList<>();
+        for (IRI parent : command.parents()) {
+            parentBits.add(quoted(displayName(user, projectId, command.entityType(), parent)) + "（" + parent + "）");
+        }
+        return "在" + String.join("、", parentBits) + "下" + created;
+    }
+
+    private String displayName(UserId user, ProjectId projectId, EntityType<?> type, IRI iri) {
+        try {
+            Object frame = frame(user, projectId, type, iri);
+            if (frame != null) {
+                String name = json.valueToTree(frame)
+                        .path("subject")
+                        .path("displayName")
+                        .asString();
+                if (name != null && !name.isBlank()) {
+                    return name;
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Fall back to the IRI when the parent is missing or unreadable.
+        }
+        return iri.toString();
+    }
+
+    /**
+     * Loads the parent frame as {@code Object} so this module does not call {@code ontology.frame}
+     * types, which are not a named interface (same pattern as {@link BrowseTools}).
+     */
+    private Object frame(UserId user, ProjectId projectId, EntityType<?> type, IRI iri) {
+        if (EntityType.CLASS.equals(type) || EntityType.NAMED_INDIVIDUAL.equals(type)) {
+            return bus.execute(user, new GetClassFrame(projectId, iri));
+        }
+        if (EntityType.OBJECT_PROPERTY.equals(type)) {
+            return bus.execute(user, new GetObjectPropertyFrame(projectId, iri));
+        }
+        if (EntityType.DATA_PROPERTY.equals(type)) {
+            return bus.execute(user, new GetDataPropertyFrame(projectId, iri));
+        }
+        if (EntityType.ANNOTATION_PROPERTY.equals(type)) {
+            return bus.execute(user, new GetAnnotationPropertyFrame(projectId, iri));
+        }
+        return null;
+    }
+
+    private static List<String> parseNames(Object raw) {
+        if (!(raw instanceof List<?> list)) {
+            throw new IllegalArgumentException("names is required");
+        }
+        if (list.isEmpty()) {
+            throw new IllegalArgumentException("names must not be empty");
+        }
+        if (list.size() > MAX_NAMES) {
+            throw new IllegalArgumentException("names must contain at most " + MAX_NAMES + " entries");
+        }
+        List<String> names = new ArrayList<>();
+        for (Object item : list) {
+            if (item == null) {
+                throw new IllegalArgumentException("names entries must be strings");
+            }
+            names.add(String.valueOf(item));
+        }
+        return List.copyOf(names);
+    }
+
+    private static Set<IRI> parseParents(Object raw) {
+        if (raw == null) {
+            return Set.of();
+        }
+        if (!(raw instanceof List<?> list)) {
+            throw new IllegalArgumentException("parents must be an array");
+        }
+        Set<IRI> parents = new LinkedHashSet<>();
+        for (Object item : list) {
+            if (item == null) {
+                throw new IllegalArgumentException("parents entries must be strings");
+            }
+            IRI iri;
+            try {
+                iri = IRI.create(String.valueOf(item));
+            } catch (RuntimeException ex) {
+                throw new IllegalArgumentException("parent IRI is invalid");
+            }
+            if (!iri.isAbsolute()) {
+                throw new IllegalArgumentException("parent IRI must be absolute");
+            }
+            parents.add(iri);
+        }
+        return Set.copyOf(parents);
+    }
+
+    private static String parseDescription(Object raw) {
+        if (raw == null) {
+            return "";
+        }
+        String text = String.valueOf(raw);
+        if (text.length() > MAX_DESCRIPTION) {
+            throw new IllegalArgumentException("description must be at most " + MAX_DESCRIPTION + " characters");
+        }
+        return text;
+    }
+
+    private static Optional<String> optionalText(Object raw) {
+        if (raw == null) {
+            return Optional.empty();
+        }
+        String text = String.valueOf(raw).strip();
+        return text.isEmpty() ? Optional.empty() : Optional.of(text);
+    }
+
+    private static String requireText(Object raw, String field) {
+        if (raw == null) {
+            throw new IllegalArgumentException(field + " is required");
+        }
+        String text = String.valueOf(raw).strip();
+        if (text.isEmpty()) {
+            throw new IllegalArgumentException(field + " is required");
+        }
+        return text;
+    }
+
+    private static String typeToken(EntityType<?> type) {
+        if (EntityType.CLASS.equals(type)) {
+            return "CLASS";
+        }
+        if (EntityType.OBJECT_PROPERTY.equals(type)) {
+            return "OBJECT_PROPERTY";
+        }
+        if (EntityType.DATA_PROPERTY.equals(type)) {
+            return "DATA_PROPERTY";
+        }
+        if (EntityType.ANNOTATION_PROPERTY.equals(type)) {
+            return "ANNOTATION_PROPERTY";
+        }
+        if (EntityType.NAMED_INDIVIDUAL.equals(type)) {
+            return "NAMED_INDIVIDUAL";
+        }
+        throw new IllegalArgumentException("unsupported entity type: " + type.getPrintName());
+    }
+
+    private static String typeLabel(EntityType<?> type) {
+        if (EntityType.CLASS.equals(type)) {
+            return "类";
+        }
+        if (EntityType.OBJECT_PROPERTY.equals(type)) {
+            return "对象属性";
+        }
+        if (EntityType.DATA_PROPERTY.equals(type)) {
+            return "数据属性";
+        }
+        if (EntityType.ANNOTATION_PROPERTY.equals(type)) {
+            return "注解属性";
+        }
+        if (EntityType.NAMED_INDIVIDUAL.equals(type)) {
+            return "个体";
+        }
+        return type.getPrintName();
+    }
+
+    private static String quoted(String raw) {
+        String text = raw == null ? "" : raw;
+        if (text.length() > NAME_LIMIT) {
+            text = text.substring(0, NAME_LIMIT);
+        }
+        return "「" + text + "」";
+    }
+
+    private static Map<String, Object> stringProp(String description) {
+        Map<String, Object> property = new LinkedHashMap<>();
+        property.put("type", "string");
+        property.put("description", description);
+        return property;
+    }
+
+    private static Map<String, Object> enumProp(String description, List<String> values) {
+        Map<String, Object> property = stringProp(description);
+        property.put("enum", values);
+        return property;
+    }
+
+    public record ProposedChange(UUID proposalId, String status, Instant expiresAt, String summary) {}
+}

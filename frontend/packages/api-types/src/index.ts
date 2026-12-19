@@ -10,6 +10,7 @@ export type AnnotationPropertyFrame = Schemas["AnnotationPropertyFrame"];
 export type AnnotationPropertyFrameUpdateResult = Schemas["AnnotationPropertyFrameUpdateResult"];
 export type AnnotationValue = Schemas["AnnotationValue"];
 export type ApiKeyInfo = Schemas["ApiKeyInfo"];
+export type ApproveProposalResponse = Schemas["ApproveProposalResponse"];
 export type AuthUserResponse = Schemas["AuthUserResponse"];
 export type BrowserTextChanged = Schemas["BrowserTextChanged"];
 // P7-05: imported by types.test-d.ts; Glob found this file; no data files; user asked 完成P7-05-manchester-frame-read-api

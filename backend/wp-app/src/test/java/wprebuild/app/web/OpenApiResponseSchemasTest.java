@@ -116,7 +116,8 @@ class OpenApiResponseSchemasTest {
             new Success("checkManchesterFrame", "200", JSON),
             // P7-06 Manchester Frame save. Callers: Surefire OpenApiResponseSchemasTest via
             // tasks/P7/P7-06-manchester-frame-save-api.md line 53. Existing file; no data files.
-            new Success("updateManchesterFrame", "200", JSON));
+            new Success("updateManchesterFrame", "200", JSON),
+            new Success("approveChangeProposal", "200", JSON));
 
     private final MockMvc mockMvc;
 
@@ -314,6 +315,33 @@ class OpenApiResponseSchemasTest {
         assertThat(texts(foreign.path("required"))).contains("code", "foreignAxiom");
         assertThat(texts(foreign.path("properties").path("code").path("enum")))
                 .containsExactly("MANCHESTER_FOREIGN_AXIOM");
+        assertThat(texts(schema(spec, "ApproveProposalResponse").path("required")))
+                .contains("proposalId", "status", "revision");
+        JsonNode approve = operation(spec, "approveChangeProposal");
+        assertThat(approve.path("responses")
+                        .path("403")
+                        .path("content")
+                        .path("application/problem+json")
+                        .path("schema")
+                        .path("$ref")
+                        .asString())
+                .contains("ProblemDetail");
+        assertThat(approve.path("responses")
+                        .path("404")
+                        .path("content")
+                        .path("application/problem+json")
+                        .path("schema")
+                        .path("$ref")
+                        .asString())
+                .contains("ProblemDetail");
+        assertThat(approve.path("responses")
+                        .path("409")
+                        .path("content")
+                        .path("application/problem+json")
+                        .path("schema")
+                        .path("$ref")
+                        .asString())
+                .contains("ProblemDetail");
         JsonNode save400 = operation(spec, "updateManchesterFrame")
                 .path("responses")
                 .path("400")

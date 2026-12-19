@@ -125,6 +125,7 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer, Order
         required.put("CheckManchesterFrameResult", List.of("result"));
         required.put("CheckManchesterFrameRequest", List.of("to"));
         required.put("UpdateManchesterFrameRequest", List.of("from", "to"));
+        required.put("ApproveProposalResponse", List.of("proposalId", "status", "revision"));
         required.put("FreshEntityRequestBody", List.of("name", "entityType"));
         required.put(
                 "ManchesterSyntaxErrorBody",
@@ -172,6 +173,10 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer, Order
         setSchema(api, "getManchesterFrame", "200", JSON, ref("ManchesterFrameResult"));
         setSchema(api, "checkManchesterFrame", "200", JSON, ref("CheckManchesterFrameResult"));
         setSchema(api, "updateManchesterFrame", "200", JSON, ref("ManchesterFrameResult"));
+        setSchema(api, "approveChangeProposal", "200", JSON, ref("ApproveProposalResponse"));
+        setSchema(api, "approveChangeProposal", "403", PROBLEM, ref("ProblemDetail"));
+        setSchema(api, "approveChangeProposal", "404", PROBLEM, ref("ProblemDetail"));
+        setSchema(api, "approveChangeProposal", "409", PROBLEM, ref("ProblemDetail"));
     }
 
     private static void documentManchester(OpenAPI api, Components components) {

@@ -53,12 +53,18 @@ public class McpServerConfiguration {
         return new HistoryTools(bus, json, limits);
     }
 
+    @Bean
+    ProposalTools proposalTools(CommandBus bus, JsonMapper json, McpResultLimits limits) {
+        return new ProposalTools(bus, json, limits);
+    }
+
     @Bean(destroyMethod = "closeGracefully")
     McpStatelessSyncServer mcpServer(
             HttpServletStatelessServerTransport transport,
             SearchEntitiesTool search,
             BrowseTools browse,
-            HistoryTools history) {
+            HistoryTools history,
+            ProposalTools proposals) {
         // Tool handlers map IllegalArgumentException to VALIDATION_FAILED; disable SDK schema
         // rejection so missing/invalid arguments share that error envelope.
         var builder = McpServer.sync(transport)
@@ -71,6 +77,7 @@ public class McpServerConfiguration {
         for (HistoryTools.ToolBinding binding : history.bindings()) {
             builder.toolCall(binding.definition(), binding.handler());
         }
+        builder.toolCall(proposals.definition(), proposals::call);
         return builder.build();
     }
 

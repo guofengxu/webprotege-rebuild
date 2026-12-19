@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-security
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-48, P7-06]
 ---
 
@@ -82,11 +82,19 @@ depends_on: [P6-48, P7-06]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - API Key 范围、认证层拒绝 Key、“Key 撤销后提议作废”（P8-02）；修订描述中的来源标记（P8-03）；提议列表、详情、拒绝、撤回、核对、`expectedHead`（P8-04）；限额与文本检查（P8-05）；其它写工具（P8-06、P8-07）；Web 界面（P8-08、P8-09）
 - 修改 `access/Action.java` 或角色表
+
+## 执行记录
+- 日期：2026-12-18
+- 分支：feature/p8-01-mcp-proposal-poc
+- 测试：2026-12-18T20:40:42+08:00 通过（3 项）
+- 实际改动：新增 V15 change_proposal、proposal 模块、MCP propose_create_entities 与会话批准接口；McpProposalPocTest 覆盖 ADR-015 的 10 条 PoC 标准。
+- 偏差：生产代码（不含测试）约 1250 行，高于卡片预估的 400 行，未再拆卡。P7-06～P7-08 在 main 上已是 done，未改这三张卡。java-reviewer HIGH：认领后内核异常改为 markFailed/release，避免一直停在 EXECUTING。
+- 审查：security-reviewer, java-reviewer

@@ -57,6 +57,7 @@ webprotege-rebuild/
 | `integration` | webhook、邮件投递与消息发布等对外集成，消费 outbox | bus, access, revision, shared |
 | `watch` | 实体关注存储与匹配（BS-21）；登记关注变更邮件 | bus, access, shared, project, revision, ontology, integration |
 | `tag` | 项目标签目录与实体显式标签存储（BS-23）；criteria 只存不求值 | bus, access, shared |
+| `proposal` | MCP 变更提议的存储、批准与执行器接口（ADR-015） | bus, access, shared |
 | `web` | REST 控制器、OpenAPI、异常映射、安全配置（含 CORS） | 以上全部, ontology :: dto |
 
 - 依赖关系由 `ApplicationModules.of(WpApplication.class).verify()` 测试强制执行（P0-07）。

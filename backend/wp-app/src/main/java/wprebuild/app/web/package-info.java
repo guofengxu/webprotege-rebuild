@@ -16,6 +16,7 @@
             "projection",
             "integration",
             "watch",
-            "tag"
+            "tag",
+            "proposal"
         })
 package wprebuild.app.web;
