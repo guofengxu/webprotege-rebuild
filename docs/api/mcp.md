@@ -1,6 +1,6 @@
 # MCP endpoint
 
-wp-app exposes a read-only [Model Context Protocol](https://modelcontextprotocol.io/) server so AI agents can browse ontologies with the same permissions as the REST API.
+wp-app exposes a [Model Context Protocol](https://modelcontextprotocol.io/) server so AI agents can browse ontologies and propose writes. Write tools create a change proposal; they never apply the change themselves.
 
 ## Endpoint and authentication
 
@@ -57,14 +57,21 @@ Application failures use `isError: true` and a `{ "code", "message" }` body (for
 | `list_revisions` | Page project revisions (newest first) | `projectId`, optional `page` (default 0), optional `size` (default 20, max 200) | `GET /api/projects/{id}/revisions` (`listRevisions`) | `VIEW_CHANGES` |
 | `get_revision_diff` | Axiom changes in one revision | `projectId`, `revision`, optional `limit` (default 200, max 200) | `GET /api/projects/{id}/revisions/{rev}` (`getRevisionDiff`) | `VIEW_CHANGES` |
 | `list_entity_revisions` | Revisions that mention one entity | `projectId`, `iri`, optional `page` (default 0), optional `size` (default 50, max 200) | `GET /api/projects/{id}/entities/history` (`listEntityRevisions`) | `VIEW_CHANGES` |
+| `propose_create_entities` | Propose creating entities (not applied until a person approves) | `projectId`, `entityType`, `names` (1–50), optional `lang`, optional `parents`, optional `description` (≤ 500 characters) | `POST /api/projects/{id}/entities` (`createEntities`) after approval | `VIEW_PROJECT` to propose; the original `CREATE_*` action to approve |
 
 `kind` values: `class`, `object-property`, `data-property`, `annotation-property`.  
 `entityType` values: `class`, `object-property`, `data-property`, `annotation-property`, `named-individual`.  
 IRIs must be absolute.
 
+## Write proposals
+
+MCP write tools only create a **change proposal**. A person signed in to the Web app must call `POST /api/projects/{id}/proposals/{proposalId}/approve` before the original command runs. That approve endpoint rejects API keys (`403 API_KEY_NOT_ALLOWED`). MCP does not expose approve, reject, withdraw, or resolve tools.
+
+The `summary` returned with a proposal is generated on the server from the validated arguments (quoted names, truncated to 60 characters). Agent-supplied `description` is stored as plain text and is not used in the summary.
+
 ## Limits and usage tips
 
-- Tools are **read-only**. There are no MCP tools for create, edit, delete, or revert.
+- Read-only tools never write. Proposal tools (`propose_*`) create a pending proposal only; they do not apply the change.
 - Cap large results with pagination (`page` / `size`) or a smaller `limit` on search and diffs.
 - Expand hierarchies one level at a time with `get_hierarchy_children` instead of requesting deep trees.
 - Result size is capped by `wp.mcp.max-result-bytes`. Prefer smaller pages when `truncated` is `true`.

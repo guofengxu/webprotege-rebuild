@@ -52,6 +52,7 @@ class ModularityTest {
                     new ModuleDeclaration(
                             false, "bus", "access", "shared", "project", "revision", "ontology", "integration")),
             Map.entry("tag", new ModuleDeclaration(false, "bus", "access", "shared")),
+            Map.entry("proposal", new ModuleDeclaration(false, "bus", "access", "shared")),
             Map.entry(
                     "web",
                     new ModuleDeclaration(
@@ -71,7 +72,8 @@ class ModularityTest {
                             "projection",
                             "integration",
                             "watch",
-                            "tag")));
+                            "tag",
+                            "proposal")));
 
     private static final ApplicationModules MODULES = ApplicationModules.of(WpApplication.class);
 

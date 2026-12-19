@@ -42,6 +42,11 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
         return header != null && !header.isBlank();
     }
 
+    /** True when the current authentication was established from {@code X-API-Key}. */
+    public static boolean isApiKeyAuthentication(Authentication authentication) {
+        return authentication instanceof ApiKeyAuthentication;
+    }
+
     /**
      * SSE resumes on an async dispatch. The key is not stored in the session, so the dispatch has to authenticate
      * the header again or {@code AuthorizationFilter} treats the caller as anonymous.

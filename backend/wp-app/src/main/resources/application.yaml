@@ -32,3 +32,5 @@ wp:
     allowed-origins: []
   mcp:
     max-result-bytes: 262144
+    proposals:
+      ttl: 24h
