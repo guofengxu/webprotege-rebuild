@@ -372,6 +372,85 @@ public class JdbcChangeProposalRepository implements ChangeProposalRepository {
                 == 1;
     }
 
+    @Override
+    public long countCreatedSince(UserId proposerId, Duration window) {
+        Objects.requireNonNull(proposerId, "proposer id");
+        Objects.requireNonNull(window, "window");
+        if (window.isNegative() || window.isZero()) {
+            throw new IllegalArgumentException("window must be positive");
+        }
+        return jdbc.sql("""
+                        select count(*)
+                        from change_proposal
+                        where proposer_id = ? and created_at > now() - (? * interval '1 millisecond')
+                        """)
+                .param(proposerId.value())
+                .param(window.toMillis())
+                .query(Long.class)
+                .single();
+    }
+
+    @Override
+    public long countPendingUnexpired(UserId proposerId, ProjectId projectId) {
+        Objects.requireNonNull(proposerId, "proposer id");
+        Objects.requireNonNull(projectId, "project id");
+        return jdbc.sql("""
+                        select count(*)
+                        from change_proposal
+                        where proposer_id = ? and project_id = ?
+                          and status = 'PENDING' and expires_at > now()
+                        """)
+                .param(proposerId.value())
+                .param(projectId.value())
+                .query(Long.class)
+                .single();
+    }
+
+    @Override
+    public List<ChangeProposal> listOwnKey(
+            ProjectId projectId, UserId proposerId, UUID apiKeyId, ProposalState state, int limit) {
+        Objects.requireNonNull(projectId, "project id");
+        Objects.requireNonNull(proposerId, "proposer id");
+        Objects.requireNonNull(apiKeyId, "api key id");
+        if (limit < 1) {
+            throw new IllegalArgumentException("limit must be at least 1");
+        }
+        String stateName = state == null ? null : state.name();
+        return jdbc.sql("""
+                        select * from (""" + SELECT_COLUMNS + """
+                        where project_id = ? and proposer_id = ? and api_key_id = ?) listed
+                        where ?::text is null or listed.state = ?
+                        order by created_at desc, proposal_id desc
+                        limit ?
+                        """)
+                .param(timeoutMillis())
+                .param(projectId.value())
+                .param(proposerId.value())
+                .param(apiKeyId)
+                .param(stateName)
+                .param(stateName)
+                .param(limit)
+                .query(this::mapRow)
+                .list();
+    }
+
+    @Override
+    public Optional<ChangeProposal> findOwnKey(ProjectId projectId, UUID proposalId, UserId proposerId, UUID apiKeyId) {
+        Objects.requireNonNull(projectId, "project id");
+        Objects.requireNonNull(proposalId, "proposal id");
+        Objects.requireNonNull(proposerId, "proposer id");
+        Objects.requireNonNull(apiKeyId, "api key id");
+        return jdbc.sql(SELECT_COLUMNS
+                        + " where project_id = ? and proposal_id = ? and proposer_id = ? and api_key_id = ?")
+                .param(timeoutMillis())
+                .param(projectId.value())
+                .param(proposalId)
+                .param(proposerId.value())
+                .param(apiKeyId)
+                .query(this::mapRow)
+                .optional();
+    }
+
     private long timeoutMillis() {
         return properties.executingTimeout().toMillis();
     }

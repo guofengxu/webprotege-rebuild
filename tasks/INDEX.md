@@ -2,11 +2,11 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 239 张卡：完成 209，进行中 0，阻塞 0，挂起 2，取消 1，待办 27。
+共 239 张卡：完成 210，进行中 0，阻塞 0，挂起 2，取消 1，待办 26。
 
 ## 现在可以开工的卡（按本地文件计算）
 
-- [P8-05](P8/P8-05-proposal-limits.md) 提议限额与文本检查：按提议人限速、待处理上限、参数大小、不可见字符拒绝、/mcp 请求体上限，MCP 只读提议工具
+- [P8-06](P8/P8-06-propose-frame-tool.md) MCP 写工具 propose_update_entity_frame：五种实体 Frame 的修改提议（from / to 乐观并发）与字段差异摘要
 - [P8-08](P8/P8-08-web-proposals-list.md) Web 端：项目工具栏的待批准提议按钮与抽屉列表（徽标计数、30 秒轮询、Key 已撤销标记、基于修订与当前修订）
 - [P8-10](P8/P8-10-web-api-key-scope.md) Web 端：个人设置中创建 API Key 时选择范围（READ / PROPOSE / FULL，默认 READ），列表显示范围
 - [P9-01](P9/P9-01-projection-constraint-rows.md) 编辑器投影：从 TBox 抽出基数限制、函数属性与枚举成员（纯计算，不写库）
@@ -270,8 +270,8 @@
 | [P8-02](P8/P8-02-api-key-scopes.md) | API Key 范围（V16）：READ / PROPOSE / FULL，认证层拒绝 Key 访问提议操作接口，提议记录所用 Key，Key 撤销后提议作废 | wp-app/access | app-security | M | 完成 | P8-01 |
 | [P8-03](P8/P8-03-command-origin-audit.md) | 命令来源 CommandOrigin 经命令总线显式传递，ProjectHandle 统一为修订描述追加 MCP 提议标记 | wp-app/bus | app-service | S | 完成 | P8-02 |
 | [P8-04](P8/P8-04-proposal-lifecycle.md) | 提议生命周期：列表与详情（读出 EXPIRED / UNKNOWN）、拒绝、撤回、核对 UNKNOWN，批准携带 expectedHead | wp-app/proposal | app-service | M | 完成 | P8-03 |
-| [P8-05](P8/P8-05-proposal-limits.md) | 提议限额与文本检查：按提议人限速、待处理上限、参数大小、不可见字符拒绝、/mcp 请求体上限，MCP 只读提议工具 | wp-app/proposal | app-service | M | 待办（可开工） | P8-04 |
-| [P8-06](P8/P8-06-propose-frame-tool.md) | MCP 写工具 propose_update_entity_frame：五种实体 Frame 的修改提议（from / to 乐观并发）与字段差异摘要 | wp-app/web | app-service | M | 待办 | P8-05 |
+| [P8-05](P8/P8-05-proposal-limits.md) | 提议限额与文本检查：按提议人限速、待处理上限、参数大小、不可见字符拒绝、/mcp 请求体上限，MCP 只读提议工具 | wp-app/proposal | app-service | M | 完成 | P8-04 |
+| [P8-06](P8/P8-06-propose-frame-tool.md) | MCP 写工具 propose_update_entity_frame：五种实体 Frame 的修改提议（from / to 乐观并发）与字段差异摘要 | wp-app/web | app-service | M | 待办（可开工） | P8-05 |
 | [P8-07](P8/P8-07-propose-delete-tool.md) | MCP 写工具 propose_delete_entities：删除实体提议（≤ 100 个 IRI，摘要列出实体显示名与类型） | wp-app/web | app-service | M | 待办 | P8-06 |
 | [P8-08](P8/P8-08-web-proposals-list.md) | Web 端：项目工具栏的待批准提议按钮与抽屉列表（徽标计数、30 秒轮询、Key 已撤销标记、基于修订与当前修订） | wp-web | web | M | 待办（可开工） | P8-04、P7-08 |
 | [P8-09](P8/P8-09-web-proposal-actions.md) | Web 端：提议详情（参数预览、折叠的代理说明）与批准、拒绝、撤回、核对操作及错误提示 | wp-web | web | M | 待办 | P8-08 |

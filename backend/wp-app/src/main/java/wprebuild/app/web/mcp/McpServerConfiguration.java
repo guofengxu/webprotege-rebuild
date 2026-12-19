@@ -6,12 +6,15 @@ import io.modelcontextprotocol.server.McpStatelessSyncServer;
 import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransport;
 import java.util.Objects;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.web.servlet.ServletRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import tools.jackson.databind.json.JsonMapper;
 import wprebuild.app.AppInfo;
 import wprebuild.app.bus.CommandBus;
+import wprebuild.app.proposal.ProposalProperties;
 
 /**
  * Registers a synchronous, stateless MCP Streamable HTTP endpoint at {@code /mcp}. Authentication is
@@ -54,8 +57,9 @@ public class McpServerConfiguration {
     }
 
     @Bean
-    ProposalTools proposalTools(CommandBus bus, JsonMapper json, McpResultLimits limits) {
-        return new ProposalTools(bus, json, limits);
+    ProposalTools proposalTools(
+            CommandBus bus, JsonMapper json, McpResultLimits limits, ProposalProperties properties) {
+        return new ProposalTools(bus, json, limits, properties);
     }
 
     @Bean(destroyMethod = "closeGracefully")
@@ -77,8 +81,20 @@ public class McpServerConfiguration {
         for (HistoryTools.ToolBinding binding : history.bindings()) {
             builder.toolCall(binding.definition(), binding.handler());
         }
-        builder.toolCall(proposals.definition(), proposals::call);
+        for (ProposalTools.ToolBinding binding : proposals.bindings()) {
+            builder.toolCall(binding.definition(), binding.handler());
+        }
         return builder.build();
+    }
+
+    @Bean
+    FilterRegistrationBean<McpRequestSizeFilter> mcpRequestSizeFilter(McpProperties properties) {
+        FilterRegistrationBean<McpRequestSizeFilter> registration =
+                new FilterRegistrationBean<>(new McpRequestSizeFilter(properties));
+        registration.addUrlPatterns("/mcp", "/mcp/*");
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        registration.setName("mcpRequestSizeFilter");
+        return registration;
     }
 
     @Bean
