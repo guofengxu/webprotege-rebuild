@@ -39,6 +39,7 @@ public class JdbcChangeProposalRepository implements ChangeProposalRepository {
             UUID proposalId,
             ProjectId projectId,
             UserId proposerId,
+            UUID apiKeyId,
             String tool,
             JsonNode arguments,
             String summary,
@@ -58,16 +59,17 @@ public class JdbcChangeProposalRepository implements ChangeProposalRepository {
         }
         jdbc.sql("""
                         insert into change_proposal (
-                            proposal_id, project_id, proposer_id, tool, arguments, summary, description,
+                            proposal_id, project_id, proposer_id, api_key_id, tool, arguments, summary, description,
                             base_revision, status, expires_at
                         ) values (
-                            ?, ?, ?, ?, cast(? as jsonb), ?, ?, ?, 'PENDING',
+                            ?, ?, ?, ?, ?, cast(? as jsonb), ?, ?, ?, 'PENDING',
                             now() + (? * interval '1 millisecond')
                         )
                         """)
                 .param(proposalId)
                 .param(projectId.value())
                 .param(proposerId.value())
+                .param(apiKeyId)
                 .param(tool)
                 .param(write(arguments))
                 .param(summary)
@@ -163,6 +165,29 @@ public class JdbcChangeProposalRepository implements ChangeProposalRepository {
                         where project_id = ? and proposal_id = ? and status = 'EXECUTING'
                         """)
                         .param(code)
+                        .param(decidedBy.value())
+                        .param(projectId.value())
+                        .param(proposalId)
+                        .update()
+                == 1;
+    }
+
+    @Override
+    public boolean rejectIfPending(ProjectId projectId, UUID proposalId, String failureCode, UserId decidedBy) {
+        Objects.requireNonNull(projectId, "project id");
+        Objects.requireNonNull(proposalId, "proposal id");
+        Objects.requireNonNull(failureCode, "failure code");
+        Objects.requireNonNull(decidedBy, "decided by");
+        if (failureCode.isBlank()) {
+            throw new IllegalArgumentException("failure code must not be blank");
+        }
+        return jdbc.sql("""
+                        update change_proposal
+                        set status = 'REJECTED', failure_code = ?, rev_no = null,
+                            decided_by = ?, decided_at = now()
+                        where project_id = ? and proposal_id = ? and status = 'PENDING'
+                        """)
+                        .param(failureCode)
                         .param(decidedBy.value())
                         .param(projectId.value())
                         .param(proposalId)

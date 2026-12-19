@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-security
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P8-01]
 ---
 
@@ -73,12 +73,20 @@ depends_on: [P8-01]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - Web 端的范围选择界面（P8-10）
 - 修改已有 Key 的范围；按用户或按项目的范围；移动端访问令牌的范围
 - 提议列表与详情中显示 Key 名称、Key 是否已撤销（P8-04）；拒绝、撤回、核对接口本身（P8-04）
+
+## 执行记录
+- 日期：2026-12-19
+- 分支：feature/p8-02-api-key-scopes
+- 测试：2026-12-19T14:39:36+08:00 通过（3 项）
+- 实际改动：Flyway V16 为 API Key 增加 READ/PROPOSE/FULL；认证层拒绝 Key 访问提议操作与非 FULL 的 REST 写；提议记录 api_key_id，Key 撤销后待处理提议置为 REJECTED/KEY_REVOKED。
+- 偏差：无
+- 审查：security-reviewer, java-reviewer

@@ -2,10 +2,14 @@ package wprebuild.app.web.mcp;
 
 import io.modelcontextprotocol.common.McpTransportContext;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import wprebuild.app.access.ApiKeyScope;
+import wprebuild.app.web.security.ApiKeyAuthenticationFilter;
 import wprebuild.kernel.id.UserId;
 
 /**
@@ -15,6 +19,10 @@ import wprebuild.kernel.id.UserId;
 public final class McpUserContext {
 
     static final String USER_ID_KEY = "wp.userId";
+
+    static final String KEY_ID_KEY = "wp.keyId";
+
+    static final String SCOPE_KEY = "wp.scope";
 
     private McpUserContext() {}
 
@@ -28,7 +36,11 @@ public final class McpUserContext {
         if (principal == null || principal.isBlank()) {
             throw new IllegalStateException("MCP authentication has no user id");
         }
-        return McpTransportContext.create(Map.of(USER_ID_KEY, new UserId(principal)));
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put(USER_ID_KEY, new UserId(principal));
+        ApiKeyAuthenticationFilter.keyId(authentication).ifPresent(keyId -> values.put(KEY_ID_KEY, keyId));
+        ApiKeyAuthenticationFilter.scope(authentication).ifPresent(scope -> values.put(SCOPE_KEY, scope));
+        return McpTransportContext.create(values);
     }
 
     static UserId requireUser(McpTransportContext context) {
@@ -38,5 +50,23 @@ public final class McpUserContext {
             return userId;
         }
         throw new IllegalStateException("MCP transport context has no user id");
+    }
+
+    static UUID requireKeyId(McpTransportContext context) {
+        Objects.requireNonNull(context, "transport context");
+        Object value = context.get(KEY_ID_KEY);
+        if (value instanceof UUID keyId) {
+            return keyId;
+        }
+        throw new IllegalStateException("MCP transport context has no API key id");
+    }
+
+    static ApiKeyScope requireScope(McpTransportContext context) {
+        Objects.requireNonNull(context, "transport context");
+        Object value = context.get(SCOPE_KEY);
+        if (value instanceof ApiKeyScope scope) {
+            return scope;
+        }
+        throw new IllegalStateException("MCP transport context has no API key scope");
     }
 }

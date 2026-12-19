@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import wprebuild.app.access.ApiKeyInfo;
+import wprebuild.app.access.ApiKeyScope;
 import wprebuild.app.access.ApiKeyService;
 import wprebuild.app.access.IssuedKey;
 import wprebuild.app.access.UnknownApiKeyException;
@@ -55,7 +56,10 @@ public class ApiKeyController {
             return ApiProblems.of(ApiProblems.authenticationRequired());
         }
         try {
-            IssuedKey issued = apiKeys.issue(user, body == null ? null : body.name());
+            IssuedKey issued = apiKeys.issue(
+                    user,
+                    body == null ? null : body.name(),
+                    body == null || body.scope() == null ? ApiKeyScope.FULL : body.scope());
             return ResponseEntity.created(URI.create("/api/me/api-keys/" + issued.keyId()))
                     .cacheControl(CacheControl.noStore())
                     .body(IssuedApiKeyResponse.from(issued));
@@ -111,5 +115,5 @@ public class ApiKeyController {
         }
     }
 
-    public record CreateApiKeyRequest(String name) {}
+    public record CreateApiKeyRequest(String name, ApiKeyScope scope) {}
 }

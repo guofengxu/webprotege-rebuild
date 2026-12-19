@@ -145,6 +145,10 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "scope" : {
+            "enum" : [ "READ", "PROPOSE", "FULL" ],
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -443,6 +447,10 @@
       "CreateApiKeyRequest" : {
         "properties" : {
           "name" : {
+            "type" : "string"
+          },
+          "scope" : {
+            "enum" : [ "READ", "PROPOSE", "FULL" ],
             "type" : "string"
           }
         },
@@ -1153,6 +1161,10 @@
             "type" : "string"
           },
           "name" : {
+            "type" : "string"
+          },
+          "scope" : {
+            "enum" : [ "READ", "PROPOSE", "FULL" ],
             "type" : "string"
           }
         },
@@ -9726,7 +9738,7 @@
                 }
               }
             },
-            "description" : "Access denied"
+            "description" : "API key not allowed (code API_KEY_NOT_ALLOWED), or the caller lacks the original command's permission"
           },
           "404" : {
             "content" : {
@@ -9736,7 +9748,7 @@
                 }
               }
             },
-            "description" : "Not found"
+            "description" : "Proposal not found in this project"
           },
           "409" : {
             "content" : {
@@ -9746,7 +9758,7 @@
                 }
               }
             },
-            "description" : "Conflict"
+            "description" : "Proposal is not pending, has expired, or the proposing API key was revoked (code PROPOSAL_KEY_REVOKED)"
           }
         },
         "summary" : "Approve a change proposal",

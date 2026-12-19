@@ -20,6 +20,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
+import wprebuild.app.access.ApiKeyScope;
 import wprebuild.app.bus.CommandBus;
 import wprebuild.app.ontology.CreateEntities;
 import wprebuild.app.ontology.EntityActions;
@@ -32,6 +33,7 @@ import wprebuild.app.proposal.ChangeProposal;
 import wprebuild.app.proposal.CreateChangeProposal;
 import wprebuild.app.revision.RevisionPage;
 import wprebuild.app.web.proposal.CreateEntitiesExecutor;
+import wprebuild.app.web.security.ApiKeyCapabilityFilter;
 import wprebuild.kernel.id.ProjectId;
 import wprebuild.kernel.id.UserId;
 
@@ -99,7 +101,13 @@ public final class ProposalTools {
 
     CallToolResult call(McpTransportContext context, CallToolRequest request) {
         try {
+            ApiKeyScope scope = McpUserContext.requireScope(context);
+            if (!scope.allowsProposals()) {
+                return McpToolErrors.coded(
+                        ApiKeyCapabilityFilter.API_KEY_SCOPE, "API key scope does not allow proposing changes", json);
+            }
             UserId user = McpUserContext.requireUser(context);
+            UUID keyId = McpUserContext.requireKeyId(context);
             Map<String, Object> arguments = request.arguments() == null ? Map.of() : request.arguments();
             ProjectId projectId = ProjectId.of(requireText(arguments.get("projectId"), "projectId"));
             List<String> names = parseNames(arguments.get("names"));
@@ -114,7 +122,7 @@ public final class ProposalTools {
             ChangeProposal stored = bus.execute(
                     user,
                     new CreateChangeProposal(
-                            projectId, PROPOSE_CREATE_ENTITIES, canonical, summary, description, head));
+                            projectId, PROPOSE_CREATE_ENTITIES, canonical, summary, description, head, keyId));
             return limits.encode(
                     new ProposedChange(
                             stored.proposalId(), stored.status().name(), stored.expiresAt(), stored.summary()),

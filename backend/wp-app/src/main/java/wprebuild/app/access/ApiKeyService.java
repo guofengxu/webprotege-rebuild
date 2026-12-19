@@ -3,8 +3,10 @@ package wprebuild.app.access;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,7 +39,13 @@ public class ApiKeyService {
 
     @Transactional
     public IssuedKey issue(UserId userId, String name) {
+        return issue(userId, name, ApiKeyScope.FULL);
+    }
+
+    @Transactional
+    public IssuedKey issue(UserId userId, String name, ApiKeyScope scope) {
         Objects.requireNonNull(userId, "user id");
+        Objects.requireNonNull(scope, "scope");
         String normalized = normalizeName(name);
         if (users.findById(userId).isEmpty()) {
             throw new IllegalArgumentException("unknown user: " + userId.value());
@@ -47,15 +55,23 @@ public class ApiKeyService {
         String plaintext = ApiKeyTokens.encode(randomBytes);
         Arrays.fill(randomBytes, (byte) 0);
         UUID keyId = UUID.randomUUID();
-        var createdAt = keys.insert(keyId, userId, normalized, ApiKeyTokens.sha256(plaintext));
-        log.info("issued api key {} for {}", keyId, userId.value());
-        return new IssuedKey(keyId, normalized, plaintext, createdAt);
+        var createdAt = keys.insert(keyId, userId, normalized, ApiKeyTokens.sha256(plaintext), scope);
+        log.info("issued api key {} for {} scope {}", keyId, userId.value(), scope);
+        return new IssuedKey(keyId, normalized, scope, plaintext, createdAt);
     }
 
     /** Looks the key up by SHA-256 and, on a hit, sets {@code last_used_at}. */
     @Transactional
-    public Optional<UserId> authenticate(String plaintext) {
+    public Optional<AuthenticatedKey> authenticate(String plaintext) {
         return ApiKeyTokens.digestIfWellFormed(plaintext).flatMap(keys::authenticate);
+    }
+
+    /**
+     * Names of keys that still exist. Does not filter by owner and does not return digests.
+     * Used to decide whether a proposing key has been revoked.
+     */
+    public Map<UUID, String> existingKeyNames(Set<UUID> keyIds) {
+        return keys.namesById(Objects.requireNonNull(keyIds, "key ids"));
     }
 
     public List<ApiKeyInfo> list(UserId userId) {

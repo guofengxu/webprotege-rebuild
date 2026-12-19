@@ -75,10 +75,12 @@ class ChangeProposalRepositoryTest {
         arguments.put("entityType", "CLASS");
         arguments.putArray("names").add("Box");
         UUID id = UUID.randomUUID();
+        UUID apiKeyId = UUID.randomUUID();
         ChangeProposal stored = proposals.insert(
                 id,
                 projectId,
                 proposer,
+                apiKeyId,
                 "propose_create_entities",
                 arguments,
                 "创建 1 个类：「Box」",
@@ -88,7 +90,7 @@ class ChangeProposalRepositoryTest {
         ChangeProposal loaded = proposals.find(projectId, id).orElseThrow();
         assertThat(loaded.proposalId()).isEqualTo(id);
         assertThat(loaded.status()).isEqualTo(ProposalStatus.PENDING);
-        assertThat(loaded.apiKeyId()).isNull();
+        assertThat(loaded.apiKeyId()).isEqualTo(apiKeyId);
         assertThat(loaded.claimedAt()).isNull();
         assertThat(loaded.description()).isEqualTo("note");
         assertThat(loaded.baseRevision()).isZero();
@@ -175,6 +177,7 @@ class ChangeProposalRepositoryTest {
                 UUID.randomUUID(),
                 projectId,
                 proposer,
+                UUID.randomUUID(),
                 "propose_create_entities",
                 arguments,
                 "summary",

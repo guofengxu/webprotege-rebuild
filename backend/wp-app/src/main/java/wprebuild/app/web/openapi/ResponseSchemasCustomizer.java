@@ -177,6 +177,12 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer, Order
         setSchema(api, "approveChangeProposal", "403", PROBLEM, ref("ProblemDetail"));
         setSchema(api, "approveChangeProposal", "404", PROBLEM, ref("ProblemDetail"));
         setSchema(api, "approveChangeProposal", "409", PROBLEM, ref("ProblemDetail"));
+        response(api, "approveChangeProposal", "403")
+                .setDescription(
+                        "API key not allowed (code API_KEY_NOT_ALLOWED), or the caller lacks the original command's permission");
+        response(api, "approveChangeProposal", "409")
+                .setDescription(
+                        "Proposal is not pending, has expired, or the proposing API key was revoked (code PROPOSAL_KEY_REVOKED)");
     }
 
     private static void documentManchester(OpenAPI api, Components components) {

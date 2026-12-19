@@ -414,7 +414,7 @@ class McpProposalPocTest {
     }
 
     private String issueApiKey(Api api, String name) {
-        JsonNode issued = api.json(HttpMethod.POST, "/api/me/api-keys", 201, Map.of("name", name));
+        JsonNode issued = api.json(HttpMethod.POST, "/api/me/api-keys", 201, Map.of("name", name, "scope", "PROPOSE"));
         String key = issued.path("apiKey").asString();
         assertThat(key).isNotBlank();
         return key;
