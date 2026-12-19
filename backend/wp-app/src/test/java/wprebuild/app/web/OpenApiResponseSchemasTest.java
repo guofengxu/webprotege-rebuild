@@ -117,7 +117,9 @@ class OpenApiResponseSchemasTest {
             // P7-06 Manchester Frame save. Callers: Surefire OpenApiResponseSchemasTest via
             // tasks/P7/P7-06-manchester-frame-save-api.md line 53. Existing file; no data files.
             new Success("updateManchesterFrame", "200", JSON),
-            new Success("approveChangeProposal", "200", JSON));
+            new Success("approveChangeProposal", "200", JSON),
+            new Success("listChangeProposals", "200", JSON),
+            new Success("getChangeProposal", "200", JSON));
 
     private final MockMvc mockMvc;
 
@@ -336,7 +338,54 @@ class OpenApiResponseSchemasTest {
         assertThat(approve.path("responses").path("403").path("description").asString())
                 .contains("API_KEY_NOT_ALLOWED");
         assertThat(approve.path("responses").path("409").path("description").asString())
-                .contains("PROPOSAL_KEY_REVOKED");
+                .contains("PROPOSAL_KEY_REVOKED")
+                .contains("PROPOSAL_VIEW_STALE");
+        assertThat(texts(schema(spec, "ChangeProposalPage").path("required")))
+                .contains("proposals", "page", "size", "total");
+        assertThat(texts(schema(spec, "ChangeProposalItem").path("required")))
+                .contains(
+                        "proposalId",
+                        "tool",
+                        "summary",
+                        "state",
+                        "proposerId",
+                        "baseRevision",
+                        "createdAt",
+                        "expiresAt",
+                        "keyRevoked");
+        assertThat(texts(schema(spec, "ChangeProposalItem")
+                        .path("properties")
+                        .path("state")
+                        .path("enum")))
+                .containsExactly("PENDING", "EXECUTING", "APPLIED", "FAILED", "REJECTED", "EXPIRED", "UNKNOWN");
+        assertThat(texts(schema(spec, "ChangeProposalDetail").path("required"))).contains("arguments", "description");
+        assertThat(texts(schema(spec, "ApproveProposalRequest").path("required")))
+                .contains("expectedHead");
+        assertThat(texts(schema(spec, "ResolveProposalRequest")
+                        .path("properties")
+                        .path("outcome")
+                        .path("enum")))
+                .containsExactly("APPLIED", "ABANDONED");
+        JsonNode list = operation(spec, "listChangeProposals");
+        assertThat(list.path("responses")
+                        .path("200")
+                        .path("content")
+                        .path("application/json")
+                        .path("schema")
+                        .path("$ref")
+                        .asString())
+                .contains("ChangeProposalPage");
+        JsonNode reject = operation(spec, "rejectChangeProposal");
+        assertThat(reject.path("responses").path("403").path("description").asString())
+                .contains("API_KEY_NOT_ALLOWED");
+        assertThat(reject.path("responses")
+                        .path("409")
+                        .path("content")
+                        .path("application/problem+json")
+                        .path("schema")
+                        .path("$ref")
+                        .asString())
+                .contains("ProblemDetail");
         assertThat(approve.path("responses")
                         .path("403")
                         .path("content")

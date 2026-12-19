@@ -104,7 +104,10 @@ class ProposalKeyRevocationTest {
         Issued issued = issueProposeKey(fx.viewer, "still-valid");
         UUID proposalId = propose(issued.plaintext(), fx.projectId, List.of("Kept"));
         JsonNode approved = fx.editor.json(
-                HttpMethod.POST, "/api/projects/" + fx.projectId + "/proposals/" + proposalId + "/approve", 200, null);
+                HttpMethod.POST,
+                "/api/projects/" + fx.projectId + "/proposals/" + proposalId + "/approve",
+                200,
+                Map.of("expectedHead", headBefore));
         assertThat(approved.path("status").asString()).isEqualTo("APPLIED");
         assertThat(approved.path("revision").asLong()).isEqualTo(headBefore + 1);
         ChangeProposalRow row = load(proposalId);
@@ -115,7 +118,10 @@ class ProposalKeyRevocationTest {
 
     private void assertKeyRevoked(Fixture fx, UUID proposalId, long headBefore) {
         HttpExchange denied = fx.editor.exchange(
-                HttpMethod.POST, "/api/projects/" + fx.projectId + "/proposals/" + proposalId + "/approve", null, null);
+                HttpMethod.POST,
+                "/api/projects/" + fx.projectId + "/proposals/" + proposalId + "/approve",
+                MediaType.APPLICATION_JSON,
+                Map.of("expectedHead", headBefore));
         assertThat(denied.status()).isEqualTo(409);
         assertThat(json.readTree(denied.body()).path("code").asString()).isEqualTo("PROPOSAL_KEY_REVOKED");
         ChangeProposalRow row = load(proposalId);

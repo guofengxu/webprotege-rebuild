@@ -65,9 +65,16 @@ IRIs must be absolute.
 
 ## Write proposals
 
-MCP write tools only create a **change proposal**. A person signed in to the Web app must call `POST /api/projects/{id}/proposals/{proposalId}/approve` before the original command runs. That approve endpoint rejects API keys (`403 API_KEY_NOT_ALLOWED`). MCP does not expose approve, reject, withdraw, or resolve tools.
+MCP write tools only create a **change proposal**. A person signed in to the Web app must call `POST /api/projects/{id}/proposals/{proposalId}/approve` before the original command runs. That approve endpoint rejects API keys (`403 API_KEY_NOT_ALLOWED`) and requires `{expectedHead}` (the head the approver is looking at). MCP does not expose approve, reject, withdraw, or resolve tools.
 
 The `summary` returned with a proposal is generated on the server from the validated arguments (quoted names, truncated to 60 characters). Agent-supplied `description` is stored as plain text and is not used in the summary.
+
+Stored status is `PENDING` / `EXECUTING` / `APPLIED` / `FAILED` / `REJECTED`. Reads add two computed states (database `now()`, never written back):
+
+- **EXPIRED** — still `PENDING` in the table, but `expires_at` has passed. It cannot be approved or rejected. The proposer may still withdraw it.
+- **UNKNOWN** — still `EXECUTING`, but `claimed_at` is older than `wp.mcp.proposals.executing-timeout` (default 15 minutes). A member with `EDIT_ONTOLOGY` can resolve it as `APPLIED` (with a revision number) or `ABANDONED` after checking history.
+
+A member with `EDIT_ONTOLOGY` can **reject** a pending, unexpired proposal. The proposer can **withdraw** their own pending proposal (even if they only have `CAN_VIEW`); that stores `REJECTED` with `failure_code = WITHDRAWN`.
 
 ## Limits and usage tips
 
@@ -88,7 +95,7 @@ Each API key has a **scope** chosen when it is created (`POST /api/me/api-keys`)
 
 Create keys for agents with **`PROPOSE`**. Keys created without `scope`, and keys that existed before this change, are `FULL`: they can still call REST write endpoints directly and skip the human-approval step. Replace those agent keys with `PROPOSE` keys.
 
-Any API key is rejected on proposal action endpoints (`POST /api/projects/{id}/proposals/{proposalId}/approve` and later reject / withdraw / resolve) with `403 API_KEY_NOT_ALLOWED`, including `FULL`.
+Any API key is rejected on proposal action endpoints (`POST /api/projects/{id}/proposals/{proposalId}/approve`, `.../reject`, `.../withdraw`, `.../resolve`) with `403 API_KEY_NOT_ALLOWED`, including `FULL`.
 
 Revoking a key (including when the owning user is deleted) voids its pending proposals: approving them returns `409 PROPOSAL_KEY_REVOKED` and stores `REJECTED` / `KEY_REVOKED`.
 

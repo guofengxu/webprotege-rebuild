@@ -19,6 +19,7 @@ public record ChangeProposal(
         String description,
         long baseRevision,
         ProposalStatus status,
+        ProposalState state,
         Instant createdAt,
         Instant expiresAt,
         Instant claimedAt,
@@ -36,6 +37,7 @@ public record ChangeProposal(
         Objects.requireNonNull(summary, "summary");
         Objects.requireNonNull(description, "description");
         Objects.requireNonNull(status, "status");
+        Objects.requireNonNull(state, "state");
         Objects.requireNonNull(createdAt, "created at");
         Objects.requireNonNull(expiresAt, "expires at");
         if (tool.isBlank()) {
