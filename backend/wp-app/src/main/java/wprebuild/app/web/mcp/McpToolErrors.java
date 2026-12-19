@@ -6,6 +6,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.json.JsonMapper;
+import wprebuild.app.proposal.ProposalRateLimitedException;
 import wprebuild.app.shared.ConflictException;
 import wprebuild.app.shared.NotFoundException;
 import wprebuild.app.shared.PermissionDeniedException;
@@ -29,6 +30,9 @@ public final class McpToolErrors {
         }
         if (failure instanceof ConflictException conflict) {
             return coded(conflict.code(), conflict.getMessage(), json);
+        }
+        if (failure instanceof ProposalRateLimitedException limited) {
+            return coded(limited.code(), limited.getMessage(), json);
         }
         if (failure instanceof IllegalArgumentException invalid) {
             String message = invalid.getMessage();

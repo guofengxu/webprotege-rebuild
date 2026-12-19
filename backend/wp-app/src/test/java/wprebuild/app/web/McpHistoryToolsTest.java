@@ -67,7 +67,9 @@ class McpHistoryToolsTest {
             "list_revisions",
             "get_revision_diff",
             "list_entity_revisions",
-            "propose_create_entities");
+            "propose_create_entities",
+            "list_change_proposals",
+            "get_change_proposal");
 
     @Nested
     @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)

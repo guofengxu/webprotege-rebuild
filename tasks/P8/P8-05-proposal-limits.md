@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [security]
-status: todo
+status: done
 depends_on: [P8-04]
 ---
 
@@ -62,12 +62,20 @@ depends_on: [P8-04]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 按用户限制 Key 数量；按项目合计的待处理上限；Unicode NFC 规范化
 - `/api/**` 的请求体大小限制
 - 其它写工具（P8-06、P8-07）
+
+## 执行记录
+- 日期：2026-12-19
+- 分支：feature/p8-05-proposal-limits
+- 测试：2026-12-19T21:34:49+08:00 通过（3 项）
+- 实际改动：按提议人限速、待处理上限、参数字节与不可见字符检查写入前拒绝；/mcp 超大请求体在认证前 413；MCP 增加 list_change_proposals 与 get_change_proposal，仅返回当前用户当前 Key 的提议。
+- 偏差：更新 McpHistoryToolsTest 的 EXPECTED_TOOLS，使其与 mcp.md 及 tools/list 中新增的两个只读工具一致。
+- 审查：java-reviewer, code-reviewer, security-reviewer

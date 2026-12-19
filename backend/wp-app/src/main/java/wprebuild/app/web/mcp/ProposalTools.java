@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import org.semanticweb.owlapi.model.EntityType;
 import org.semanticweb.owlapi.model.IRI;
 import tools.jackson.databind.JsonNode;
@@ -31,6 +32,12 @@ import wprebuild.app.ontology.GetObjectPropertyFrame;
 import wprebuild.app.ontology.ListRevisions;
 import wprebuild.app.proposal.ChangeProposal;
 import wprebuild.app.proposal.CreateChangeProposal;
+import wprebuild.app.proposal.GetOwnKeyProposal;
+import wprebuild.app.proposal.ListOwnKeyProposals;
+import wprebuild.app.proposal.OwnKeyProposal;
+import wprebuild.app.proposal.ProposalProperties;
+import wprebuild.app.proposal.ProposalState;
+import wprebuild.app.proposal.ProposalTextPolicy;
 import wprebuild.app.revision.RevisionPage;
 import wprebuild.app.web.proposal.CreateEntitiesExecutor;
 import wprebuild.app.web.security.ApiKeyCapabilityFilter;
@@ -42,6 +49,10 @@ public final class ProposalTools {
 
     static final String PROPOSE_CREATE_ENTITIES = CreateEntitiesExecutor.TOOL;
 
+    static final String LIST_CHANGE_PROPOSALS = "list_change_proposals";
+
+    static final String GET_CHANGE_PROPOSAL = "get_change_proposal";
+
     static final int MAX_NAMES = 50;
 
     static final int MAX_DESCRIPTION = 500;
@@ -51,11 +62,20 @@ public final class ProposalTools {
     private final CommandBus bus;
     private final JsonMapper json;
     private final McpResultLimits limits;
+    private final ProposalProperties properties;
 
-    ProposalTools(CommandBus bus, JsonMapper json, McpResultLimits limits) {
+    ProposalTools(CommandBus bus, JsonMapper json, McpResultLimits limits, ProposalProperties properties) {
         this.bus = Objects.requireNonNull(bus, "command bus");
         this.json = Objects.requireNonNull(json, "json mapper");
         this.limits = Objects.requireNonNull(limits, "result limits");
+        this.properties = Objects.requireNonNull(properties, "proposal properties");
+    }
+
+    List<ToolBinding> bindings() {
+        return List.of(
+                new ToolBinding(definition(), this::call),
+                new ToolBinding(listDefinition(), this::listOwn),
+                new ToolBinding(getDefinition(), this::getOwn));
     }
 
     Tool definition() {
@@ -117,6 +137,7 @@ public final class ProposalTools {
             EntityType<?> entityType = EntityActions.parse(requireText(arguments.get("entityType"), "entityType"));
             CreateEntities validated = new CreateEntities(projectId, entityType, names, lang, parents);
             JsonNode canonical = canonicalArguments(validated);
+            ProposalTextPolicy.requireAllowed(canonical, description, properties.maxArgumentBytes(), json);
             long head = headRevision(user, projectId);
             String summary = summary(user, projectId, validated);
             ChangeProposal stored = bus.execute(
@@ -127,6 +148,68 @@ public final class ProposalTools {
                     new ProposedChange(
                             stored.proposalId(), stored.status().name(), stored.expiresAt(), stored.summary()),
                     McpResultLimits.HINT_PAGE);
+        } catch (Exception failure) {
+            return McpToolErrors.from(failure, json);
+        }
+    }
+
+    private Tool listDefinition() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("projectId", stringProp("Project id"));
+        properties.put(
+                "state",
+                enumProp(
+                        "Optional read-out state filter",
+                        List.of("PENDING", "EXECUTING", "APPLIED", "FAILED", "REJECTED", "EXPIRED", "UNKNOWN")));
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("properties", properties);
+        schema.put("required", List.of("projectId"));
+        schema.put("additionalProperties", false);
+        return Tool.builder(LIST_CHANGE_PROPOSALS, schema)
+                .description(
+                        "List change proposals created with the current API key (newest 50). Does not include arguments or the agent description.")
+                .build();
+    }
+
+    private Tool getDefinition() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("projectId", stringProp("Project id"));
+        properties.put("proposalId", stringProp("Proposal id"));
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("properties", properties);
+        schema.put("required", List.of("projectId", "proposalId"));
+        schema.put("additionalProperties", false);
+        return Tool.builder(GET_CHANGE_PROPOSAL, schema)
+                .description(
+                        "Get one change proposal created with the current API key. Other keys and users are treated as not found. Does not include arguments or the agent description.")
+                .build();
+    }
+
+    private CallToolResult listOwn(McpTransportContext context, CallToolRequest request) {
+        try {
+            UUID keyId = McpUserContext.requireKeyId(context);
+            UserId user = McpUserContext.requireUser(context);
+            Map<String, Object> arguments = request.arguments() == null ? Map.of() : request.arguments();
+            ProjectId projectId = ProjectId.of(requireText(arguments.get("projectId"), "projectId"));
+            ProposalState state = parseState(arguments.get("state"));
+            List<OwnKeyProposal> rows = bus.execute(user, new ListOwnKeyProposals(projectId, keyId, state));
+            return limits.encode(rows, McpResultLimits.HINT_PAGE);
+        } catch (Exception failure) {
+            return McpToolErrors.from(failure, json);
+        }
+    }
+
+    private CallToolResult getOwn(McpTransportContext context, CallToolRequest request) {
+        try {
+            UUID keyId = McpUserContext.requireKeyId(context);
+            UserId user = McpUserContext.requireUser(context);
+            Map<String, Object> arguments = request.arguments() == null ? Map.of() : request.arguments();
+            ProjectId projectId = ProjectId.of(requireText(arguments.get("projectId"), "projectId"));
+            UUID proposalId = parseUuid(arguments.get("proposalId"), "proposalId");
+            OwnKeyProposal row = bus.execute(user, new GetOwnKeyProposal(projectId, proposalId, keyId));
+            return limits.encode(row, McpResultLimits.HINT_PAGE);
         } catch (Exception failure) {
             return McpToolErrors.from(failure, json);
         }
@@ -282,6 +365,30 @@ public final class ProposalTools {
         return text;
     }
 
+    private static UUID parseUuid(Object raw, String field) {
+        String text = requireText(raw, field);
+        try {
+            return UUID.fromString(text);
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException(field + " is invalid");
+        }
+    }
+
+    private static ProposalState parseState(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        String text = String.valueOf(raw).strip();
+        if (text.isEmpty()) {
+            return null;
+        }
+        try {
+            return ProposalState.valueOf(text);
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("state is invalid");
+        }
+    }
+
     private static String typeToken(EntityType<?> type) {
         if (EntityType.CLASS.equals(type)) {
             return "CLASS";
@@ -342,4 +449,6 @@ public final class ProposalTools {
     }
 
     public record ProposedChange(UUID proposalId, String status, Instant expiresAt, String summary) {}
+
+    record ToolBinding(Tool definition, BiFunction<McpTransportContext, CallToolRequest, CallToolResult> handler) {}
 }

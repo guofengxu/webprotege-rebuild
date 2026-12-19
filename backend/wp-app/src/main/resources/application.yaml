@@ -32,6 +32,10 @@ wp:
     allowed-origins: []
   mcp:
     max-result-bytes: 262144
+    max-request-bytes: 262144
     proposals:
       ttl: 24h
       executing-timeout: 15m
+      rate-per-minute: 30
+      max-pending: 50
+      max-argument-bytes: 65536

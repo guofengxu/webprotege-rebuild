@@ -58,6 +58,8 @@ Application failures use `isError: true` and a `{ "code", "message" }` body (for
 | `get_revision_diff` | Axiom changes in one revision | `projectId`, `revision`, optional `limit` (default 200, max 200) | `GET /api/projects/{id}/revisions/{rev}` (`getRevisionDiff`) | `VIEW_CHANGES` |
 | `list_entity_revisions` | Revisions that mention one entity | `projectId`, `iri`, optional `page` (default 0), optional `size` (default 50, max 200) | `GET /api/projects/{id}/entities/history` (`listEntityRevisions`) | `VIEW_CHANGES` |
 | `propose_create_entities` | Propose creating entities (not applied until a person approves) | `projectId`, `entityType`, `names` (1–50), optional `lang`, optional `parents`, optional `description` (≤ 500 characters) | `POST /api/projects/{id}/entities` (`createEntities`) after approval | `VIEW_PROJECT` to propose; the original `CREATE_*` action to approve |
+| `list_change_proposals` | List proposals created with the current API key (newest 50) | `projectId`, optional `state` | `GET /api/projects/{id}/proposals` (`listChangeProposals`) for this key only | `VIEW_PROJECT` |
+| `get_change_proposal` | Get one proposal created with the current API key | `projectId`, `proposalId` | `GET /api/projects/{id}/proposals/{proposalId}` (`getChangeProposal`) for this key only | `VIEW_PROJECT` |
 
 `kind` values: `class`, `object-property`, `data-property`, `annotation-property`.  
 `entityType` values: `class`, `object-property`, `data-property`, `annotation-property`, `named-individual`.  
@@ -81,7 +83,14 @@ A member with `EDIT_ONTOLOGY` can **reject** a pending, unexpired proposal. The 
 - Read-only tools never write. Proposal tools (`propose_*`) create a pending proposal only; they do not apply the change.
 - Cap large results with pagination (`page` / `size`) or a smaller `limit` on search and diffs.
 - Expand hierarchies one level at a time with `get_hierarchy_children` instead of requesting deep trees.
-- Result size is capped by `wp.mcp.max-result-bytes`. Prefer smaller pages when `truncated` is `true`.
+- Result size is capped by `wp.mcp.max-result-bytes` (default 262144). Prefer smaller pages when `truncated` is `true`.
+- `/mcp` request bodies larger than `wp.mcp.max-request-bytes` (default **262144**) are rejected with **413** before authentication. Check `Content-Length` first; if it is absent, the body is counted while being read.
+- Proposal arguments after canonical JSON serialization may not exceed `wp.mcp.proposals.max-argument-bytes` (default **65536**); excess returns `VALIDATION_FAILED` and is not stored.
+- Arguments and `description` may not contain Unicode `Cc` (except `\n` and `\t`), `Cf`, U+2028, or U+2029; those requests return `VALIDATION_FAILED`.
+- Each proposer may create at most `wp.mcp.proposals.rate-per-minute` proposals per minute across all projects (default **30**). Excess returns `isError` with `code = PROPOSAL_RATE_LIMITED`.
+- Each proposer may have at most `wp.mcp.proposals.max-pending` unexpired `PENDING` proposals in one project (default **50**). `EXECUTING`, `UNKNOWN`, and expired rows do not count. Excess is `409 PROPOSAL_PENDING_LIMIT`.
+- Proposals expire after `wp.mcp.proposals.ttl` (default **24h**). An `EXECUTING` proposal older than `wp.mcp.proposals.executing-timeout` (default **15m**) is read as `UNKNOWN`.
+- `list_change_proposals` and `get_change_proposal` only return proposals created with the calling API key. Another key of the same user, or another user, sees them as missing. Results omit arguments and the agent description.
 
 ## Security
 

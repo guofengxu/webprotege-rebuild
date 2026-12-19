@@ -73,4 +73,19 @@ public interface ChangeProposalRepository {
      * row is no longer pending.
      */
     boolean rejectIfPending(ProjectId projectId, UUID proposalId, String failureCode, UserId decidedBy);
+
+    /** Proposals created by {@code proposerId} with {@code created_at > now() - window}. */
+    long countCreatedSince(UserId proposerId, Duration window);
+
+    /** Unexpired {@code PENDING} proposals by this proposer in this project. */
+    long countPendingUnexpired(UserId proposerId, ProjectId projectId);
+
+    /**
+     * Newest first. Only rows whose {@code proposer_id} and {@code api_key_id} match. {@code state}
+     * null means every read-out state.
+     */
+    List<ChangeProposal> listOwnKey(
+            ProjectId projectId, UserId proposerId, UUID apiKeyId, ProposalState state, int limit);
+
+    Optional<ChangeProposal> findOwnKey(ProjectId projectId, UUID proposalId, UserId proposerId, UUID apiKeyId);
 }
