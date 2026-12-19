@@ -65,7 +65,7 @@ public final class CreateEntitiesHandler implements CommandHandler<CreateEntitie
         Objects.requireNonNull(context, "context");
         OntologyKey target = settings.newEntitySettings(command.projectId()).targetOntology();
         ChangeApplicationResult<List<OWLEntity>> applied =
-                registry.get(command.projectId()).pipeline().apply(context.user(), generator(command, target));
+                registry.get(command.projectId()).apply(context, generator(command, target));
         RevisionNumber revision = applied.revision().map(Revision::number).orElseGet(() -> head(command.projectId()));
         CreateEntities.Result result =
                 new CreateEntities.Result(hierarchy.describe(command.projectId(), applied.result()), revision);

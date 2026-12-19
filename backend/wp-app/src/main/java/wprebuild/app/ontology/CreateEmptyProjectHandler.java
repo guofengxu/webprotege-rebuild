@@ -68,7 +68,7 @@ public class CreateEmptyProjectHandler implements CommandHandler<CreateEmptyProj
         ProjectId projectId = projects.insert(command.name(), command.description(), user);
         try {
             IRI ontologyIri = command.ontologyIri().orElseGet(() -> properties.ontologyIriFor(projectId));
-            submitInitialRevision(projectId, ontologyIri, user);
+            submitInitialRevision(projectId, ontologyIri, context);
             log.info("created empty project {}", projectId);
             return projectId;
         } catch (RuntimeException failure) {
@@ -77,9 +77,9 @@ public class CreateEmptyProjectHandler implements CommandHandler<CreateEmptyProj
         }
     }
 
-    private void submitInitialRevision(ProjectId projectId, IRI ontologyIri, UserId user) {
+    private void submitInitialRevision(ProjectId projectId, IRI ontologyIri, CommandContext context) {
         ChangeApplicationResult<ProjectId> applied =
-                registry.get(projectId).pipeline().apply(user, new InitialDeclaration(projectId, ontologyIri));
+                registry.get(projectId).apply(context, new InitialDeclaration(projectId, ontologyIri));
         if (applied.revision().isEmpty()) {
             throw new IllegalStateException("empty project did not create a revision");
         }

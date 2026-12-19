@@ -2,11 +2,11 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 239 张卡：完成 207，进行中 0，阻塞 0，挂起 2，取消 1，待办 29。
+共 239 张卡：完成 208，进行中 0，阻塞 0，挂起 2，取消 1，待办 28。
 
 ## 现在可以开工的卡（按本地文件计算）
 
-- [P8-03](P8/P8-03-command-origin-audit.md) 命令来源 CommandOrigin 经命令总线显式传递，ProjectHandle 统一为修订描述追加 MCP 提议标记
+- [P8-04](P8/P8-04-proposal-lifecycle.md) 提议生命周期：列表与详情（读出 EXPIRED / UNKNOWN）、拒绝、撤回、核对 UNKNOWN，批准携带 expectedHead
 - [P8-10](P8/P8-10-web-api-key-scope.md) Web 端：个人设置中创建 API Key 时选择范围（READ / PROPOSE / FULL，默认 READ），列表显示范围
 - [P9-01](P9/P9-01-projection-constraint-rows.md) 编辑器投影：从 TBox 抽出基数限制、函数属性与枚举成员（纯计算，不写库）
 
@@ -267,8 +267,8 @@
 |---|---|---|---|---|---|---|
 | [P8-01](P8/P8-01-mcp-proposal-poc.md) | MCP 写工具 PoC：变更提议表（V15）、proposal 模块壳、propose_create_entities 与批准接口 | wp-app/proposal | app-security | M | 完成 | P6-48、P7-06 |
 | [P8-02](P8/P8-02-api-key-scopes.md) | API Key 范围（V16）：READ / PROPOSE / FULL，认证层拒绝 Key 访问提议操作接口，提议记录所用 Key，Key 撤销后提议作废 | wp-app/access | app-security | M | 完成 | P8-01 |
-| [P8-03](P8/P8-03-command-origin-audit.md) | 命令来源 CommandOrigin 经命令总线显式传递，ProjectHandle 统一为修订描述追加 MCP 提议标记 | wp-app/bus | app-service | S | 待办（可开工） | P8-02 |
-| [P8-04](P8/P8-04-proposal-lifecycle.md) | 提议生命周期：列表与详情（读出 EXPIRED / UNKNOWN）、拒绝、撤回、核对 UNKNOWN，批准携带 expectedHead | wp-app/proposal | app-service | M | 待办 | P8-03 |
+| [P8-03](P8/P8-03-command-origin-audit.md) | 命令来源 CommandOrigin 经命令总线显式传递，ProjectHandle 统一为修订描述追加 MCP 提议标记 | wp-app/bus | app-service | S | 完成 | P8-02 |
+| [P8-04](P8/P8-04-proposal-lifecycle.md) | 提议生命周期：列表与详情（读出 EXPIRED / UNKNOWN）、拒绝、撤回、核对 UNKNOWN，批准携带 expectedHead | wp-app/proposal | app-service | M | 待办（可开工） | P8-03 |
 | [P8-05](P8/P8-05-proposal-limits.md) | 提议限额与文本检查：按提议人限速、待处理上限、参数大小、不可见字符拒绝、/mcp 请求体上限，MCP 只读提议工具 | wp-app/proposal | app-service | M | 待办 | P8-04 |
 | [P8-06](P8/P8-06-propose-frame-tool.md) | MCP 写工具 propose_update_entity_frame：五种实体 Frame 的修改提议（from / to 乐观并发）与字段差异摘要 | wp-app/web | app-service | M | 待办 | P8-05 |
 | [P8-07](P8/P8-07-propose-delete-tool.md) | MCP 写工具 propose_delete_entities：删除实体提议（≤ 100 个 IRI，摘要列出实体显示名与类型） | wp-app/web | app-service | M | 待办 | P8-06 |

@@ -75,12 +75,17 @@ public final class CommandBus {
     }
 
     public <R> R execute(UserId user, Command<R> command) {
-        Objects.requireNonNull(user, "user");
-        Objects.requireNonNull(command, "command");
-        return timer(command.getClass()).record(() -> dispatch(user, command));
+        return execute(user, CommandOrigin.Direct.INSTANCE, command);
     }
 
-    private <C extends Command<R>, R> R dispatch(UserId user, C command) {
+    public <R> R execute(UserId user, CommandOrigin origin, Command<R> command) {
+        Objects.requireNonNull(user, "user");
+        Objects.requireNonNull(origin, "origin");
+        Objects.requireNonNull(command, "command");
+        return timer(command.getClass()).record(() -> dispatch(user, origin, command));
+    }
+
+    private <C extends Command<R>, R> R dispatch(UserId user, CommandOrigin origin, C command) {
         CommandHandler<C, R> handler = handler(command);
         Optional<ProjectId> project = required(handler.project(command), "project", command);
         // Resolve actions after the project check so a missing project does not load a runtime.
@@ -88,7 +93,7 @@ public final class CommandBus {
         for (Action action : actions(handler, command)) {
             authorize(user, project, action);
         }
-        return handler.handle(command, new CommandContext(user));
+        return handler.handle(command, new CommandContext(user, origin));
     }
 
     @SuppressWarnings("unchecked")

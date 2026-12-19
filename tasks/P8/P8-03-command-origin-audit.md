@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: app-service
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P8-02]
 ---
 
@@ -58,12 +58,20 @@ depends_on: [P8-02]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 给 `revisions` 表或内核 `Revision` 增加元数据；修订历史接口返回提议详情
 - 其它来源（例如 webhook、迁移）的标记
 - 修改 `ProposalExecutor` 接口或各执行器
+
+## 执行记录
+- 日期：2026-12-19
+- 分支：feature/p8-03-command-origin-audit
+- 测试：2026-12-19T15:53:22+08:00 通过（3 项）
+- 实际改动：命令来源经总线显式传入 CommandContext；批准的 MCP 提议在修订描述末尾追加提议号，只在 ProjectHandle 拼接。
+- 偏差：ArchUnit 只导入 wprebuild.app，避免把内核测试中的 ChangePipeline.apply 算作违规。
+- 审查：java-reviewer, code-reviewer

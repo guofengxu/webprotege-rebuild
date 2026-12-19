@@ -94,7 +94,7 @@ public final class UpdateManchesterFrameHandler
                 new ManchesterFrameEdit(subject, command.from(), command.to(), fresh, message, command.lang());
         try {
             // ReentrantReadWriteLock cannot upgrade a read lock: apply must run outside any read lock.
-            handle.pipeline().apply(context.user(), new ManchesterFrameChangeGenerator(edit, handle.runtime(), target));
+            handle.apply(context, new ManchesterFrameChangeGenerator(edit, handle.runtime(), target));
         } catch (ManchesterFrameChangedException ex) {
             throw new ConflictException(ManchesterFrameChangedException.CODE, ex.getMessage());
         } catch (ManchesterSyntaxException ex) {

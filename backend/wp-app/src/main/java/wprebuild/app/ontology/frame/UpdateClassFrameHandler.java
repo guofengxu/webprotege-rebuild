@@ -61,10 +61,8 @@ public final class UpdateClassFrameHandler implements CommandHandler<UpdateClass
         Objects.requireNonNull(context, "context");
         ProjectHandle handle = registry.get(command.projectId());
         OntologyKey target = settings.newEntitySettings(command.projectId()).targetOntology();
-        ChangeApplicationResult<ClassFrame> applied = handle.pipeline()
-                .apply(
-                        context.user(),
-                        new UpdateClassFrameGenerator(command.from(), command.to(), frames, handle.runtime(), target));
+        ChangeApplicationResult<ClassFrame> applied = handle.apply(
+                context, new UpdateClassFrameGenerator(command.from(), command.to(), frames, handle.runtime(), target));
         RevisionNumber revision = applied.revision().map(Revision::number).orElseGet(() -> head(handle));
         ClassFrame frame = frames.frame(
                 command.projectId(), IRI.create(command.to().subject().iri()));
