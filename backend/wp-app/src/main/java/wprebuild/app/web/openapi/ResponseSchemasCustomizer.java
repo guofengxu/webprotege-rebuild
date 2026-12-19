@@ -126,6 +126,35 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer, Order
         required.put("CheckManchesterFrameRequest", List.of("to"));
         required.put("UpdateManchesterFrameRequest", List.of("from", "to"));
         required.put("ApproveProposalResponse", List.of("proposalId", "status", "revision"));
+        required.put("ApproveProposalRequest", List.of("expectedHead"));
+        required.put("ResolveProposalRequest", List.of("outcome"));
+        required.put("ChangeProposalPage", List.of("proposals", "page", "size", "total"));
+        required.put(
+                "ChangeProposalItem",
+                List.of(
+                        "proposalId",
+                        "tool",
+                        "summary",
+                        "state",
+                        "proposerId",
+                        "baseRevision",
+                        "createdAt",
+                        "expiresAt",
+                        "keyRevoked"));
+        required.put(
+                "ChangeProposalDetail",
+                List.of(
+                        "proposalId",
+                        "tool",
+                        "summary",
+                        "state",
+                        "proposerId",
+                        "baseRevision",
+                        "createdAt",
+                        "expiresAt",
+                        "keyRevoked",
+                        "arguments",
+                        "description"));
         required.put("FreshEntityRequestBody", List.of("name", "entityType"));
         required.put(
                 "ManchesterSyntaxErrorBody",
@@ -182,7 +211,19 @@ public final class ResponseSchemasCustomizer implements OpenApiCustomizer, Order
                         "API key not allowed (code API_KEY_NOT_ALLOWED), or the caller lacks the original command's permission");
         response(api, "approveChangeProposal", "409")
                 .setDescription(
-                        "Proposal is not pending, has expired, or the proposing API key was revoked (code PROPOSAL_KEY_REVOKED)");
+                        "Proposal is not pending, has expired, the view is stale (code PROPOSAL_VIEW_STALE), or the proposing API key was revoked (code PROPOSAL_KEY_REVOKED)");
+        setSchema(api, "listChangeProposals", "200", JSON, ref("ChangeProposalPage"));
+        setSchema(api, "getChangeProposal", "200", JSON, ref("ChangeProposalDetail"));
+        setSchema(api, "getChangeProposal", "404", PROBLEM, ref("ProblemDetail"));
+        for (String operationId : List.of("rejectChangeProposal", "withdrawChangeProposal", "resolveChangeProposal")) {
+            setSchema(api, operationId, "403", PROBLEM, ref("ProblemDetail"));
+            setSchema(api, operationId, "404", PROBLEM, ref("ProblemDetail"));
+            setSchema(api, operationId, "409", PROBLEM, ref("ProblemDetail"));
+        }
+        List<String> states = List.of("PENDING", "EXECUTING", "APPLIED", "FAILED", "REJECTED", "EXPIRED", "UNKNOWN");
+        setEnum(schema(components, "ChangeProposalItem"), "state", states);
+        setEnum(schema(components, "ChangeProposalDetail"), "state", states);
+        setEnum(schema(components, "ResolveProposalRequest"), "outcome", List.of("APPLIED", "ABANDONED"));
     }
 
     private static void documentManchester(OpenAPI api, Components components) {

@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,19 +20,30 @@ import wprebuild.kernel.id.UserId;
 @Repository
 public class JdbcChangeProposalRepository implements ChangeProposalRepository {
 
+    private static final String READOUT_STATE = """
+            case
+              when status = 'PENDING' and expires_at <= now() then 'EXPIRED'
+              when status = 'EXECUTING' and claimed_at <= now() - (? * interval '1 millisecond') then 'UNKNOWN'
+              else status
+            end
+            """;
+
     private static final String SELECT_COLUMNS = """
             select proposal_id, project_id, proposer_id, api_key_id, tool, arguments::text as arguments,
-                   summary, description, base_revision, status, created_at, expires_at, claimed_at,
+                   summary, description, base_revision, status, """ + READOUT_STATE + """
+             as state, created_at, expires_at, claimed_at,
                    decided_by, decided_at, rev_no, failure_code
             from change_proposal
             """;
 
     private final JdbcClient jdbc;
     private final JsonMapper json;
+    private final ProposalProperties properties;
 
-    public JdbcChangeProposalRepository(JdbcClient jdbc, JsonMapper json) {
+    public JdbcChangeProposalRepository(JdbcClient jdbc, JsonMapper json, ProposalProperties properties) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
         this.json = Objects.requireNonNull(json, "json");
+        this.properties = Objects.requireNonNull(properties, "properties");
     }
 
     @Override
@@ -85,10 +97,122 @@ public class JdbcChangeProposalRepository implements ChangeProposalRepository {
         Objects.requireNonNull(projectId, "project id");
         Objects.requireNonNull(proposalId, "proposal id");
         return jdbc.sql(SELECT_COLUMNS + " where project_id = ? and proposal_id = ?")
+                .param(timeoutMillis())
                 .param(projectId.value())
                 .param(proposalId)
                 .query(this::mapRow)
                 .optional();
+    }
+
+    @Override
+    public List<ChangeProposal> list(ProjectId projectId, ProposalState state, int page, int size) {
+        Objects.requireNonNull(projectId, "project id");
+        String stateName = state == null ? null : state.name();
+        return jdbc.sql("""
+                        select * from (""" + SELECT_COLUMNS + """
+                        where project_id = ?) listed
+                        where ?::text is null or listed.state = ?
+                        order by created_at desc, proposal_id desc
+                        limit ? offset ?
+                        """)
+                .param(timeoutMillis())
+                .param(projectId.value())
+                .param(stateName)
+                .param(stateName)
+                .param(size)
+                .param((long) page * size)
+                .query(this::mapRow)
+                .list();
+    }
+
+    @Override
+    public long count(ProjectId projectId, ProposalState state) {
+        Objects.requireNonNull(projectId, "project id");
+        String stateName = state == null ? null : state.name();
+        return jdbc.sql("""
+                        select count(*) from (""" + SELECT_COLUMNS + """
+                        where project_id = ?) listed
+                        where ?::text is null or listed.state = ?
+                        """)
+                .param(timeoutMillis())
+                .param(projectId.value())
+                .param(stateName)
+                .param(stateName)
+                .query(Long.class)
+                .single();
+    }
+
+    @Override
+    public boolean reject(ProjectId projectId, UUID proposalId, UserId decidedBy) {
+        Objects.requireNonNull(projectId, "project id");
+        Objects.requireNonNull(proposalId, "proposal id");
+        Objects.requireNonNull(decidedBy, "decided by");
+        return jdbc.sql("""
+                        update change_proposal
+                        set status = 'REJECTED', failure_code = 'REJECTED', rev_no = null,
+                            decided_by = ?, decided_at = now()
+                        where project_id = ? and proposal_id = ?
+                          and status = 'PENDING' and expires_at > now()
+                        """)
+                        .param(decidedBy.value())
+                        .param(projectId.value())
+                        .param(proposalId)
+                        .update()
+                == 1;
+    }
+
+    @Override
+    public boolean withdraw(ProjectId projectId, UUID proposalId, UserId proposer) {
+        Objects.requireNonNull(projectId, "project id");
+        Objects.requireNonNull(proposalId, "proposal id");
+        Objects.requireNonNull(proposer, "proposer");
+        return jdbc.sql("""
+                        update change_proposal
+                        set status = 'REJECTED', failure_code = 'WITHDRAWN', rev_no = null,
+                            decided_by = ?, decided_at = now()
+                        where project_id = ? and proposal_id = ?
+                          and status = 'PENDING' and proposer_id = ?
+                        """)
+                        .param(proposer.value())
+                        .param(projectId.value())
+                        .param(proposalId)
+                        .param(proposer.value())
+                        .update()
+                == 1;
+    }
+
+    @Override
+    public boolean resolveApplied(ProjectId projectId, UUID proposalId, long rev, UserId decidedBy) {
+        Objects.requireNonNull(projectId, "project id");
+        Objects.requireNonNull(proposalId, "proposal id");
+        Objects.requireNonNull(decidedBy, "decided by");
+        return timedOutExecutingUpdate("""
+                update change_proposal
+                set status = 'APPLIED', rev_no = ?, failure_code = null,
+                    decided_by = ?, decided_at = now()
+                where project_id = ? and proposal_id = ?
+                  and status = 'EXECUTING' and claimed_at <= now() - (? * interval '1 millisecond')
+                """, rev, decidedBy, projectId, proposalId);
+    }
+
+    @Override
+    public boolean resolveAbandoned(ProjectId projectId, UUID proposalId, UserId decidedBy) {
+        Objects.requireNonNull(projectId, "project id");
+        Objects.requireNonNull(proposalId, "proposal id");
+        Objects.requireNonNull(decidedBy, "decided by");
+        return jdbc.sql("""
+                        update change_proposal
+                        set status = 'FAILED', failure_code = 'ABANDONED', rev_no = null,
+                            decided_by = ?, decided_at = now()
+                        where project_id = ? and proposal_id = ?
+                          and status = 'EXECUTING' and claimed_at <= now() - (? * interval '1 millisecond')
+                        """)
+                        .param(decidedBy.value())
+                        .param(projectId.value())
+                        .param(proposalId)
+                        .param(timeoutMillis())
+                        .update()
+                == 1;
     }
 
     @Override
@@ -209,6 +333,7 @@ public class JdbcChangeProposalRepository implements ChangeProposalRepository {
                 rs.getString("description"),
                 rs.getLong("base_revision"),
                 ProposalStatus.valueOf(rs.getString("status")),
+                ProposalState.valueOf(rs.getString("state")),
                 instant(rs, "created_at"),
                 instant(rs, "expires_at"),
                 instantOrNull(rs, "claimed_at"),
@@ -233,5 +358,21 @@ public class JdbcChangeProposalRepository implements ChangeProposalRepository {
     private static Instant instantOrNull(ResultSet rs, String column) throws SQLException {
         OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
         return value == null ? null : value.toInstant();
+    }
+
+    private boolean timedOutExecutingUpdate(
+            String sql, long rev, UserId decidedBy, ProjectId projectId, UUID proposalId) {
+        return jdbc.sql(sql)
+                        .param(rev)
+                        .param(decidedBy.value())
+                        .param(projectId.value())
+                        .param(proposalId)
+                        .param(timeoutMillis())
+                        .update()
+                == 1;
+    }
+
+    private long timeoutMillis() {
+        return properties.executingTimeout().toMillis();
     }
 }

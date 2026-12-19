@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [security]
-status: todo
+status: done
 depends_on: [P8-03]
 ---
 
@@ -69,12 +69,20 @@ Web 端能列出项目的提议并查看详情；有编辑权限的成员能拒�
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 限额、文本检查、MCP 只读提议工具（P8-05）
 - Web 界面（P8-08、P8-09）
 - 定时清理过期提议
+
+## 执行记录
+- 日期：2026-12-19
+- 分支：feature/p8-04-proposal-lifecycle
+- 测试：2026-12-19T17:19:22+08:00 通过（3 项）
+- 实际改动：Added proposal list/detail with SQL readout states EXPIRED/UNKNOWN, reject, withdraw, resolve UNKNOWN, and required expectedHead on approve. OpenAPI, api-types, and mcp.md updated; API keys remain forbidden on unsafe proposal endpoints.
+- 偏差：Production Java (new files + diffs) is over the 400-line budget because list/detail/reject/withdraw/resolve and OpenAPI were all in this card; not split because every listed 产出 item was already specified and implemented.
+- 审查：java-reviewer, code-reviewer, security-reviewer

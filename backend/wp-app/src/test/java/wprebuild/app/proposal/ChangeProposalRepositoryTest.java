@@ -90,6 +90,7 @@ class ChangeProposalRepositoryTest {
         ChangeProposal loaded = proposals.find(projectId, id).orElseThrow();
         assertThat(loaded.proposalId()).isEqualTo(id);
         assertThat(loaded.status()).isEqualTo(ProposalStatus.PENDING);
+        assertThat(loaded.state()).isEqualTo(ProposalState.PENDING);
         assertThat(loaded.apiKeyId()).isEqualTo(apiKeyId);
         assertThat(loaded.claimedAt()).isNull();
         assertThat(loaded.description()).isEqualTo("note");
@@ -167,6 +168,103 @@ class ChangeProposalRepositoryTest {
         assertThat(applied.decidedBy()).isEqualTo(editor);
         assertThat(proposals.markApplied(projectId, stored.proposalId(), 4, editor))
                 .isFalse();
+    }
+
+    @Test
+    void expired_pending_reads_as_expired_and_cannot_be_rejected() {
+        ChangeProposal stored = insertPending();
+        jdbc.sql("update change_proposal set expires_at = now() - interval '1 second' where proposal_id = ?")
+                .param(stored.proposalId())
+                .update();
+        ChangeProposal loaded = proposals.find(projectId, stored.proposalId()).orElseThrow();
+        assertThat(loaded.status()).isEqualTo(ProposalStatus.PENDING);
+        assertThat(loaded.state()).isEqualTo(ProposalState.EXPIRED);
+        UserId editor = new UserId("editor");
+        assertThat(proposals.reject(projectId, stored.proposalId(), editor)).isFalse();
+        assertThat(proposals.withdraw(projectId, stored.proposalId(), proposer)).isTrue();
+        assertThat(proposals.find(projectId, stored.proposalId()).orElseThrow().status())
+                .isEqualTo(ProposalStatus.REJECTED);
+        assertThat(proposals.find(projectId, stored.proposalId()).orElseThrow().failureCode())
+                .isEqualTo("WITHDRAWN");
+    }
+
+    @Test
+    void timed_out_executing_reads_as_unknown_and_can_be_resolved() {
+        ChangeProposal stored = insertPending();
+        assertThat(proposals.claim(projectId, stored.proposalId())).isTrue();
+        jdbc.sql("update change_proposal set claimed_at = now() - interval '16 minutes' where proposal_id = ?")
+                .param(stored.proposalId())
+                .update();
+        ChangeProposal unknown = proposals.find(projectId, stored.proposalId()).orElseThrow();
+        assertThat(unknown.status()).isEqualTo(ProposalStatus.EXECUTING);
+        assertThat(unknown.state()).isEqualTo(ProposalState.UNKNOWN);
+        UserId editor = new UserId("editor");
+        assertThat(proposals.resolveApplied(projectId, stored.proposalId(), 4, editor))
+                .isTrue();
+        ChangeProposal applied = proposals.find(projectId, stored.proposalId()).orElseThrow();
+        assertThat(applied.state()).isEqualTo(ProposalState.APPLIED);
+        assertThat(applied.revNo()).isEqualTo(4L);
+    }
+
+    @Test
+    void recent_executing_is_not_unknown_and_resolve_does_not_apply() {
+        ChangeProposal stored = insertPending();
+        assertThat(proposals.claim(projectId, stored.proposalId())).isTrue();
+        assertThat(proposals.find(projectId, stored.proposalId()).orElseThrow().state())
+                .isEqualTo(ProposalState.EXECUTING);
+        UserId editor = new UserId("editor");
+        assertThat(proposals.resolveAbandoned(projectId, stored.proposalId(), editor))
+                .isFalse();
+        assertThat(proposals.find(projectId, stored.proposalId()).orElseThrow().status())
+                .isEqualTo(ProposalStatus.EXECUTING);
+    }
+
+    @Test
+    void list_returns_newest_first_and_filters_by_readout_state() {
+        ChangeProposal older = insertPending();
+        ChangeProposal newer = insertPending();
+        jdbc.sql("""
+                        update change_proposal
+                        set created_at = now() - interval '2 seconds',
+                            expires_at = now() - interval '1 second'
+                        where proposal_id = ?
+                        """).param(older.proposalId()).update();
+        List<ChangeProposal> all = proposals.list(projectId, null, 0, 20);
+        assertThat(all).extracting(ChangeProposal::proposalId).containsExactly(newer.proposalId(), older.proposalId());
+        List<ChangeProposal> expired = proposals.list(projectId, ProposalState.EXPIRED, 0, 20);
+        assertThat(expired).extracting(ChangeProposal::proposalId).containsExactly(older.proposalId());
+        assertThat(proposals.count(projectId, ProposalState.PENDING)).isEqualTo(1);
+        assertThat(proposals.count(projectId, ProposalState.EXPIRED)).isEqualTo(1);
+        UserId editor = new UserId("editor");
+        assertThat(proposals.reject(projectId, newer.proposalId(), editor)).isTrue();
+        assertThat(proposals.find(projectId, newer.proposalId()).orElseThrow().failureCode())
+                .isEqualTo("REJECTED");
+        assertThat(proposals.withdraw(projectId, newer.proposalId(), proposer)).isFalse();
+    }
+
+    @Test
+    void withdraw_requires_the_proposer() {
+        ChangeProposal stored = insertPending();
+        assertThat(proposals.withdraw(projectId, stored.proposalId(), new UserId("other")))
+                .isFalse();
+        assertThat(proposals.find(projectId, stored.proposalId()).orElseThrow().status())
+                .isEqualTo(ProposalStatus.PENDING);
+    }
+
+    @Test
+    void resolve_abandoned_marks_timed_out_executing_as_failed() {
+        ChangeProposal stored = insertPending();
+        assertThat(proposals.claim(projectId, stored.proposalId())).isTrue();
+        jdbc.sql("update change_proposal set claimed_at = now() - interval '16 minutes' where proposal_id = ?")
+                .param(stored.proposalId())
+                .update();
+        UserId editor = new UserId("editor");
+        assertThat(proposals.resolveAbandoned(projectId, stored.proposalId(), editor))
+                .isTrue();
+        ChangeProposal failed = proposals.find(projectId, stored.proposalId()).orElseThrow();
+        assertThat(failed.status()).isEqualTo(ProposalStatus.FAILED);
+        assertThat(failed.state()).isEqualTo(ProposalState.FAILED);
+        assertThat(failed.failureCode()).isEqualTo("ABANDONED");
     }
 
     private ChangeProposal insertPending() {

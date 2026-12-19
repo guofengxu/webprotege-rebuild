@@ -34,3 +34,4 @@ wp:
     max-result-bytes: 262144
     proposals:
       ttl: 24h
+      executing-timeout: 15m

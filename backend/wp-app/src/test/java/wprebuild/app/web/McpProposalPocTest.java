@@ -99,7 +99,10 @@ class McpProposalPocTest {
         assertThat(head(fx.editor, fx.projectId)).isEqualTo(headBefore);
 
         JsonNode approved = fx.editor.json(
-                HttpMethod.POST, "/api/projects/" + fx.projectId + "/proposals/" + proposalId + "/approve", 200, null);
+                HttpMethod.POST,
+                "/api/projects/" + fx.projectId + "/proposals/" + proposalId + "/approve",
+                200,
+                expectedHead(fx.editor, fx.projectId));
         assertThat(approved.path("status").asString()).isEqualTo("APPLIED");
         long newHead = approved.path("revision").asLong();
         assertThat(newHead).isEqualTo(headBefore + 1);
@@ -147,6 +150,7 @@ class McpProposalPocTest {
                 .path("result")
                 .path("proposalId")
                 .asString());
+        Map<String, Long> approveBody = expectedHead(fx.editor, fx.projectId);
         int threads = 10;
         AtomicInteger ok = new AtomicInteger();
         AtomicInteger conflict = new AtomicInteger();
@@ -159,8 +163,8 @@ class McpProposalPocTest {
                     HttpExchange response = fx.editor.exchange(
                             HttpMethod.POST,
                             "/api/projects/" + fx.projectId + "/proposals/" + proposalId + "/approve",
-                            null,
-                            null);
+                            MediaType.APPLICATION_JSON,
+                            approveBody);
                     if (response.status() == 200) {
                         ok.incrementAndGet();
                     } else {
@@ -203,7 +207,10 @@ class McpProposalPocTest {
                 .path("proposalId")
                 .asString());
         HttpExchange denied = fx.viewer.exchange(
-                HttpMethod.POST, "/api/projects/" + fx.projectId + "/proposals/" + proposalId + "/approve", null, null);
+                HttpMethod.POST,
+                "/api/projects/" + fx.projectId + "/proposals/" + proposalId + "/approve",
+                MediaType.APPLICATION_JSON,
+                expectedHead(fx.viewer, fx.projectId));
         assertThat(denied.status()).isEqualTo(403);
         assertThat(json.readTree(denied.body()).path("code").asString()).isEqualTo("PERMISSION_DENIED");
         ChangeProposalRow afterDeny = load(proposalId);
@@ -211,7 +218,10 @@ class McpProposalPocTest {
         assertThat(afterDeny.claimedAt()).isNull();
         assertThat(head(fx.editor, fx.projectId)).isEqualTo(headBefore);
         fx.editor.json(
-                HttpMethod.POST, "/api/projects/" + fx.projectId + "/proposals/" + proposalId + "/approve", 200, null);
+                HttpMethod.POST,
+                "/api/projects/" + fx.projectId + "/proposals/" + proposalId + "/approve",
+                200,
+                expectedHead(fx.editor, fx.projectId));
         assertThat(head(fx.editor, fx.projectId)).isEqualTo(headBefore + 1);
     }
 
@@ -227,7 +237,10 @@ class McpProposalPocTest {
                 .param(proposalId)
                 .update();
         HttpExchange expired = fx.editor.exchange(
-                HttpMethod.POST, "/api/projects/" + fx.projectId + "/proposals/" + proposalId + "/approve", null, null);
+                HttpMethod.POST,
+                "/api/projects/" + fx.projectId + "/proposals/" + proposalId + "/approve",
+                MediaType.APPLICATION_JSON,
+                expectedHead(fx.editor, fx.projectId));
         assertThat(expired.status()).isEqualTo(409);
         assertThat(json.readTree(expired.body()).path("code").asString()).isEqualTo("PROPOSAL_EXPIRED");
         assertThat(head(fx.editor, fx.projectId)).isEqualTo(headBefore);
@@ -312,7 +325,10 @@ class McpProposalPocTest {
                 .path("proposalId")
                 .asString());
         HttpExchange missing = fx.editor.exchange(
-                HttpMethod.POST, "/api/projects/" + otherId + "/proposals/" + proposalId + "/approve", null, null);
+                HttpMethod.POST,
+                "/api/projects/" + otherId + "/proposals/" + proposalId + "/approve",
+                MediaType.APPLICATION_JSON,
+                expectedHead(fx.editor, otherId));
         assertThat(missing.status()).isEqualTo(404);
         assertThat(head(fx.editor, fx.projectId)).isEqualTo(headA);
         assertThat(head(fx.editor, otherId)).isEqualTo(headB);
@@ -351,6 +367,10 @@ class McpProposalPocTest {
             assertThat(result.isError()).isNotEqualTo(Boolean.TRUE);
             return readToolJson(result);
         }
+    }
+
+    private Map<String, Long> expectedHead(Api api, String projectId) {
+        return Map.of("expectedHead", head(api, projectId));
     }
 
     private long head(Api api, String projectId) {
