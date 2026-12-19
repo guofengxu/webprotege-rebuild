@@ -21,6 +21,7 @@ import wprebuild.app.bus.Command;
 import wprebuild.app.bus.CommandBus;
 import wprebuild.app.bus.CommandContext;
 import wprebuild.app.bus.CommandHandler;
+import wprebuild.app.bus.CommandOrigin;
 import wprebuild.app.shared.ConflictException;
 import wprebuild.app.shared.NotFoundException;
 import wprebuild.app.shared.PermissionDeniedException;
@@ -173,7 +174,11 @@ class ApproveChangeProposalHandler implements CommandHandler<ApproveChangePropos
     private long execute(ProposalExecutor<?> executor, ChangeProposal proposal, UserId approver) {
         ProposalExecutor<Object> typed = (ProposalExecutor<Object>) executor;
         Command<Object> original = typed.toCommand(proposal.projectId(), proposal.arguments());
-        Object result = bus.getObject().execute(approver, original);
+        Object result = bus.getObject()
+                .execute(
+                        approver,
+                        new CommandOrigin.McpProposal(proposal.proposalId(), proposal.proposerId()),
+                        original);
         return typed.revisionOf(result);
     }
 

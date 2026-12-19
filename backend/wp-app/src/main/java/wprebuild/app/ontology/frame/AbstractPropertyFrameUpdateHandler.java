@@ -54,8 +54,7 @@ abstract class AbstractPropertyFrameUpdateHandler<C extends Command<UpdatedFrame
         ProjectId projectId = projectId(command);
         ProjectHandle handle = registry.get(projectId);
         OntologyKey target = settings.newEntitySettings(projectId).targetOntology();
-        ChangeApplicationResult<F> applied =
-                handle.pipeline().apply(context.user(), generator(command, handle, target));
+        ChangeApplicationResult<F> applied = handle.apply(context, generator(command, handle, target));
         RevisionNumber revision = applied.revision().map(Revision::number).orElseGet(() -> head(handle));
         F frame = read(projectId, subject(command));
         log.info("updated {} {} in project {} at revision {}", kind(), subject(command), projectId, revision.value());

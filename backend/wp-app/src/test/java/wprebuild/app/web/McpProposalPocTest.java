@@ -116,8 +116,27 @@ class McpProposalPocTest {
                 fx.editor.get("/api/projects/" + fx.projectId + "/revisions", Map.of("page", "0", "size", "1"));
         assertThat(history.path("revisions").get(0).path("userId").asString()).isEqualTo(fx.editorId);
         assertThat(history.path("revisions").get(0).path("revNo").asLong()).isEqualTo(newHead);
+        assertThat(history.path("revisions").get(0).path("description").asString())
+                .endsWith(" [MCP proposal " + proposalId + "]");
         JsonNode arguments = json.readTree(row.arguments());
         assertThat(texts(arguments.path("names"))).containsExactly("Alpha", "Beta");
+    }
+
+    @Test
+    void rest_create_entities_revision_description_has_no_mcp_mark() throws Exception {
+        Fixture fx = fixture();
+        fx.editor.json(
+                HttpMethod.POST,
+                "/api/projects/" + fx.projectId + "/entities",
+                201,
+                Map.of("entityType", "CLASS", "names", List.of("DirectClass"), "parents", List.of(THING)));
+        JsonNode history =
+                fx.editor.get("/api/projects/" + fx.projectId + "/revisions", Map.of("page", "0", "size", "1"));
+        String description =
+                history.path("revisions").get(0).path("description").asString();
+        assertThat(description).isEqualTo("Created class DirectClass");
+        assertThat(description).doesNotContain("[MCP proposal");
+        assertThat(history.path("revisions").get(0).path("userId").asString()).isEqualTo(fx.editorId);
     }
 
     @Test

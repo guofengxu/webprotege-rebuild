@@ -60,8 +60,8 @@ public final class RevertRevisionHandler implements CommandHandler<RevertRevisio
     }
 
     private RevisionNumber revert(ProjectHandle handle, RevertRevision command, CommandContext context) {
-        ChangeApplicationResult<RevertResult> applied = handle.pipeline()
-                .apply(context.user(), new RevertRevisionGenerator(command.projectId(), command.revision(), revisions));
+        ChangeApplicationResult<RevertResult> applied =
+                handle.apply(context, new RevertRevisionGenerator(command.projectId(), command.revision(), revisions));
         if (!applied.result().reverted()) {
             throw rejected(command, applied.result());
         }

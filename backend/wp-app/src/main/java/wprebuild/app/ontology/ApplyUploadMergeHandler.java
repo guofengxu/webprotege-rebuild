@@ -93,12 +93,10 @@ public final class ApplyUploadMergeHandler implements CommandHandler<ApplyUpload
         try {
             ChangeApplicationResult<UploadMergePlan> applied;
             try {
-                applied = handle.pipeline()
-                        .apply(
-                                context.user(),
-                                new UploadMergeGenerator(
-                                        meta.mode(), sources, meta.targetOntology(), command.description()),
-                                RevisionNumber.of(command.baseRevision()));
+                applied = handle.apply(
+                        context,
+                        new UploadMergeGenerator(meta.mode(), sources, meta.targetOntology(), command.description()),
+                        RevisionNumber.of(command.baseRevision()));
             } catch (StaleHeadException ex) {
                 // Keep the staged file so the caller can re-preview (BS-14).
                 throw new ConflictException(PROJECT_CHANGED_SINCE_PREVIEW, ex.getMessage());

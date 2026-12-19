@@ -17,7 +17,6 @@ import wprebuild.app.ontology.upload.OntologySourceParser;
 import wprebuild.kernel.change.OntologyKey;
 import wprebuild.kernel.generator.InitialImportGenerator;
 import wprebuild.kernel.id.ProjectId;
-import wprebuild.kernel.id.UserId;
 import wprebuild.kernel.runtime.ChangeApplicationResult;
 
 /**
@@ -73,7 +72,7 @@ public final class ImportOntologyFromUploadHandler implements CommandHandler<Imp
             throw new OntologyParseException("upload did not contain an ontology", null, null);
         }
         try {
-            ProjectId projectId = transactions.execute(status -> persist(command, context.user(), sources));
+            ProjectId projectId = transactions.execute(status -> persist(command, context, sources));
             if (projectId == null) {
                 throw new IllegalStateException("upload transaction returned no project");
             }
@@ -83,11 +82,11 @@ public final class ImportOntologyFromUploadHandler implements CommandHandler<Imp
         }
     }
 
-    private ProjectId persist(ImportOntologyFromUpload command, UserId user, List<OWLOntology> sources) {
-        ProjectId projectId = projects.insert(command.name(), command.description(), user);
+    private ProjectId persist(ImportOntologyFromUpload command, CommandContext context, List<OWLOntology> sources) {
+        ProjectId projectId = projects.insert(command.name(), command.description(), context.user());
         try {
             ChangeApplicationResult<List<OntologyKey>> applied =
-                    registry.get(projectId).pipeline().apply(user, new InitialImportGenerator(sources));
+                    registry.get(projectId).apply(context, new InitialImportGenerator(sources));
             if (applied.revision().isEmpty()) {
                 throw new IllegalStateException("uploaded project did not create a revision");
             }

@@ -81,8 +81,7 @@ public final class DeleteEntitiesHandler implements CommandHandler<DeleteEntitie
         if (found.isEmpty()) {
             return handle.runtime().head();
         }
-        ChangeApplicationResult<Set<OWLEntity>> applied =
-                handle.pipeline().apply(context.user(), new DeleteEntitiesGenerator(found));
+        ChangeApplicationResult<Set<OWLEntity>> applied = handle.apply(context, new DeleteEntitiesGenerator(found));
         RevisionNumber revision = applied.revision()
                 .map(Revision::number)
                 .orElseGet(() -> handle.runtime().head());

@@ -62,11 +62,9 @@ public final class MergeEntitiesHandler implements CommandHandler<MergeEntities,
         Objects.requireNonNull(context, "context");
         ProjectHandle handle = registry.get(command.projectId());
         String description = resolveDescription(handle, command);
-        ChangeApplicationResult<OWLEntity> applied = handle.pipeline()
-                .apply(
-                        context.user(),
-                        new MergeEntitiesGenerator(
-                                command.sources(), command.target(), command.treatment(), description));
+        ChangeApplicationResult<OWLEntity> applied = handle.apply(
+                context,
+                new MergeEntitiesGenerator(command.sources(), command.target(), command.treatment(), description));
         OWLEntity target = applied.result();
         Long revision = applied.revision()
                 .map(Revision::number)

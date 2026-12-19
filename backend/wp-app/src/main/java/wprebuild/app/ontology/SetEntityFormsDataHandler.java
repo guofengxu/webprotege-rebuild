@@ -89,12 +89,11 @@ public final class SetEntityFormsDataHandler implements CommandHandler<SetEntity
         PreparedSave prepared = handle.gate().read(() -> prepare(handle.runtime(), command));
         try {
             // BS-18: head is compared inside the generation lock by the three-arg apply.
-            ChangeApplicationResult<OWLEntity> applied = handle.pipeline()
-                    .apply(
-                            context.user(),
-                            new EntityFormChangeListGenerator(
-                                    prepared.entity(), prepared.pristine(), prepared.edited(), target),
-                            RevisionNumber.of(command.expectedHead()));
+            ChangeApplicationResult<OWLEntity> applied = handle.apply(
+                    context,
+                    new EntityFormChangeListGenerator(
+                            prepared.entity(), prepared.pristine(), prepared.edited(), target),
+                    RevisionNumber.of(command.expectedHead()));
             RevisionNumber head = applied.revision().map(Revision::number).orElseGet(() -> head(handle));
             log.info(
                     "saved entity forms for {} in project {} at head {}",
