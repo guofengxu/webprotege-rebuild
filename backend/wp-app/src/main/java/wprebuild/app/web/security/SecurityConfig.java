@@ -131,6 +131,7 @@ public class SecurityConfig {
                 .addFilterAfter(new ApiKeyAuthenticationFilter(apiKeys, users), SessionManagementFilter.class)
                 .addFilterAfter(
                         new BearerTokenAuthenticationFilter(accessTokens, users), ApiKeyAuthenticationFilter.class)
+                .addFilterAfter(new ApiKeyCapabilityFilter(json), BearerTokenAuthenticationFilter.class)
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(new ProblemDetailEntryPoint(json))
                         .accessDeniedHandler(new ProblemDetailAccessDenied(json)))
                 .formLogin(AbstractHttpConfigurer::disable)

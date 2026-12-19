@@ -16,6 +16,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import wprebuild.app.access.Action;
+import wprebuild.app.access.ApiKeyService;
 import wprebuild.app.bus.Command;
 import wprebuild.app.bus.CommandBus;
 import wprebuild.app.bus.CommandContext;
@@ -45,6 +46,10 @@ class ApproveChangeProposalHandler implements CommandHandler<ApproveChangePropos
 
     static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 
+    static final String PROPOSAL_KEY_REVOKED = "PROPOSAL_KEY_REVOKED";
+
+    static final String KEY_REVOKED = "KEY_REVOKED";
+
     private static final String VALIDATION_FAILED = "VALIDATION_FAILED";
 
     private static final Logger log = LoggerFactory.getLogger(ApproveChangeProposalHandler.class);
@@ -52,16 +57,19 @@ class ApproveChangeProposalHandler implements CommandHandler<ApproveChangePropos
     private final ChangeProposalRepository proposals;
     private final List<ProposalExecutor<?>> executors;
     private final ObjectProvider<CommandBus> bus;
+    private final ApiKeyService apiKeys;
     private final TransactionTemplate transactions;
 
     ApproveChangeProposalHandler(
             ChangeProposalRepository proposals,
             List<ProposalExecutor<?>> executors,
             ObjectProvider<CommandBus> bus,
+            ApiKeyService apiKeys,
             PlatformTransactionManager transactionManager) {
         this.proposals = Objects.requireNonNull(proposals, "proposals");
         this.executors = List.copyOf(Objects.requireNonNull(executors, "executors"));
         this.bus = Objects.requireNonNull(bus, "command bus");
+        this.apiKeys = Objects.requireNonNull(apiKeys, "api keys");
         TransactionTemplate template =
                 new TransactionTemplate(Objects.requireNonNull(transactionManager, "transaction manager"));
         template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -105,6 +113,19 @@ class ApproveChangeProposalHandler implements CommandHandler<ApproveChangePropos
         ChangeProposal proposal =
                 proposals.find(projectId, proposalId).orElseThrow(() -> new NotFoundException("proposal not found"));
         UserId approver = context.user();
+        if (proposingKeyMissing(proposal)) {
+            boolean rejected = Boolean.TRUE.equals(transactions.execute(
+                    status -> proposals.rejectIfPending(projectId, proposalId, KEY_REVOKED, approver)));
+            if (rejected) {
+                log.info(
+                        "rejected change proposal {} for project {} key revoked decided by {}",
+                        proposalId,
+                        projectId,
+                        approver.value());
+                throw new ConflictException(PROPOSAL_KEY_REVOKED, "the proposing API key has been revoked");
+            }
+            throw claimFailed(projectId, proposalId);
+        }
         boolean claimed = Boolean.TRUE.equals(transactions.execute(status -> proposals.claim(projectId, proposalId)));
         if (!claimed) {
             throw claimFailed(projectId, proposalId);
@@ -154,6 +175,14 @@ class ApproveChangeProposalHandler implements CommandHandler<ApproveChangePropos
         Command<Object> original = typed.toCommand(proposal.projectId(), proposal.arguments());
         Object result = bus.getObject().execute(approver, original);
         return typed.revisionOf(result);
+    }
+
+    private boolean proposingKeyMissing(ChangeProposal proposal) {
+        UUID keyId = proposal.apiKeyId();
+        if (keyId == null) {
+            return true;
+        }
+        return apiKeys.existingKeyNames(Set.of(keyId)).isEmpty();
     }
 
     private RuntimeException claimFailed(ProjectId projectId, UUID proposalId) {

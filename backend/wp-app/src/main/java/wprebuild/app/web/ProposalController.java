@@ -48,7 +48,8 @@ public class ProposalController {
                             schema = @Schema(implementation = ApproveProposalResponse.class)))
     @ApiResponse(
             responseCode = "403",
-            description = "API key not allowed, or the caller lacks the original command's permission",
+            description =
+                    "API key not allowed (code API_KEY_NOT_ALLOWED), or the caller lacks the original command's permission",
             content =
                     @Content(
                             mediaType = "application/problem+json",
@@ -62,7 +63,8 @@ public class ProposalController {
                             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(
             responseCode = "409",
-            description = "Proposal is not pending or has expired",
+            description =
+                    "Proposal is not pending, has expired, or the proposing API key was revoked (code PROPOSAL_KEY_REVOKED)",
             content =
                     @Content(
                             mediaType = "application/problem+json",

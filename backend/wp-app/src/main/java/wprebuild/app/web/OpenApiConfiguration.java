@@ -74,7 +74,7 @@ public class OpenApiConfiguration {
         ApiResponse existing = responses.get(code);
         if (existing != null && existing.getContent() != null) {
             MediaType media = existing.getContent().get(PROBLEM_MEDIA);
-            if (media != null && media.getSchema() != null && media.getSchema().getOneOf() != null) {
+            if (media != null && media.getSchema() != null) {
                 return;
             }
         }

@@ -1271,6 +1271,8 @@ export interface components {
             /** Format: date-time */
             lastUsedAt?: string;
             name?: string;
+            /** @enum {string} */
+            scope?: "READ" | "PROPOSE" | "FULL";
         };
         ApplyUploadMergeRequest: {
             /** Format: int64 */
@@ -1395,6 +1397,8 @@ export interface components {
         };
         CreateApiKeyRequest: {
             name?: string;
+            /** @enum {string} */
+            scope?: "READ" | "PROPOSE" | "FULL";
         };
         CreateDiscussionThreadRequest: {
             body: string;
@@ -1659,6 +1663,8 @@ export interface components {
             /** Format: uuid */
             keyId?: string;
             name?: string;
+            /** @enum {string} */
+            scope?: "READ" | "PROPOSE" | "FULL";
         };
         IssuedTokensResponse: {
             /** Format: date-time */
@@ -7956,7 +7962,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Access denied */
+            /** @description API key not allowed (code API_KEY_NOT_ALLOWED), or the caller lacks the original command's permission */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7965,7 +7971,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Not found */
+            /** @description Proposal not found in this project */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7974,7 +7980,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Conflict */
+            /** @description Proposal is not pending, has expired, or the proposing API key was revoked (code PROPOSAL_KEY_REVOKED) */
             409: {
                 headers: {
                     [name: string]: unknown;

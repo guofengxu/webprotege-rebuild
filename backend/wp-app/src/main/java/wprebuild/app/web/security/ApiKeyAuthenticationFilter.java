@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -16,7 +18,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
+import wprebuild.app.access.ApiKeyScope;
 import wprebuild.app.access.ApiKeyService;
+import wprebuild.app.access.AuthenticatedKey;
 import wprebuild.app.access.UserAccount;
 import wprebuild.app.access.UserService;
 
@@ -47,6 +51,20 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
         return authentication instanceof ApiKeyAuthentication;
     }
 
+    public static Optional<UUID> keyId(Authentication authentication) {
+        if (authentication instanceof ApiKeyAuthentication auth) {
+            return Optional.of(auth.keyId);
+        }
+        return Optional.empty();
+    }
+
+    public static Optional<ApiKeyScope> scope(Authentication authentication) {
+        if (authentication instanceof ApiKeyAuthentication auth) {
+            return Optional.of(auth.scope);
+        }
+        return Optional.empty();
+    }
+
     /**
      * SSE resumes on an async dispatch. The key is not stored in the session, so the dispatch has to authenticate
      * the header again or {@code AuthorizationFilter} treats the caller as anonymous.
@@ -64,20 +82,22 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
         SecurityContext context = SecurityContextHolder.createEmptyContext();
-        apiKeys.authenticate(request.getHeader(HEADER))
-                .flatMap(users::findById)
-                .filter(account -> !account.deleted() && !account.passwordResetRequired())
-                .map(ApiKeyAuthenticationFilter::authentication)
-                .ifPresent(context::setAuthentication);
+        apiKeys.authenticate(request.getHeader(HEADER)).flatMap(this::usable).ifPresent(context::setAuthentication);
         SecurityContextHolder.setContext(context);
         chain.doFilter(request, response);
     }
 
-    private static Authentication authentication(UserAccount account) {
+    private Optional<Authentication> usable(AuthenticatedKey key) {
+        return users.findById(key.userId())
+                .filter(account -> !account.deleted() && !account.passwordResetRequired())
+                .map(account -> authentication(account, key));
+    }
+
+    private static Authentication authentication(UserAccount account, AuthenticatedKey key) {
         List<GrantedAuthority> authorities = account.appRoles().stream()
                 .<GrantedAuthority>map(SimpleGrantedAuthority::new)
                 .toList();
-        return new ApiKeyAuthentication(account.userId().value(), authorities);
+        return new ApiKeyAuthentication(account.userId().value(), key.keyId(), key.scope(), authorities);
     }
 
     /**
@@ -89,9 +109,16 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
         private final String userId;
 
-        private ApiKeyAuthentication(String userId, Collection<? extends GrantedAuthority> authorities) {
+        private final UUID keyId;
+
+        private final ApiKeyScope scope;
+
+        private ApiKeyAuthentication(
+                String userId, UUID keyId, ApiKeyScope scope, Collection<? extends GrantedAuthority> authorities) {
             super(authorities);
             this.userId = Objects.requireNonNull(userId, "user id");
+            this.keyId = Objects.requireNonNull(keyId, "key id");
+            this.scope = Objects.requireNonNull(scope, "scope");
             setAuthenticated(true);
         }
 

@@ -50,6 +50,7 @@ class CreateChangeProposalHandler implements CommandHandler<CreateChangeProposal
                 proposalId,
                 command.projectId(),
                 context.user(),
+                command.apiKeyId(),
                 command.tool(),
                 command.arguments(),
                 command.summary(),

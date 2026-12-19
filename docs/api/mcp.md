@@ -78,11 +78,23 @@ The `summary` returned with a proposal is generated on the server from the valid
 
 ## Security
 
-**An API key carries the full authority of its owning user.** The same key can call every REST endpoint under `/api/**`, including write operations. MCP merely omits write tools; it does not restrict the key.
+Each API key has a **scope** chosen when it is created (`POST /api/me/api-keys`). The scope cannot be changed later; issue a new key if you need a different one.
+
+| Scope | REST `/api/**` | MCP read tools | MCP write tools (create a proposal) |
+|---|---|---|---|
+| `READ` | Safe methods only (GET, HEAD) | Yes | No (`API_KEY_SCOPE`) |
+| `PROPOSE` | Safe methods only | Yes | Yes |
+| `FULL` | All methods (existing behaviour) | Yes | Yes |
+
+Create keys for agents with **`PROPOSE`**. Keys created without `scope`, and keys that existed before this change, are `FULL`: they can still call REST write endpoints directly and skip the human-approval step. Replace those agent keys with `PROPOSE` keys.
+
+Any API key is rejected on proposal action endpoints (`POST /api/projects/{id}/proposals/{proposalId}/approve` and later reject / withdraw / resolve) with `403 API_KEY_NOT_ALLOWED`, including `FULL`.
+
+Revoking a key (including when the owning user is deleted) voids its pending proposals: approving them returns `409 PROPOSAL_KEY_REVOKED` and stores `REJECTED` / `KEY_REVOKED`.
 
 Recommendations:
 
 - Create a dedicated account for agents.
 - Grant that account only `CAN_VIEW` (or the minimum needed) on the projects it should see.
+- Issue a `PROPOSE` key for that account; do not reuse a `FULL` key.
 - Revoke leaked keys under **Personal settings**.
-- Scoped or read-only API keys are not available yet; that requires a separate change.

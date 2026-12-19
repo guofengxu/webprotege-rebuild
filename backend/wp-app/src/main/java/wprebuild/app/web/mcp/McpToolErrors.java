@@ -41,7 +41,7 @@ public final class McpToolErrors {
         return coded("INTERNAL_ERROR", GENERIC_MESSAGE, json);
     }
 
-    private static CallToolResult coded(String code, String message, JsonMapper json) {
+    static CallToolResult coded(String code, String message, JsonMapper json) {
         Map<String, String> body = new LinkedHashMap<>();
         body.put("code", code);
         body.put("message", message);

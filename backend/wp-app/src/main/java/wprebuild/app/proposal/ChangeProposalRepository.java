@@ -14,6 +14,7 @@ public interface ChangeProposalRepository {
             UUID proposalId,
             ProjectId projectId,
             UserId proposerId,
+            UUID apiKeyId,
             String tool,
             JsonNode arguments,
             String summary,
@@ -37,4 +38,10 @@ public interface ChangeProposalRepository {
     boolean markApplied(ProjectId projectId, UUID proposalId, long rev, UserId decidedBy);
 
     boolean markFailed(ProjectId projectId, UUID proposalId, String code, UserId decidedBy);
+
+    /**
+     * Sets a pending proposal to {@code REJECTED} with {@code failure_code}. Returns false when the
+     * row is no longer pending.
+     */
+    boolean rejectIfPending(ProjectId projectId, UUID proposalId, String failureCode, UserId decidedBy);
 }

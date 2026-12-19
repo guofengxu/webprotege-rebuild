@@ -317,7 +317,26 @@ class OpenApiResponseSchemasTest {
                 .containsExactly("MANCHESTER_FOREIGN_AXIOM");
         assertThat(texts(schema(spec, "ApproveProposalResponse").path("required")))
                 .contains("proposalId", "status", "revision");
+        assertThat(texts(schema(spec, "ApiKeyInfo")
+                        .path("properties")
+                        .path("scope")
+                        .path("enum")))
+                .containsExactly("READ", "PROPOSE", "FULL");
+        assertThat(texts(schema(spec, "IssuedApiKeyResponse")
+                        .path("properties")
+                        .path("scope")
+                        .path("enum")))
+                .containsExactly("READ", "PROPOSE", "FULL");
+        assertThat(texts(schema(spec, "CreateApiKeyRequest")
+                        .path("properties")
+                        .path("scope")
+                        .path("enum")))
+                .containsExactly("READ", "PROPOSE", "FULL");
         JsonNode approve = operation(spec, "approveChangeProposal");
+        assertThat(approve.path("responses").path("403").path("description").asString())
+                .contains("API_KEY_NOT_ALLOWED");
+        assertThat(approve.path("responses").path("409").path("description").asString())
+                .contains("PROPOSAL_KEY_REVOKED");
         assertThat(approve.path("responses")
                         .path("403")
                         .path("content")
