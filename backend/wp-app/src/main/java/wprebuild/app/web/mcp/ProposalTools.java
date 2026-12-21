@@ -22,6 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import wprebuild.app.access.ApiKeyScope;
+import wprebuild.app.bus.Command;
 import wprebuild.app.bus.CommandBus;
 import wprebuild.app.ontology.CreateEntities;
 import wprebuild.app.ontology.EntityActions;
@@ -40,14 +41,17 @@ import wprebuild.app.proposal.ProposalState;
 import wprebuild.app.proposal.ProposalTextPolicy;
 import wprebuild.app.revision.RevisionPage;
 import wprebuild.app.web.proposal.CreateEntitiesExecutor;
+import wprebuild.app.web.proposal.UpdateFrameExecutor;
 import wprebuild.app.web.security.ApiKeyCapabilityFilter;
 import wprebuild.kernel.id.ProjectId;
 import wprebuild.kernel.id.UserId;
 
-/** MCP write tool that creates a {@code propose_create_entities} change proposal. */
+/** MCP write tools that create change proposals. */
 public final class ProposalTools {
 
     static final String PROPOSE_CREATE_ENTITIES = CreateEntitiesExecutor.TOOL;
+
+    static final String PROPOSE_UPDATE_ENTITY_FRAME = UpdateFrameExecutor.TOOL;
 
     static final String LIST_CHANGE_PROPOSALS = "list_change_proposals";
 
@@ -74,6 +78,7 @@ public final class ProposalTools {
     List<ToolBinding> bindings() {
         return List.of(
                 new ToolBinding(definition(), this::call),
+                new ToolBinding(updateDefinition(), this::proposeUpdate),
                 new ToolBinding(listDefinition(), this::listOwn),
                 new ToolBinding(getDefinition(), this::getOwn));
     }
@@ -144,6 +149,70 @@ public final class ProposalTools {
                     user,
                     new CreateChangeProposal(
                             projectId, PROPOSE_CREATE_ENTITIES, canonical, summary, description, head, keyId));
+            return limits.encode(
+                    new ProposedChange(
+                            stored.proposalId(), stored.status().name(), stored.expiresAt(), stored.summary()),
+                    McpResultLimits.HINT_PAGE);
+        } catch (Exception failure) {
+            return McpToolErrors.from(failure, json);
+        }
+    }
+
+    private Tool updateDefinition() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("projectId", stringProp("Project id"));
+        properties.put(
+                "entityType",
+                enumProp(
+                        "OWL entity type (same tokens as get_entity_frame)",
+                        List.of(
+                                "class",
+                                "object-property",
+                                "data-property",
+                                "annotation-property",
+                                "named-individual")));
+        properties.put(
+                "from", objectProp("Frame the agent started from (same shape as REST Update*Frame.Request.from)"));
+        properties.put("to", objectProp("Edited frame (same shape as REST Update*Frame.Request.to)"));
+        Map<String, Object> description = stringProp("Optional agent note (plain text, at most " + MAX_DESCRIPTION
+                + " characters). Stored separately; not used in the summary.");
+        description.put("maxLength", MAX_DESCRIPTION);
+        properties.put("description", description);
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("properties", properties);
+        schema.put("required", List.of("projectId", "entityType", "from", "to"));
+        schema.put("additionalProperties", false);
+        return Tool.builder(PROPOSE_UPDATE_ENTITY_FRAME, schema)
+                .description(
+                        "Propose updating one entity frame. The proposal is not applied until a person approves it in the Web UI. Approval compares from with the stored frame (FRAME_CHANGED on conflict).")
+                .build();
+    }
+
+    private CallToolResult proposeUpdate(McpTransportContext context, CallToolRequest request) {
+        try {
+            ApiKeyScope scope = McpUserContext.requireScope(context);
+            if (!scope.allowsProposals()) {
+                return McpToolErrors.coded(
+                        ApiKeyCapabilityFilter.API_KEY_SCOPE, "API key scope does not allow proposing changes", json);
+            }
+            UserId user = McpUserContext.requireUser(context);
+            UUID keyId = McpUserContext.requireKeyId(context);
+            Map<String, Object> arguments = request.arguments() == null ? Map.of() : request.arguments();
+            ProjectId projectId = ProjectId.of(requireText(arguments.get("projectId"), "projectId"));
+            String entityType = requireText(arguments.get("entityType"), "entityType");
+            JsonNode from = requireObjectArgument(arguments.get("from"), "from");
+            JsonNode to = requireObjectArgument(arguments.get("to"), "to");
+            String description = parseDescription(arguments.get("description"));
+            Command<?> validated = UpdateFrameExecutor.command(projectId, entityType, from, to, json);
+            JsonNode canonical = UpdateFrameExecutor.canonical(validated, json);
+            ProposalTextPolicy.requireAllowed(canonical, description, properties.maxArgumentBytes(), json);
+            long head = headRevision(user, projectId);
+            String summary = UpdateFrameExecutor.summary(validated, json);
+            ChangeProposal stored = bus.execute(
+                    user,
+                    new CreateChangeProposal(
+                            projectId, PROPOSE_UPDATE_ENTITY_FRAME, canonical, summary, description, head, keyId));
             return limits.encode(
                     new ProposedChange(
                             stored.proposalId(), stored.status().name(), stored.expiresAt(), stored.summary()),
@@ -435,10 +504,29 @@ public final class ProposalTools {
         return "「" + text + "」";
     }
 
+    private JsonNode requireObjectArgument(Object raw, String field) {
+        if (raw == null) {
+            throw new IllegalArgumentException(field + " is required");
+        }
+        JsonNode node = json.valueToTree(raw);
+        if (node == null || node.isNull() || node.isMissingNode() || !node.isObject()) {
+            throw new IllegalArgumentException(field + " must be an object");
+        }
+        return node;
+    }
+
     private static Map<String, Object> stringProp(String description) {
         Map<String, Object> property = new LinkedHashMap<>();
         property.put("type", "string");
         property.put("description", description);
+        return property;
+    }
+
+    private static Map<String, Object> objectProp(String description) {
+        Map<String, Object> property = new LinkedHashMap<>();
+        property.put("type", "object");
+        property.put("description", description);
+        property.put("additionalProperties", true);
         return property;
     }
 

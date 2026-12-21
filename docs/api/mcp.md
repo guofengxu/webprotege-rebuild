@@ -58,6 +58,7 @@ Application failures use `isError: true` and a `{ "code", "message" }` body (for
 | `get_revision_diff` | Axiom changes in one revision | `projectId`, `revision`, optional `limit` (default 200, max 200) | `GET /api/projects/{id}/revisions/{rev}` (`getRevisionDiff`) | `VIEW_CHANGES` |
 | `list_entity_revisions` | Revisions that mention one entity | `projectId`, `iri`, optional `page` (default 0), optional `size` (default 50, max 200) | `GET /api/projects/{id}/entities/history` (`listEntityRevisions`) | `VIEW_CHANGES` |
 | `propose_create_entities` | Propose creating entities (not applied until a person approves) | `projectId`, `entityType`, `names` (1–50), optional `lang`, optional `parents`, optional `description` (≤ 500 characters) | `POST /api/projects/{id}/entities` (`createEntities`) after approval | `VIEW_PROJECT` to propose; the original `CREATE_*` action to approve |
+| `propose_update_entity_frame` | Propose updating one class, object-property, data-property, annotation-property, or named-individual frame (`from` / `to`) | `projectId`, `entityType` (`class`, `object-property`, `data-property`, `annotation-property`, `named-individual`), `from`, `to` (each one frame, same shape as REST `Update*Frame.Request.from` / `.to`), optional `description` (≤ 500 characters) | `PUT /api/projects/{id}/frames/...` after approval | `VIEW_PROJECT` to propose; `EDIT_ONTOLOGY` to approve. Stale `from` → 409 `FRAME_CHANGED` |
 | `list_change_proposals` | List proposals created with the current API key (newest 50) | `projectId`, optional `state` | `GET /api/projects/{id}/proposals` (`listChangeProposals`) for this key only | `VIEW_PROJECT` |
 | `get_change_proposal` | Get one proposal created with the current API key | `projectId`, `proposalId` | `GET /api/projects/{id}/proposals/{proposalId}` (`getChangeProposal`) for this key only | `VIEW_PROJECT` |
 
@@ -69,7 +70,7 @@ IRIs must be absolute.
 
 MCP write tools only create a **change proposal**. A person signed in to the Web app must call `POST /api/projects/{id}/proposals/{proposalId}/approve` before the original command runs. That approve endpoint rejects API keys (`403 API_KEY_NOT_ALLOWED`) and requires `{expectedHead}` (the head the approver is looking at). MCP does not expose approve, reject, withdraw, or resolve tools.
 
-The `summary` returned with a proposal is generated on the server from the validated arguments (quoted names, truncated to 60 characters). Agent-supplied `description` is stored as plain text and is not used in the summary.
+The `summary` returned with a proposal is generated on the server from the validated arguments (quoted names, truncated to 60 characters; frame updates list per-field add/remove/change counts). Agent-supplied `description` is stored as plain text and is not used in the summary. For `propose_update_entity_frame`, copy `get_entity_frame`'s `result` object as `from` (not the `{result, truncated, hint}` envelope) and send the edited frame as `to`. Approval reuses the original frame handler: if the stored frame no longer matches `from`, the HTTP status is 409 `FRAME_CHANGED` and the proposal is `FAILED`.
 
 Stored status is `PENDING` / `EXECUTING` / `APPLIED` / `FAILED` / `REJECTED`. Reads add two computed states (database `now()`, never written back):
 
