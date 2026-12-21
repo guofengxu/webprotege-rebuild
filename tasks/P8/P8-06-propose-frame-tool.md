@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [security]
-status: todo
+status: done
 depends_on: [P8-05]
 ---
 
@@ -48,11 +48,19 @@ depends_on: [P8-05]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 删除实体工具（P8-07）；合并、回滚工具（首期不做）
 - 表单数据（`SetEntityFormsData`）与 Manchester 文本（P7）的提议
+
+## 执行记录
+- 日期：2026-12-19
+- 分支：feature/p8-06-propose-frame-tool
+- 测试：2026-12-19T23:02:59+08:00 通过（3 项）
+- 实际改动：新增 MCP 工具 propose_update_entity_frame：五种实体 Frame 的 from/to 提议、服务端字段差异摘要，批准时沿用原 Update*Frame 的 FRAME_CHANGED。web 经 Update*Frame.Request 与 JSON 比较，不引用 ontology.frame。
+- 偏差：摘要与命令还原走公开 Request/JSON，避免 web 直接依赖未暴露的 ontology.frame（ModularityTest）。
+- 审查：java-reviewer, code-reviewer, security-reviewer
