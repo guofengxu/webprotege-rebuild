@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from "@tanstack/vue-query";
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { fetchRevisions } from "@/features/history/api";
 import { useApiClient } from "@/shared/api/client";
@@ -11,6 +11,7 @@ import {
   useProposals,
   type ChangeProposalState,
 } from "./api";
+import ProposalDetail from "./ProposalDetail.vue";
 
 const visible = defineModel<boolean>({ default: false });
 
@@ -21,6 +22,7 @@ const props = defineProps<{
 const { t, te, locale } = useI18n();
 const client = useApiClient();
 const stateFilter = ref<ChangeProposalState>("PENDING");
+const selectedProposalId = ref<string | null>(null);
 const drawerActive = computed(
   () => visible.value && props.projectId.length > 0,
 );
@@ -80,6 +82,31 @@ function toolLabel(tool: string): string {
 function stateLabel(state: ChangeProposalState): string {
   return t(`proposals.states.${state}`);
 }
+
+async function openDetail(proposalId: string): Promise<void> {
+  selectedProposalId.value = proposalId;
+  await nextTick();
+  document
+    .querySelector<HTMLButtonElement>("[data-testid='proposals-back']")
+    ?.focus();
+}
+
+async function closeDetail(): Promise<void> {
+  const proposalId = selectedProposalId.value;
+  selectedProposalId.value = null;
+  await nextTick();
+  if (proposalId !== null) {
+    document
+      .querySelector<HTMLButtonElement>(
+        `[data-testid="proposal-open-${proposalId}"]`,
+      )
+      ?.focus();
+  }
+}
+
+function onDrawerClosed(): void {
+  selectedProposalId.value = null;
+}
 </script>
 
 <template>
@@ -88,15 +115,32 @@ function stateLabel(state: ChangeProposalState): string {
     v-model="visible"
     class="proposals-drawer-panel"
     :title="t('proposals.drawerTitle')"
-    size="28rem"
+    size="min(28rem, 100%)"
+    @closed="onDrawerClosed"
   >
-    <div class="proposals-drawer">
+    <div
+      v-if="selectedProposalId"
+      class="proposals-drawer"
+    >
+      <el-button
+        class="proposals-drawer__back"
+        data-testid="proposals-back"
+        @click="closeDetail"
+      >
+        {{ t("proposals.backToList") }}
+      </el-button>
+      <ProposalDetail
+        :project-id="projectId"
+        :proposal-id="selectedProposalId"
+      />
+    </div>
+    <div
+      v-else
+      class="proposals-drawer"
+    >
       <fieldset class="proposals-drawer__filter">
         <legend>{{ t("proposals.filter") }}</legend>
-        <el-radio-group
-          v-model="stateFilter"
-          :aria-label="t('proposals.filter')"
-        >
+        <el-radio-group v-model="stateFilter">
           <el-radio
             v-for="state in PROPOSAL_STATES"
             :key="state"
@@ -114,6 +158,7 @@ function stateLabel(state: ChangeProposalState): string {
         show-icon
         :closable="false"
         :title="loadError"
+        role="alert"
       />
 
       <el-alert
@@ -122,10 +167,11 @@ function stateLabel(state: ChangeProposalState): string {
         show-icon
         :closable="false"
         :title="revisionError"
+        role="alert"
       />
 
       <div
-        v-else-if="listQuery.isPending.value && items.length === 0"
+        v-if="listQuery.isPending.value && items.length === 0"
         role="status"
         aria-live="polite"
       >
@@ -133,7 +179,7 @@ function stateLabel(state: ChangeProposalState): string {
       </div>
 
       <p
-        v-else-if="items.length === 0"
+        v-else-if="!loadError && items.length === 0"
         class="proposals-drawer__empty"
         role="status"
       >
@@ -141,7 +187,7 @@ function stateLabel(state: ChangeProposalState): string {
       </p>
 
       <ul
-        v-else
+        v-else-if="!loadError && items.length > 0"
         class="proposals-drawer__list"
         :aria-busy="listQuery.isFetching.value ? 'true' : 'false'"
         :aria-label="t('proposals.drawerTitle')"
@@ -151,55 +197,63 @@ function stateLabel(state: ChangeProposalState): string {
           :key="item.proposalId"
           class="proposals-drawer__item"
         >
-          <div class="proposals-drawer__tool">
-            {{ toolLabel(item.tool) }}
-          </div>
-          <p class="proposals-drawer__summary">
-            {{ item.summary }}
-          </p>
-          <dl class="proposals-drawer__meta">
-            <div>
-              <dt>{{ t("proposals.state") }}</dt>
-              <dd>{{ stateLabel(item.state) }}</dd>
-            </div>
-            <div>
-              <dt>{{ t("proposals.proposer") }}</dt>
-              <dd>{{ item.proposerId }}</dd>
-            </div>
-            <div>
-              <dt>{{ t("proposals.apiKey") }}</dt>
-              <dd>
-                <span v-if="item.apiKeyName">{{ item.apiKeyName }}</span>
-                <span
-                  v-if="item.keyRevoked"
-                  class="proposals-drawer__revoked"
-                >{{
-                  item.apiKeyName
-                    ? ` · ${t("proposals.keyRevoked")}`
-                    : t("proposals.keyRevoked")
-                }}</span>
-              </dd>
-            </div>
-            <div>
-              <dt>{{ t("proposals.createdAt") }}</dt>
-              <dd>{{ formatDateTime(item.createdAt) }}</dd>
-            </div>
-            <div>
-              <dt>{{ t("proposals.expiresAt") }}</dt>
-              <dd>{{ formatDateTime(item.expiresAt) }}</dd>
-            </div>
-          </dl>
-          <p
-            v-if="currentRevision !== null"
-            class="proposals-drawer__revision"
+          <button
+            type="button"
+            class="proposals-drawer__open"
+            :data-testid="`proposal-open-${item.proposalId}`"
+            :aria-label="`${t('proposals.openDetail')}: ${item.summary}`"
+            @click="openDetail(item.proposalId)"
           >
-            {{
-              t("proposals.basedOnRevision", {
-                base: item.baseRevision,
-                current: currentRevision,
-              })
-            }}
-          </p>
+            <div class="proposals-drawer__tool">
+              {{ toolLabel(item.tool) }}
+            </div>
+            <p class="proposals-drawer__summary">
+              {{ item.summary }}
+            </p>
+            <dl class="proposals-drawer__meta">
+              <div>
+                <dt>{{ t("proposals.state") }}</dt>
+                <dd>{{ stateLabel(item.state) }}</dd>
+              </div>
+              <div>
+                <dt>{{ t("proposals.proposer") }}</dt>
+                <dd>{{ item.proposerId }}</dd>
+              </div>
+              <div>
+                <dt>{{ t("proposals.apiKey") }}</dt>
+                <dd>
+                  <span v-if="item.apiKeyName">{{ item.apiKeyName }}</span>
+                  <span
+                    v-if="item.keyRevoked"
+                    class="proposals-drawer__revoked"
+                  >{{
+                    item.apiKeyName
+                      ? ` · ${t("proposals.keyRevoked")}`
+                      : t("proposals.keyRevoked")
+                  }}</span>
+                </dd>
+              </div>
+              <div>
+                <dt>{{ t("proposals.createdAt") }}</dt>
+                <dd>{{ formatDateTime(item.createdAt) }}</dd>
+              </div>
+              <div>
+                <dt>{{ t("proposals.expiresAt") }}</dt>
+                <dd>{{ formatDateTime(item.expiresAt) }}</dd>
+              </div>
+            </dl>
+            <p
+              v-if="currentRevision !== null"
+              class="proposals-drawer__revision"
+            >
+              {{
+                t("proposals.basedOnRevision", {
+                  base: item.baseRevision,
+                  current: currentRevision,
+                })
+              }}
+            </p>
+          </button>
         </li>
       </ul>
     </div>
@@ -250,12 +304,39 @@ function stateLabel(state: ChangeProposalState): string {
   gap: var(--wp-space-3, 12px);
 }
 
+.proposals-drawer__back {
+  align-self: flex-start;
+  min-width: 24px;
+  min-height: 24px;
+}
+
 .proposals-drawer__item {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
   padding-bottom: var(--wp-space-3, 12px);
   border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.proposals-drawer__open {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-height: 24px;
+}
+
+.proposals-drawer__open:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
 }
 
 .proposals-drawer__item:last-child {
