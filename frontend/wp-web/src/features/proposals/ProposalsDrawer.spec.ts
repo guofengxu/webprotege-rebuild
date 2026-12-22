@@ -114,6 +114,23 @@ test("defaults to PENDING and can switch to another state", async () => {
   wrapper.unmount();
 });
 
+test("clicking a list item opens the proposal detail", async () => {
+  const item = proposalItem({ summary: "open-me" });
+  const { wrapper } = await renderDrawer({
+    proposals: [item],
+  });
+  await flushPromises();
+
+  await wrapper
+    .get(`[data-testid="proposal-open-${item.proposalId}"]`)
+    .trigger("click");
+  await flushPromises();
+
+  expect(pageText(wrapper)).toContain("代理提供的说明（未经核实）");
+  expect(pageText(wrapper)).toContain("open-me");
+  wrapper.unmount();
+});
+
 test("shows an empty-list hint when there are no proposals", async () => {
   const { wrapper } = await renderDrawer({
     proposals: [],
@@ -154,6 +171,33 @@ async function renderDrawer(options: {
           [];
         return { json: proposalPage({ total: items.length, proposals: items }) };
       },
+      "GET /api/projects/{projectId}/proposals/{proposalId}": (req) => ({
+        json: {
+          ...proposalItem({
+            proposalId: req.params.proposalId,
+            summary:
+              options.proposals?.[0]?.summary ?? "Create class 「Pizza」",
+          }),
+          arguments: { names: ["Pizza"] },
+          description: "agent note",
+        },
+      }),
+      "GET /api/auth/me": () => ({
+        json: {
+          userId: "bob",
+          displayName: "bob",
+          email: "bob@example.com",
+          appRoles: [],
+        },
+      }),
+      "GET /api/projects/{id}/permissions/me": () => ({
+        json: {
+          projectId: PROJECT_ID,
+          role: "CAN_EDIT",
+          systemAdmin: false,
+          actions: ["VIEW_PROJECT", "EDIT_ONTOLOGY"],
+        },
+      }),
       "GET /api/projects/{id}/revisions": () => ({
         json: {
           page: 0,

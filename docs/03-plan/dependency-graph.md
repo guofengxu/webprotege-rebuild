@@ -241,7 +241,7 @@ flowchart LR
         P8_06["P8-06"]:::done
         P8_07["P8-07"]:::done
         P8_08["P8-08"]:::done
-        P8_09["P8-09"]:::todo
+        P8_09["P8-09"]:::done
         P8_10["P8-10"]:::todo
         P8_11["P8-11"]:::todo
     end
