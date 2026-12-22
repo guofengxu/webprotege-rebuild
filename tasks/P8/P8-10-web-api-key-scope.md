@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: web
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P8-02]
 ---
 
@@ -48,10 +48,18 @@ pnpm -C frontend --filter wp-web run typecheck
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 待批准提议面板（P8-08、P8-09）；修改已有 Key 的范围
+
+## 执行记录
+- 日期：2026-12-22
+- 分支：feature/p8-10-web-api-key-scope
+- 测试：2026-12-22T16:22:41+08:00 通过（4 项）
+- 实际改动：个人设置创建 API Key 时选择 READ/PROPOSE/FULL（默认 READ 并显式发送）；列表显示范围并对 FULL 做警告；撤销确认补充提议作废说明。
+- 偏差：无
+- 审查：vue-reviewer, typescript-reviewer, a11y-architect

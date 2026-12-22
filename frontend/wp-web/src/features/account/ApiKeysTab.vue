@@ -3,9 +3,22 @@ import { useQueryClient } from "@tanstack/vue-query";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import type { ApiKeyInfo, IssuedApiKeyResponse } from "@wp/api-types";
+import type {
+  ApiKeyInfo,
+  CreateApiKeyRequest,
+  IssuedApiKeyResponse,
+} from "@wp/api-types";
 import { problemMessage } from "@/shared/api/problem";
 import { useApiKeys, useCreateApiKey, useRevokeApiKey } from "./api";
+
+type ApiKeyScope = NonNullable<CreateApiKeyRequest["scope"]>;
+
+const DEFAULT_API_KEY_SCOPE: ApiKeyScope = "READ";
+const API_KEY_SCOPES = [
+  "READ",
+  "PROPOSE",
+  "FULL",
+] as const satisfies readonly ApiKeyScope[];
 
 const { t, locale } = useI18n();
 const queryClient = useQueryClient();
@@ -15,6 +28,7 @@ const revokeApiKey = useRevokeApiKey();
 
 const createOpen = ref(false);
 const createName = ref("");
+const createScope = ref<ApiKeyScope>(DEFAULT_API_KEY_SCOPE);
 const createNameError = ref("");
 const createSubmitError = ref("");
 const issuedOpen = ref(false);
@@ -52,6 +66,7 @@ function formatLastUsed(value: string | undefined): string {
 
 function openCreate(): void {
   createName.value = "";
+  createScope.value = DEFAULT_API_KEY_SCOPE;
   createNameError.value = "";
   createSubmitError.value = "";
   createOpen.value = true;
@@ -73,6 +88,7 @@ async function submitCreate(): Promise<void> {
     try {
       const issued: IssuedApiKeyResponse = await createApiKey.mutateAsync({
         name,
+        scope: createScope.value,
       });
       const plaintext = issued.apiKey?.trim() ?? "";
       scrubCreateMutationSecrets();
@@ -137,7 +153,7 @@ async function onRevoke(row: ApiKeyInfo): Promise<void> {
   const name = row.name?.trim() || keyId;
   try {
     await ElMessageBox.confirm(
-      t("account.revokeApiKeyMessage", { name }),
+      `${t("account.revokeApiKeyMessage", { name })}\n\n${t("account.revokeApiKeyProposalsHint")}`,
       t("account.revokeApiKeyTitle"),
       {
         type: "warning",
@@ -162,6 +178,38 @@ function revokeLabel(row: ApiKeyInfo): string {
   const name = row.name?.trim() || row.keyId || "";
   return `${t("account.revoke")} ${name}`.trim();
 }
+
+function resolveScope(scope: ApiKeyInfo["scope"]): ApiKeyScope {
+  return scope ?? "FULL";
+}
+
+function scopeName(scope: ApiKeyInfo["scope"]): string {
+  switch (resolveScope(scope)) {
+    case "READ":
+      return t("account.apiKeyScopeRead");
+    case "PROPOSE":
+      return t("account.apiKeyScopePropose");
+    case "FULL":
+      return t("account.apiKeyScopeFull");
+  }
+}
+
+function scopeHint(scope: ApiKeyScope): string {
+  switch (scope) {
+    case "READ":
+      return t("account.apiKeyScopeReadHint");
+    case "PROPOSE":
+      return t("account.apiKeyScopeProposeHint");
+    case "FULL":
+      return t("account.apiKeyScopeFullHint");
+  }
+}
+
+const scopeDescribedBy = computed(() =>
+  createScope.value === "FULL"
+    ? "api-key-scope-recommend api-key-scope-full-warning"
+    : "api-key-scope-recommend",
+);
 </script>
 
 <template>
@@ -209,6 +257,24 @@ function revokeLabel(row: ApiKeyInfo): string {
         min-width="160"
       />
       <el-table-column
+        :label="t('account.scope')"
+        min-width="140"
+      >
+        <template #default="{ row }">
+          <span class="api-keys-tab__scope-cell">
+            {{ scopeName(row.scope) }}
+            <el-tag
+              v-if="resolveScope(row.scope) === 'FULL'"
+              type="warning"
+              size="small"
+              class="api-keys-tab__scope-marker"
+            >
+              {{ t("account.apiKeyScopeFullMarker") }}
+            </el-tag>
+          </span>
+        </template>
+      </el-table-column>
+      <el-table-column
         :label="t('account.createdAt')"
         min-width="160"
       >
@@ -248,11 +314,12 @@ function revokeLabel(row: ApiKeyInfo): string {
     <el-dialog
       v-model="createOpen"
       :title="t('account.createApiKeyTitle')"
-      width="28rem"
+      width="min(36rem, 90%)"
       destroy-on-close
       :append-to-body="false"
     >
       <el-form
+        id="api-key-create-form"
         label-position="top"
         @submit.prevent="submitCreate"
       >
@@ -266,6 +333,40 @@ function revokeLabel(row: ApiKeyInfo): string {
             maxlength="128"
             autocomplete="off"
             @input="createNameError = ''"
+          />
+        </el-form-item>
+        <el-form-item :label="t('account.scope')">
+          <p
+            id="api-key-scope-recommend"
+            class="api-keys-tab__scope-recommend"
+          >
+            {{ t("account.apiKeyScopeRecommend") }}
+          </p>
+          <el-radio-group
+            v-model="createScope"
+            class="api-keys-tab__scopes"
+            :aria-label="t('account.scope')"
+            :aria-describedby="scopeDescribedBy"
+          >
+            <el-radio
+              v-for="scope in API_KEY_SCOPES"
+              :key="scope"
+              :value="scope"
+              class="api-keys-tab__scope-option"
+            >
+              <span class="api-keys-tab__scope-name">{{ scopeName(scope) }}</span>
+              <span class="api-keys-tab__scope-hint">{{ scopeHint(scope) }}</span>
+            </el-radio>
+          </el-radio-group>
+          <el-alert
+            v-if="createScope === 'FULL'"
+            id="api-key-scope-full-warning"
+            type="warning"
+            :closable="false"
+            show-icon
+            role="alert"
+            class="api-keys-tab__scope-warning"
+            :title="t('account.apiKeyScopeFullWarning')"
           />
         </el-form-item>
         <el-alert
@@ -282,6 +383,8 @@ function revokeLabel(row: ApiKeyInfo): string {
         </el-button>
         <el-button
           type="primary"
+          native-type="submit"
+          form="api-key-create-form"
           :loading="createApiKey.isPending.value"
           @click="submitCreate"
         >
@@ -359,5 +462,64 @@ function revokeLabel(row: ApiKeyInfo): string {
 
 .api-keys-tab__issued-input :deep(.el-input__inner) {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.api-keys-tab__scope-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.api-keys-tab__scope-recommend {
+  margin: 0 0 0.75rem;
+  color: var(--el-text-color-regular);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.api-keys-tab__scopes {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.api-keys-tab__scope-option {
+  height: auto;
+  align-items: flex-start;
+  margin-right: 0;
+  white-space: normal;
+}
+
+.api-keys-tab__scope-option :deep(.el-radio__label) {
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.api-keys-tab__scope-name {
+  display: block;
+}
+
+.api-keys-tab__scope-hint {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--el-text-color-regular);
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.api-keys-tab__scope-warning {
+  margin-top: 0.75rem;
+}
+
+.api-keys-tab__scope-warning :deep(.el-alert__title),
+.api-keys-tab__scope-warning :deep(.el-alert__icon) {
+  color: var(--el-text-color-primary);
+}
+
+.api-keys-tab__scope-marker {
+  --el-tag-text-color: var(--el-text-color-primary);
 }
 </style>
