@@ -69,6 +69,7 @@ class McpHistoryToolsTest {
             "list_entity_revisions",
             "propose_create_entities",
             "propose_update_entity_frame",
+            "propose_delete_entities",
             "list_change_proposals",
             "get_change_proposal");
 
