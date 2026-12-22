@@ -9,6 +9,8 @@ import { useApiClient, type ApiClient } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 import { queryKeys } from "@/shared/api/queryKeys";
 
+type IssueApiKeyRequest = Required<Pick<CreateApiKeyRequest, "name" | "scope">>;
+
 export function useApiKeys() {
   const client = useApiClient();
   return useQuery({
@@ -21,7 +23,7 @@ export function useCreateApiKey() {
   const client = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: CreateApiKeyRequest) => createApiKey(client, body),
+    mutationFn: (body: IssueApiKeyRequest) => createApiKey(client, body),
     // Do not retain IssuedApiKeyResponse (plaintext apiKey) in the mutation cache.
     gcTime: 0,
     onSuccess: async () => {
@@ -66,7 +68,7 @@ async function listApiKeys(client: ApiClient): Promise<ApiKeyInfo[]> {
 
 async function createApiKey(
   client: ApiClient,
-  body: CreateApiKeyRequest,
+  body: IssueApiKeyRequest,
 ): Promise<IssuedApiKeyResponse> {
   return unwrap(await client.POST("/api/me/api-keys", { body }));
 }

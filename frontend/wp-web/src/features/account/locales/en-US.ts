@@ -12,6 +12,7 @@ const enUS = {
     loadError: "Could not load data",
     retry: "Retry",
     name: "Name",
+    scope: "Scope",
     createdAt: "Created",
     lastUsedAt: "Last used",
     neverUsed: "Never used",
@@ -19,6 +20,20 @@ const enUS = {
     createApiKey: "Create",
     createApiKeyTitle: "Create API key",
     apiKeyNameRequired: "Enter a name",
+    apiKeyScopeRead: "Read",
+    apiKeyScopePropose: "Propose",
+    apiKeyScopeFull: "Full",
+    apiKeyScopeReadHint:
+      "Allows safe REST methods (GET, HEAD) and read-only MCP tools.",
+    apiKeyScopeProposeHint:
+      "Same as Read, and can create change proposals through MCP. Recommended for agents.",
+    apiKeyScopeFullHint:
+      "Allows all REST and MCP operations, including writing the ontology directly.",
+    apiKeyScopeRecommend:
+      "For agents, prefer Propose: the key can read and propose changes, but cannot skip confirmation and write the ontology directly.",
+    apiKeyScopeFullWarning:
+      "This key can modify the ontology directly, without confirmation.",
+    apiKeyScopeFullMarker: "No confirmation",
     create: "Create",
     cancel: "Cancel",
     creating: "Creating…",
@@ -32,6 +47,8 @@ const enUS = {
     revokeApiKeyTitle: "Revoke API key",
     revokeApiKeyMessage:
       "Revoke “{name}”? Requests using this key will fail immediately.",
+    revokeApiKeyProposalsHint:
+      "Pending change proposals created with this key can no longer be approved.",
     revokeConfirm: "Revoke",
     deviceName: "Device",
     accessExpiresAt: "Access token expires",
