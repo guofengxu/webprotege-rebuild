@@ -25,12 +25,15 @@ import wprebuild.app.access.ApiKeyScope;
 import wprebuild.app.bus.Command;
 import wprebuild.app.bus.CommandBus;
 import wprebuild.app.ontology.CreateEntities;
+import wprebuild.app.ontology.DeleteEntities;
+import wprebuild.app.ontology.DescribeEntities;
 import wprebuild.app.ontology.EntityActions;
 import wprebuild.app.ontology.GetAnnotationPropertyFrame;
 import wprebuild.app.ontology.GetClassFrame;
 import wprebuild.app.ontology.GetDataPropertyFrame;
 import wprebuild.app.ontology.GetObjectPropertyFrame;
 import wprebuild.app.ontology.ListRevisions;
+import wprebuild.app.ontology.dto.EntityNode;
 import wprebuild.app.proposal.ChangeProposal;
 import wprebuild.app.proposal.CreateChangeProposal;
 import wprebuild.app.proposal.GetOwnKeyProposal;
@@ -41,6 +44,7 @@ import wprebuild.app.proposal.ProposalState;
 import wprebuild.app.proposal.ProposalTextPolicy;
 import wprebuild.app.revision.RevisionPage;
 import wprebuild.app.web.proposal.CreateEntitiesExecutor;
+import wprebuild.app.web.proposal.DeleteEntitiesExecutor;
 import wprebuild.app.web.proposal.UpdateFrameExecutor;
 import wprebuild.app.web.security.ApiKeyCapabilityFilter;
 import wprebuild.kernel.id.ProjectId;
@@ -52,6 +56,8 @@ public final class ProposalTools {
     static final String PROPOSE_CREATE_ENTITIES = CreateEntitiesExecutor.TOOL;
 
     static final String PROPOSE_UPDATE_ENTITY_FRAME = UpdateFrameExecutor.TOOL;
+
+    static final String PROPOSE_DELETE_ENTITIES = DeleteEntitiesExecutor.TOOL;
 
     static final String LIST_CHANGE_PROPOSALS = "list_change_proposals";
 
@@ -79,6 +85,7 @@ public final class ProposalTools {
         return List.of(
                 new ToolBinding(definition(), this::call),
                 new ToolBinding(updateDefinition(), this::proposeUpdate),
+                new ToolBinding(deleteDefinition(), this::proposeDelete),
                 new ToolBinding(listDefinition(), this::listOwn),
                 new ToolBinding(getDefinition(), this::getOwn));
     }
@@ -213,6 +220,63 @@ public final class ProposalTools {
                     user,
                     new CreateChangeProposal(
                             projectId, PROPOSE_UPDATE_ENTITY_FRAME, canonical, summary, description, head, keyId));
+            return limits.encode(
+                    new ProposedChange(
+                            stored.proposalId(), stored.status().name(), stored.expiresAt(), stored.summary()),
+                    McpResultLimits.HINT_PAGE);
+        } catch (Exception failure) {
+            return McpToolErrors.from(failure, json);
+        }
+    }
+
+    private Tool deleteDefinition() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("projectId", stringProp("Project id"));
+        Map<String, Object> iris = new LinkedHashMap<>();
+        iris.put("type", "array");
+        iris.put("description", "Absolute IRIs to delete (1–" + DescribeEntities.MAX_IRIS + ")");
+        iris.put("minItems", 1);
+        iris.put("maxItems", DescribeEntities.MAX_IRIS);
+        iris.put("items", Map.of("type", "string"));
+        properties.put("iris", iris);
+        Map<String, Object> description = stringProp("Optional agent note (plain text, at most " + MAX_DESCRIPTION
+                + " characters). Stored separately; not used in the summary.");
+        description.put("maxLength", MAX_DESCRIPTION);
+        properties.put("description", description);
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("properties", properties);
+        schema.put("required", List.of("projectId", "iris"));
+        schema.put("additionalProperties", false);
+        return Tool.builder(PROPOSE_DELETE_ENTITIES, schema)
+                .description(
+                        "Propose deleting entities. The proposal is not applied until a person approves it in the Web UI. Missing IRIs are listed in the summary and do not block creating the proposal.")
+                .build();
+    }
+
+    private CallToolResult proposeDelete(McpTransportContext context, CallToolRequest request) {
+        try {
+            ApiKeyScope scope = McpUserContext.requireScope(context);
+            if (!scope.allowsProposals()) {
+                return McpToolErrors.coded(
+                        ApiKeyCapabilityFilter.API_KEY_SCOPE, "API key scope does not allow proposing changes", json);
+            }
+            UserId user = McpUserContext.requireUser(context);
+            UUID keyId = McpUserContext.requireKeyId(context);
+            Map<String, Object> arguments = request.arguments() == null ? Map.of() : request.arguments();
+            ProjectId projectId = ProjectId.of(requireText(arguments.get("projectId"), "projectId"));
+            Set<IRI> iris = parseIris(arguments.get("iris"));
+            String description = parseDescription(arguments.get("description"));
+            DeleteEntities validated = new DeleteEntities(projectId, iris);
+            JsonNode canonical = DeleteEntitiesExecutor.canonical(validated, json);
+            ProposalTextPolicy.requireAllowed(canonical, description, properties.maxArgumentBytes(), json);
+            long head = headRevision(user, projectId);
+            List<EntityNode> found = bus.execute(user, new DescribeEntities(projectId, validated.iris()));
+            String summary = DeleteEntitiesExecutor.summary(found, validated.iris(), head);
+            ChangeProposal stored = bus.execute(
+                    user,
+                    new CreateChangeProposal(
+                            projectId, PROPOSE_DELETE_ENTITIES, canonical, summary, description, head, keyId));
             return limits.encode(
                     new ProposedChange(
                             stored.proposalId(), stored.status().name(), stored.expiresAt(), stored.summary()),
@@ -376,6 +440,35 @@ public final class ProposalTools {
             names.add(String.valueOf(item));
         }
         return List.copyOf(names);
+    }
+
+    private static Set<IRI> parseIris(Object raw) {
+        if (!(raw instanceof List<?> list)) {
+            throw new IllegalArgumentException("iris is required");
+        }
+        if (list.isEmpty()) {
+            throw new IllegalArgumentException("iris must not be empty");
+        }
+        if (list.size() > DescribeEntities.MAX_IRIS) {
+            throw new IllegalArgumentException("iris must contain at most " + DescribeEntities.MAX_IRIS + " entries");
+        }
+        Set<IRI> iris = new LinkedHashSet<>();
+        for (Object item : list) {
+            if (item == null) {
+                throw new IllegalArgumentException("iris entries must be strings");
+            }
+            IRI iri;
+            try {
+                iri = IRI.create(String.valueOf(item));
+            } catch (RuntimeException ex) {
+                throw new IllegalArgumentException("IRI is invalid");
+            }
+            if (!iri.isAbsolute()) {
+                throw new IllegalArgumentException("IRI must be absolute");
+            }
+            iris.add(iri);
+        }
+        return Set.copyOf(iris);
     }
 
     private static Set<IRI> parseParents(Object raw) {

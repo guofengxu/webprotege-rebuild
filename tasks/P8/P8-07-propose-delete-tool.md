@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [security]
-status: todo
+status: done
 depends_on: [P8-06]
 ---
 
@@ -50,11 +50,19 @@ depends_on: [P8-06]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 合并实体、回滚修订的工具（首期不做）
 - 删除前计算受影响公理的“试运行”预览；`DescribeEntities` 的 REST 接口
+
+## 执行记录
+- 日期：2026-12-22
+- 分支：feature/p8-07-propose-delete-tool
+- 测试：2026-12-22T01:03:28+08:00 通过（3 项）
+- 实际改动：新增 DescribeEntities 查询与 propose_delete_entities MCP 工具；摘要列出显示名、类型与 IRI，删除权限由原处理器按类型校验，摘要过滤 Unicode 格式字符。
+- 偏差：摘要对显示名过滤 Unicode 格式/控制字符，避免干扰批准人看到的 IRI（安全审查 MEDIUM）。
+- 审查：java-reviewer, code-reviewer, security-reviewer
