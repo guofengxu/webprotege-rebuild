@@ -50,6 +50,9 @@ test("project data keys start with project(id)", () => {
     queryKeys.members(id),
     queryKeys.memberCandidates(id, "ada"),
     queryKeys.myPermissions(id),
+    queryKeys.proposalsAll(id),
+    queryKeys.proposals(id, "PENDING", 0, 20),
+    queryKeys.proposal(id, "11111111-1111-1111-1111-111111111111"),
     queryKeys.webhooks.list(id),
     queryKeys.webhooks.deliveries(id, "wh-1"),
     queryKeys.projects.ontologies(id),
@@ -157,6 +160,38 @@ test("memberCandidates starts with members(id) and includes the query", () => {
   );
   expect(queryKeys.memberCandidates(id, "ada")).not.toEqual(
     queryKeys.memberCandidates("other", "ada"),
+  );
+});
+
+test("proposal keys nest under proposalsAll", () => {
+  expect(queryKeys.proposalsAll(id)).toEqual([
+    ...queryKeys.project(id),
+    "proposals",
+  ]);
+  expectPrefix(
+    queryKeys.proposals(id, "PENDING", 0, 20),
+    queryKeys.proposalsAll(id),
+  );
+  expect(queryKeys.proposals(id, "PENDING", 0, 20)).toEqual([
+    ...queryKeys.proposalsAll(id),
+    "PENDING",
+    0,
+    20,
+  ]);
+  expectPrefix(
+    queryKeys.proposal(id, "prop-1"),
+    queryKeys.proposalsAll(id),
+  );
+  expect(queryKeys.proposal(id, "prop-1")).toEqual([
+    ...queryKeys.proposalsAll(id),
+    "item",
+    "prop-1",
+  ]);
+  expect(queryKeys.proposals(id, "PENDING", 0, 20)).not.toEqual(
+    queryKeys.proposals(id, "APPLIED", 0, 20),
+  );
+  expect(queryKeys.proposal(id, "prop-1")).not.toEqual(
+    queryKeys.proposal(id, "prop-2"),
   );
 });
 

@@ -113,6 +113,20 @@ export const queryKeys = {
   myPermissions(id: string) {
     return [...queryKeys.project(id), "permissions", "me"] as const;
   },
+  proposalsAll(id: string) {
+    return [...queryKeys.project(id), "proposals"] as const;
+  },
+  proposals(
+    id: string,
+    state: string,
+    page: number,
+    size: number,
+  ) {
+    return [...queryKeys.proposalsAll(id), state, page, size] as const;
+  },
+  proposal(id: string, proposalId: string) {
+    return [...queryKeys.proposalsAll(id), "item", proposalId] as const;
+  },
   tagsAll(id: string) {
     return [...queryKeys.project(id), "tags"] as const;
   },

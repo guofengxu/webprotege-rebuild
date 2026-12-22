@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: web
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P8-04, P7-08]
 ---
 
@@ -53,12 +53,20 @@ pnpm -C frontend --filter wp-web run typecheck
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 提议详情、批准、拒绝、撤回、核对（P8-09）
 - API Key 范围界面（P8-10）
 - WebSocket 或浏览器通知推送
+
+## 执行记录
+- 日期：2026-12-22
+- 分支：feature/p8-08-web-proposals-list
+- 测试：2026-12-22T09:15:32+08:00 通过（4 项）
+- 实际改动：项目工具栏增加待批准提议徽标按钮与只读抽屉列表：30 秒轮询、窗口聚焦刷新、Key 已撤销标记、提议基于修订 N / 当前修订 M，以及状态筛选。
+- 偏差：无
+- 审查：vue-reviewer, typescript-reviewer, a11y-architect
