@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: e2e
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P8-07, P8-09, P8-10]
 ---
 
@@ -57,11 +57,19 @@ pnpm -C frontend --filter wp-web exec playwright test -c playwright.mcp.config.t
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 修复验收中发现的功能缺陷（写入「阻塞」，由人决定开修复卡）
 - 移动端；合并、回滚工具
+
+## 执行记录
+- 日期：2026-12-22
+- 分支：feature/p8-11-mcp-write-acceptance
+- 测试：2026-12-22T21:36:31+08:00 通过（8 项）
+- 实际改动：新增 Playwright MCP 写工具端到端验收：PROPOSE Key、提议批准/撤回、修订来源标记、REST 范围拒绝与 Key 撤销。
+- 偏差：未复用 M4 的显示语言设置（该助手在本卡环境不稳定），改为用默认显示名并同时接受中英标签。为避免 API Key 明文进入报告附件，playwright.mcp.config.ts 关闭 trace/screenshot/video。默认 playwright.config.ts 增加 testIgnore mcp/**，避免预览服误跑本卡。
+- 审查：e2e-runner, pr-test-analyzer

@@ -2,11 +2,10 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 239 张卡：完成 215，进行中 0，阻塞 0，挂起 2，取消 1，待办 21。
+共 239 张卡：完成 216，进行中 0，阻塞 0，挂起 2，取消 1，待办 20。
 
 ## 现在可以开工的卡（按本地文件计算）
 
-- [P8-11](P8/P8-11-mcp-write-acceptance.md) MCP 写工具端到端验收：PROPOSE Key → MCP 提议 → Web 批准与拒绝 → 修订历史中的来源标记
 - [P9-01](P9/P9-01-projection-constraint-rows.md) 编辑器投影：从 TBox 抽出基数限制、函数属性与枚举成员（纯计算，不写库）
 
 ## 挂起中
@@ -274,7 +273,7 @@
 | [P8-08](P8/P8-08-web-proposals-list.md) | Web 端：项目工具栏的待批准提议按钮与抽屉列表（徽标计数、30 秒轮询、Key 已撤销标记、基于修订与当前修订） | wp-web | web | M | 完成 | P8-04、P7-08 |
 | [P8-09](P8/P8-09-web-proposal-actions.md) | Web 端：提议详情（参数预览、折叠的代理说明）与批准、拒绝、撤回、核对操作及错误提示 | wp-web | web | M | 完成 | P8-08 |
 | [P8-10](P8/P8-10-web-api-key-scope.md) | Web 端：个人设置中创建 API Key 时选择范围（READ / PROPOSE / FULL，默认 READ），列表显示范围 | wp-web | web | S | 完成 | P8-02 |
-| [P8-11](P8/P8-11-mcp-write-acceptance.md) | MCP 写工具端到端验收：PROPOSE Key → MCP 提议 → Web 批准与拒绝 → 修订历史中的来源标记 | wp-web | e2e | M | 待办（可开工） | P8-07、P8-09、P8-10 |
+| [P8-11](P8/P8-11-mcp-write-acceptance.md) | MCP 写工具端到端验收：PROPOSE Key → MCP 提议 → Web 批准与拒绝 → 修订历史中的来源标记 | wp-web | e2e | M | 完成 | P8-07、P8-09、P8-10 |
 
 ## P9
 
