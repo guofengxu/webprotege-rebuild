@@ -247,7 +247,7 @@ flowchart LR
     end
     subgraph P9
         P9_01["P9-01"]:::done
-        P9_02["P9-02"]:::todo
+        P9_02["P9-02"]:::done
         P9_03["P9-03"]:::todo
         P9_04["P9-04"]:::todo
         P9_05["P9-05"]:::todo

@@ -48,15 +48,25 @@ class ProjectionStatisticsRefreshTest {
 
     private static final String CSRF_HEADER = "X-XSRF-TOKEN";
 
-    private static final List<String> TABLES =
-            List.of("entities", "labels", "hierarchy_edges", "property_domains", "property_ranges");
+    private static final List<String> TABLES = List.of(
+            "entities",
+            "labels",
+            "hierarchy_edges",
+            "property_domains",
+            "property_ranges",
+            "class_restrictions",
+            "functional_properties",
+            "enumeration_members");
 
     private static final List<String> QUALIFIED_TABLES = List.of(
             "projection.entities",
             "projection.labels",
             "projection.hierarchy_edges",
             "projection.property_domains",
-            "projection.property_ranges");
+            "projection.property_ranges",
+            "projection.class_restrictions",
+            "projection.functional_properties",
+            "projection.enumeration_members");
 
     private final MockMvc mockMvc;
 
@@ -102,7 +112,7 @@ class ProjectionStatisticsRefreshTest {
     }
 
     @Test
-    void refreshStatistics_increments_analyze_count_on_all_five_tables() {
+    void refreshStatistics_increments_analyze_count_on_all_projection_tables() {
         Map<String, Long> before = analyzeCounts();
 
         writer.refreshStatistics();

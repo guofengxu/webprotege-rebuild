@@ -25,8 +25,16 @@ import wprebuild.kernel.id.ProjectId;
 @DatabaseTest
 class ProjectionWriterTest {
 
-    private static final List<String> TABLES =
-            List.of("project_state", "entities", "labels", "hierarchy_edges", "property_domains", "property_ranges");
+    private static final List<String> TABLES = List.of(
+            "project_state",
+            "entities",
+            "labels",
+            "hierarchy_edges",
+            "property_domains",
+            "property_ranges",
+            "class_restrictions",
+            "functional_properties",
+            "enumeration_members");
 
     private final ProjectionWriter writer;
     private final JdbcClient jdbc;
@@ -39,7 +47,7 @@ class ProjectionWriterTest {
     }
 
     @Test
-    void projection_schema_has_all_six_tables() {
+    void projection_schema_has_expected_tables() {
         List<String> tables = jdbc.sql("""
                         select table_name
                         from information_schema.tables

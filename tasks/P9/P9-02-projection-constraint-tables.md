@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: db
 ecc_extra: [concurrency]
-status: todo
+status: done
 depends_on: [P9-01, P8-02]
 ---
 
@@ -65,12 +65,20 @@ P9-01 抽出的三类约束行写进投影库：新增 V17 迁移建表，`Proje
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - `ProjectionContract.VERSION` 递增与 `docs/api/projection.md` 的「Contract version」「How the instance store uses projection tables」两节（P9-07）
 - 实例库读取新表（P9-03）
 - 启动时扫描所有项目、主动重建（升级时由人调用管理端重建接口，见 ADR-016 第 4 条）
+
+## 执行记录
+- 日期：2026-12-24
+- 分支：feature/p9-02-projection-constraint-tables
+- 测试：2026-12-24T09:27:36+08:00 通过（3 项）
+- 实际改动：V17 新增 class_restrictions / functional_properties / enumeration_members；ProjectionWriter 全量与增量写入这三张表；保存的 contract_version 与 VERSION 不一致时下一条修订走全量重建。VERSION 仍为 1。插入与按主体删除抽到包内类 ProjectionConstraintWriter。
+- 偏差：无
+- 审查：database-reviewer, java-reviewer, silent-failure-hunter

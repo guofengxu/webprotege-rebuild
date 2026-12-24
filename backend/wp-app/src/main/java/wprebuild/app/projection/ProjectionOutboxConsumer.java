@@ -114,8 +114,8 @@ public class ProjectionOutboxConsumer implements OutboxConsumer {
         long maxRevNo =
                 projectMessages.stream().mapToLong(OutboxMessage::revNo).max().orElseThrow();
         writer.lockProject(projectId);
-        Optional<Long> stored = writer.projectRevNo(projectId);
-        if (stored.isPresent() && maxRevNo <= stored.get()) {
+        Optional<ProjectionWriter.ProjectState> stored = writer.projectState(projectId);
+        if (stored.isPresent() && maxRevNo <= stored.get().revNo()) {
             return ProjectOutcome.SKIPPED;
         }
         ProjectHandle handle = registry.get(projectId);
@@ -130,11 +130,11 @@ public class ProjectionOutboxConsumer implements OutboxConsumer {
             }
             return null;
         });
-        if (stored.isEmpty()) {
+        if (stored.isEmpty() || stored.get().contractVersion() != ProjectionContract.VERSION) {
             rebuilder.rebuild(projectId);
             return ProjectOutcome.FULL_REBUILD;
         }
-        long fromRev = stored.get() + 1;
+        long fromRev = stored.get().revNo() + 1;
         List<OntologyChange> changes;
         try (var stream = revisionLog.read(projectId, RevisionNumber.of(fromRev), RevisionNumber.of(maxRevNo))) {
             changes = stream.map(Revision::changes).flatMap(List::stream).toList();

@@ -81,6 +81,17 @@ class CoreSchemaTest {
     }
 
     @Test
+    void v17_projection_constraint_tables_exist() {
+        List<String> tables = jdbcClient.sql("""
+                        select table_name
+                        from information_schema.tables
+                        where table_schema = 'projection'
+                          and table_type = 'BASE TABLE'
+                        """).query(String.class).list();
+        assertThat(tables).contains("class_restrictions", "functional_properties", "enumeration_members");
+    }
+
+    @Test
     void revisions_reject_rev_no_zero() {
         String userId = "schema-" + UUID.randomUUID();
         UUID projectId = UUID.randomUUID();
