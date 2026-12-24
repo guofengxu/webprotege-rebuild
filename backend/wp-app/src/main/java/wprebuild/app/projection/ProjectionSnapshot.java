@@ -12,7 +12,10 @@ public record ProjectionSnapshot(
         List<LabelRow> labels,
         List<HierarchyEdgeRow> hierarchyEdges,
         List<DomainRow> domains,
-        List<RangeRow> ranges) {
+        List<RangeRow> ranges,
+        List<RestrictionRow> restrictions,
+        List<FunctionalPropertyRow> functional,
+        List<EnumerationMemberRow> enumerations) {
 
     public ProjectionSnapshot {
         entities = List.copyOf(Objects.requireNonNull(entities, "entities"));
@@ -20,6 +23,9 @@ public record ProjectionSnapshot(
         hierarchyEdges = List.copyOf(Objects.requireNonNull(hierarchyEdges, "hierarchyEdges"));
         domains = List.copyOf(Objects.requireNonNull(domains, "domains"));
         ranges = List.copyOf(Objects.requireNonNull(ranges, "ranges"));
+        restrictions = List.copyOf(Objects.requireNonNull(restrictions, "restrictions"));
+        functional = List.copyOf(Objects.requireNonNull(functional, "functional"));
+        enumerations = List.copyOf(Objects.requireNonNull(enumerations, "enumerations"));
     }
 
     public record EntityRow(String iri, String entityType, boolean deprecated) {
@@ -58,6 +64,59 @@ public record ProjectionSnapshot(
             Objects.requireNonNull(propertyIri, "propertyIri");
             Objects.requireNonNull(rangeIri, "rangeIri");
             Objects.requireNonNull(rangeKind, "rangeKind");
+        }
+    }
+
+    public record RestrictionRow(
+            String classIri,
+            String propertyIri,
+            String propertyKind,
+            Integer minCount,
+            Integer maxCount,
+            String fillerIri) {
+        public RestrictionRow {
+            Objects.requireNonNull(classIri, "classIri");
+            Objects.requireNonNull(propertyIri, "propertyIri");
+            Objects.requireNonNull(propertyKind, "propertyKind");
+            if (minCount == null && maxCount == null) {
+                throw new IllegalArgumentException("minCount or maxCount required");
+            }
+            if (minCount != null && minCount < 1) {
+                throw new IllegalArgumentException("minCount must be >= 1");
+            }
+            if (maxCount != null && maxCount < 0) {
+                throw new IllegalArgumentException("maxCount must be >= 0");
+            }
+        }
+    }
+
+    public record FunctionalPropertyRow(String propertyIri, String propertyKind) {
+        public FunctionalPropertyRow {
+            Objects.requireNonNull(propertyIri, "propertyIri");
+            Objects.requireNonNull(propertyKind, "propertyKind");
+        }
+    }
+
+    public record EnumerationMemberRow(
+            String ownerIri,
+            String ownerKind,
+            int enumerationNo,
+            String memberKind,
+            String member,
+            String datatypeIri) {
+        public EnumerationMemberRow {
+            Objects.requireNonNull(ownerIri, "ownerIri");
+            Objects.requireNonNull(ownerKind, "ownerKind");
+            Objects.requireNonNull(memberKind, "memberKind");
+            Objects.requireNonNull(member, "member");
+            if (enumerationNo < 1) {
+                throw new IllegalArgumentException("enumerationNo must be >= 1");
+            }
+            if ("LITERAL".equals(memberKind)) {
+                Objects.requireNonNull(datatypeIri, "datatypeIri");
+            } else if (datatypeIri != null) {
+                throw new IllegalArgumentException("datatypeIri only for LITERAL");
+            }
         }
     }
 }
