@@ -300,7 +300,7 @@ class ProjectionWriterTest {
             List<HierarchyEdgeRow> edges,
             List<DomainRow> domains,
             List<RangeRow> ranges) {
-        return new ProjectionSnapshot(entities, labels, edges, domains, ranges);
+        return new ProjectionSnapshot(entities, labels, edges, domains, ranges, List.of(), List.of(), List.of());
     }
 
     private long revNo(ProjectId projectId) {

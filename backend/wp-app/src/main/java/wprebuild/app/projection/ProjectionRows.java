@@ -23,9 +23,12 @@ import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 import org.semanticweb.owlapi.vocab.SKOSVocabulary;
 import wprebuild.app.projection.ProjectionSnapshot.DomainRow;
 import wprebuild.app.projection.ProjectionSnapshot.EntityRow;
+import wprebuild.app.projection.ProjectionSnapshot.EnumerationMemberRow;
+import wprebuild.app.projection.ProjectionSnapshot.FunctionalPropertyRow;
 import wprebuild.app.projection.ProjectionSnapshot.HierarchyEdgeRow;
 import wprebuild.app.projection.ProjectionSnapshot.LabelRow;
 import wprebuild.app.projection.ProjectionSnapshot.RangeRow;
+import wprebuild.app.projection.ProjectionSnapshot.RestrictionRow;
 import wprebuild.kernel.hierarchy.AnnotationPropertyHierarchyView;
 import wprebuild.kernel.hierarchy.ClassHierarchyView;
 import wprebuild.kernel.hierarchy.DataPropertyHierarchyView;
@@ -90,7 +93,12 @@ public final class ProjectionRows {
                 .thenComparing(RangeRow::rangeIri)
                 .thenComparing(RangeRow::rangeKind));
 
-        return new ProjectionSnapshot(entities, labels, edges, domains, ranges);
+        List<RestrictionRow> restrictions = new ArrayList<>();
+        List<FunctionalPropertyRow> functional = new ArrayList<>();
+        List<EnumerationMemberRow> enumerations = new ArrayList<>();
+        ProjectionConstraintRows.collect(ontologies, subjects, restrictions, functional, enumerations);
+
+        return new ProjectionSnapshot(entities, labels, edges, domains, ranges, restrictions, functional, enumerations);
     }
 
     private static Set<IRI> allSignatureIris(ProjectRuntime runtime) {

@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P6-63]
 ---
 
@@ -60,12 +60,20 @@ depends_on: [P6-63]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - V17 迁移、`ProjectionWriter` 的写入与删除、契约版本不一致时的全量重建（P9-02）
 - `docs/api/projection.md`（P9-02、P9-07）
 - ADR-016 第 7 条列出的形态（刻面、`only`、`value`、交集中的限制、逆属性等）
+
+## 执行记录
+- 日期：2026-12-23
+- 分支：feature/p9-01-projection-constraint-rows
+- 测试：2026-12-23T21:47:27+08:00 通过（3 项）
+- 实际改动：ProjectionSnapshot 增加三类约束行；ProjectionConstraintRows 按 ADR-016 第 2 条从 TBox 抽出基数限制、函数属性与枚举成员；compute 与 computeFor 逐行一致。java-reviewer 的 MEDIUM：记录构造范围检查、枚举编号改为成员列表比较。
+- 偏差：无
+- 审查：java-reviewer, code-reviewer
