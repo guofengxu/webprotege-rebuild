@@ -49,25 +49,30 @@ public class ProjectionWriter {
     static final long PROJECTION_LOCK_SALT = 0x5052_4F4A_5F4C_4F43L; // PROJ_LOC
 
     /**
-     * Projection data tables analyzed after a full rebuild (V5). Constant list only — never built
-     * from external input.
+     * Projection data tables deleted on full rebuild and analyzed afterwards (V5, V17). Constant
+     * list only — never built from external input.
      */
     static final List<String> PROJECTION_DATA_TABLES = List.of(
             "projection.entities",
             "projection.labels",
             "projection.hierarchy_edges",
             "projection.property_domains",
-            "projection.property_ranges");
+            "projection.property_ranges",
+            "projection.class_restrictions",
+            "projection.functional_properties",
+            "projection.enumeration_members");
 
     /** Transaction-bound set of project ids locked via {@link #lockProject} in the current TX. */
     private static final Object LOCKED_PROJECTS_RESOURCE = new Object();
 
     private final JdbcClient jdbc;
     private final JdbcTemplate jdbcTemplate;
+    private final ProjectionConstraintWriter constraints;
 
     public ProjectionWriter(JdbcClient jdbc, JdbcTemplate jdbcTemplate) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
         this.jdbcTemplate = Objects.requireNonNull(jdbcTemplate, "jdbcTemplate");
+        this.constraints = new ProjectionConstraintWriter(this.jdbcTemplate);
     }
 
     /**
@@ -113,6 +118,7 @@ public class ProjectionWriter {
         insertHierarchyEdges(id, snapshot.hierarchyEdges());
         insertDomains(id, snapshot.domains());
         insertRanges(id, snapshot.ranges());
+        constraints.insert(id, snapshot);
         upsertProjectState(id, revNo);
         return true;
     }
@@ -143,6 +149,7 @@ public class ProjectionWriter {
             insertHierarchyEdges(id, rows.hierarchyEdges());
             insertDomains(id, rows.domains());
             insertRanges(id, rows.ranges());
+            constraints.insert(id, rows);
         }
         advanceProjectState(id, revNo);
         return true;
@@ -157,7 +164,7 @@ public class ProjectionWriter {
     public Optional<ProjectState> projectState(ProjectId projectId) {
         ProjectId id = requireProject(projectId);
         return jdbc.sql("""
-                        select rev_no, rebuilt_at, updated_at
+                        select rev_no, rebuilt_at, updated_at, contract_version
                         from projection.project_state
                         where project_id = ?
                         """)
@@ -167,12 +174,13 @@ public class ProjectionWriter {
                         rs.getObject("rebuilt_at", java.time.OffsetDateTime.class)
                                 .toInstant(),
                         rs.getObject("updated_at", java.time.OffsetDateTime.class)
-                                .toInstant()))
+                                .toInstant(),
+                        rs.getInt("contract_version")))
                 .optional();
     }
 
     /** Values from {@code projection.project_state}. */
-    public record ProjectState(long revNo, Instant rebuiltAt, Instant updatedAt) {
+    public record ProjectState(long revNo, Instant rebuiltAt, Instant updatedAt, int contractVersion) {
 
         public ProjectState {
             Objects.requireNonNull(rebuiltAt, "rebuilt at");
@@ -187,7 +195,7 @@ public class ProjectionWriter {
      * <p>Call only after the rebuild transaction has committed (see {@link ProjectionRebuilder}).
      * The database role must own these tables, or hold {@code MAINTAIN} (PostgreSQL 17+). When the
      * role lacks {@code MAINTAIN} on some tables, those tables are skipped with a warning; when it
-     * lacks it on all five, no {@code ANALYZE} is issued.
+     * lacks it on all of them, no {@code ANALYZE} is issued.
      */
     public void refreshStatistics() {
         List<String> missing = tablesMissingMaintain();
@@ -246,19 +254,9 @@ public class ProjectionWriter {
 
     private void deleteProjectRows(ProjectId projectId) {
         UUID id = projectId.value();
-        jdbc.sql("delete from projection.entities where project_id = ?")
-                .param(id)
-                .update();
-        jdbc.sql("delete from projection.labels where project_id = ?").param(id).update();
-        jdbc.sql("delete from projection.hierarchy_edges where project_id = ?")
-                .param(id)
-                .update();
-        jdbc.sql("delete from projection.property_domains where project_id = ?")
-                .param(id)
-                .update();
-        jdbc.sql("delete from projection.property_ranges where project_id = ?")
-                .param(id)
-                .update();
+        for (String table : PROJECTION_DATA_TABLES) {
+            jdbc.sql("delete from " + table + " where project_id = ?").param(id).update();
+        }
     }
 
     private void deleteSubjectRows(ProjectId projectId, Set<IRI> subjects) {
@@ -272,6 +270,7 @@ public class ProjectionWriter {
                 "delete from projection.property_domains where project_id = ? and property_iri = any (?)", id, iris);
         deleteWhereIriIn(
                 "delete from projection.property_ranges where project_id = ? and property_iri = any (?)", id, iris);
+        constraints.deleteSubjectRows(id, iris);
     }
 
     private void deleteWhereIriIn(String sql, UUID projectId, String[] iris) {

@@ -2,11 +2,12 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 239 张卡：完成 217，进行中 0，阻塞 0，挂起 2，取消 1，待办 19。
+共 239 张卡：完成 218，进行中 0，阻塞 0，挂起 2，取消 1，待办 18。
 
 ## 现在可以开工的卡（按本地文件计算）
 
-- [P9-02](P9/P9-02-projection-constraint-tables.md) 编辑器投影：V17 约束表，全量与增量两条路径写入，契约版本不一致时改走全量重建
+- [P9-03](P9/P9-03-instances-constraint-rules.md) 实例库：从投影读取基数限制、函数属性与枚举成员，放进 ValidationRules
+- [P10-01](P10/P10-01-cluster-lease-poc.md) PoC：项目租约表、写入栅栏与注册表接入，两实例在同一数据库上互斥持有项目，附可量化通过标准
 
 ## 挂起中
 
@@ -280,8 +281,8 @@
 | ID | 标题 | 模块 | 类型 | 规模 | 状态 | 依赖 |
 |---|---|---|---|---|---|---|
 | [P9-01](P9/P9-01-projection-constraint-rows.md) | 编辑器投影：从 TBox 抽出基数限制、函数属性与枚举成员（纯计算，不写库） | wp-app/projection | app-service | M | 完成 | P6-63 |
-| [P9-02](P9/P9-02-projection-constraint-tables.md) | 编辑器投影：V17 约束表，全量与增量两条路径写入，契约版本不一致时改走全量重建 | wp-app/projection | db | M | 待办（可开工） | P9-01、P8-02 |
-| [P9-03](P9/P9-03-instances-constraint-rules.md) | 实例库：从投影读取基数限制、函数属性与枚举成员，放进 ValidationRules | wp-instances | db | M | 待办 | P9-02 |
+| [P9-02](P9/P9-02-projection-constraint-tables.md) | 编辑器投影：V17 约束表，全量与增量两条路径写入，契约版本不一致时改走全量重建 | wp-app/projection | db | M | 完成 | P9-01、P8-02 |
+| [P9-03](P9/P9-03-instances-constraint-rules.md) | 实例库：从投影读取基数限制、函数属性与枚举成员，放进 ValidationRules | wp-instances | db | M | 待办（可开工） | P9-02 |
 | [P9-04](P9/P9-04-instances-data-enum-validation.md) | 实例库：数据属性的必填与基数、数据枚举、链接对象与实例的枚举类校验（写入前的纯内存检查） | wp-instances | db | M | 待办 | P9-03 |
 | [P9-05](P9/P9-05-instances-post-write-hook.md) | 实例库：批末检查挂钩与触及主体的收集，单条写入改走 applyBatch | wp-instances | db | M | 待办 | P9-04 |
 | [P9-06](P9/P9-06-instances-object-cardinality-check.md) | 实例库：对象属性的必填与基数，批末按触及的主体加锁计数 | wp-instances | db | M | 待办 | P9-05 |
@@ -292,7 +293,7 @@
 
 | ID | 标题 | 模块 | 类型 | 规模 | 状态 | 依赖 |
 |---|---|---|---|---|---|---|
-| [P10-01](P10/P10-01-cluster-lease-poc.md) | PoC：项目租约表、写入栅栏与注册表接入，两实例在同一数据库上互斥持有项目，附可量化通过标准 | wp-app/cluster | app-service | M | 待办 | P6-40、P9-02、P8-05 |
+| [P10-01](P10/P10-01-cluster-lease-poc.md) | PoC：项目租约表、写入栅栏与注册表接入，两实例在同一数据库上互斥持有项目，附可量化通过标准 | wp-app/cluster | app-service | M | 待办（可开工） | P6-40、P9-02、P8-05 |
 | [P10-02](P10/P10-02-lease-lifecycle-drain.md) | 租约生命周期：排空与关闭时释放，失去租约时关闭事件连接与索引句柄，数据目录独占锁 | wp-app/cluster | app-service | M | 待办 | P10-01 |
 | [P10-03](P10/P10-03-project-request-forwarding.md) | 按项目转发请求：非持有实例把 /api/projects/{id}/… 流式转发给持有者（含 SSE 与长轮询），过滤器只查询不抢占，最多一跳 | wp-app/cluster | app-service | M | 待办 | P10-02 |
 | [P10-04](P10/P10-04-mcp-request-routing.md) | /mcp 按请求体中的项目 ID 转发：缓冲 JSON-RPC 请求体，tools/call 的 projectId 由另一实例持有时转发给持有者 | wp-app/cluster | app-service | S | 待办 | P10-03 |

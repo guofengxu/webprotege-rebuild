@@ -12,7 +12,7 @@ Set `wp.projection.enabled=true` (default `false`). When enabled, the outbox con
 - Tables are **read-only** for external clients. The application writes under a per-project advisory lock; revision numbers only move forward.
 - A full rebuild may replace every row for a project at any time. Do not rely on physical row order, and do not hold long-running transactions against these tables.
 
-## Schema (`V5__projection_schema.sql`, `V9__projection_contract_version.sql`)
+## Schema (`V5__projection_schema.sql`, `V9__projection_contract_version.sql`, `V17__projection_constraints.sql`)
 
 Schema name: `projection`.
 
@@ -94,6 +94,81 @@ Primary key: `(project_id, property_iri, class_iri)`.
 
 Primary key: `(project_id, property_iri, range_iri)`.
 
+### `class_restrictions`
+
+Cardinality restrictions declared as `SubClassOf` of a named class (ADR-016 §3). One row per matching axiom (identical rows are de-duplicated); `exactly n` is a single row with `min_count = max_count = n`.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `project_id` | `uuid` | Project id |
+| `class_iri` | `text` | Named class that carries the restriction |
+| `property_iri` | `text` | Named property in the restriction |
+| `property_kind` | `text` | `OBJECT_PROPERTY` or `DATA_PROPERTY` |
+| `min_count` | `integer` | Minimum cardinality when present (`>= 1`); null when the axiom only states a maximum |
+| `max_count` | `integer` | Maximum cardinality when present (`>= 0`); null when the axiom only states a minimum |
+| `filler_iri` | `text` | Named class or datatype filler; null when the filler is omitted, `owl:Thing`, or `rdfs:Literal` |
+
+Check: `min_count is not null or max_count is not null`. Index: `(project_id, class_iri)`. Incremental updates delete by `class_iri`.
+
+### `functional_properties`
+
+Properties declared functional (`FunctionalObjectProperty` / `FunctionalDataProperty`). Implies `max = 1` for any subject.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `project_id` | `uuid` | Project id |
+| `property_iri` | `text` | Named property IRI |
+| `property_kind` | `text` | `OBJECT_PROPERTY` or `DATA_PROPERTY` |
+
+Primary key: `(project_id, property_iri, property_kind)`. Incremental updates delete by `property_iri`.
+
+### `enumeration_members`
+
+Members of enumeration axioms (ADR-016 §3). `enumeration_no` is the 1-based, stable index of each enumeration axiom for one owner (`owner_iri` + `owner_kind`), assigned after sorting members, so the instance store can intersect multiple enumerations on the same owner.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `project_id` | `uuid` | Project id |
+| `owner_iri` | `text` | Class, data property, or datatype IRI that owns the enumeration |
+| `owner_kind` | `text` | `CLASS`, `DATA_PROPERTY`, or `DATATYPE` |
+| `enumeration_no` | `integer` | 1-based axiom index for that owner (`>= 1`) |
+| `member_kind` | `text` | `INDIVIDUAL` or `LITERAL` |
+| `member` | `text` | Individual IRI, or the lexical form of a literal |
+| `datatype_iri` | `text` | Filled only for literals (language tags are ignored) |
+
+Index: `(project_id, owner_iri)`. Incremental updates delete by `owner_iri`.
+
+## Constraint extraction
+
+The editor writes only the axiom shapes in ADR-016 §2. Other shapes are skipped as a whole (no error).
+
+**Class cardinality:** `SubClassOf(C, R)` where `C` is a named class other than `owl:Thing`, and `R` is one of:
+
+| Restriction `R` | Extracted row |
+|---|---|
+| `ObjectSomeValuesFrom(p, F)` / `DataSomeValuesFrom(p, F)` | `min_count = 1` |
+| `ObjectMinCardinality(n, p[, F])` / `DataMinCardinality(n, p[, F])` | `min_count = n` (`n = 0` is skipped) |
+| `ObjectMaxCardinality(n, p[, F])` / `DataMaxCardinality(n, p[, F])` | `max_count = n` |
+| `ObjectExactCardinality(n, p[, F])` / `DataExactCardinality(n, p[, F])` | `min_count = n` and `max_count = n` (`n = 0` yields only `max_count = 0`) |
+
+- `p` must be a named property (`ObjectInverseOf` is skipped).
+- Filler `F`: omitted, `owl:Thing`, or `rdfs:Literal` → unrestricted (`filler_iri` null); a named class (object property) or named datatype (data property) → restricted (`filler_iri` set); any other anonymous expression → the whole axiom is skipped.
+- Intersections, unions, and restrictions nested inside `EquivalentClasses` are not unfolded.
+
+**Functional properties:** `FunctionalObjectProperty(p)` and `FunctionalDataProperty(p)` produce one `functional_properties` row each (inverse properties are skipped).
+
+**Enumerations:**
+
+| Axiom | Owner | Members |
+|---|---|---|
+| `DataPropertyRange(p, DataOneOf(l1 … ln))` | data property `p` | literals |
+| `DatatypeDefinition(D, DataOneOf(l1 … ln))` | datatype `D` | literals |
+| `EquivalentClasses(C, ObjectOneOf(i1 … in))` (exactly two operands) or `SubClassOf(C, ObjectOneOf(i1 … in))` | class `C` | named individuals (an axiom that mentions an anonymous individual is skipped) |
+
+Several enumeration axioms on the same owner are numbered independently (`enumeration_no`) so consumers can take the intersection. Removing one individual from `ObjectOneOf` replaces the whole axiom; if a revision leaves the class with no enumeration axiom, that class is open for that revision.
+
+**Skipped shapes (ADR-016 §7):** datatype facets (`DatatypeRestriction`); `only` (universal) and `value` (`hasValue`) restrictions; restrictions inside intersections, unions, or `EquivalentClasses` definitions; inverse properties and property chains; incoming cardinality; `HasKey`. Extraction does not reason.
+
 ## Example SQL
 
 Replace `:project_id` with the project UUID.
@@ -169,6 +244,7 @@ Replace `CHANGE_ME` with a secret managed outside the repository.
 1. **Admin API** (system admin only): `POST /api/admin/projections/{projectId}/rebuild` (`rebuildProjection`). Synchronous; returns the same body as status.
 2. **Status**: `GET /api/admin/projections/{projectId}` (`getProjectionStatus`) returns `revNo`, `head`, `lag`, `rebuiltAt`, `updatedAt`. When no projection row exists, `revNo`, `lag`, `rebuiltAt`, and `updatedAt` are null.
 3. **Manual reset**: delete the project's `projection.project_state` row (and optionally its data rows). The next outbox revision for that project triggers a full rebuild when projection is enabled.
+4. **Contract version mismatch**: if the stored `project_state.contract_version` is not the editor's current `ProjectionContract.VERSION`, the next revision for that project is applied as a full rebuild (not an incremental subject replace). Incremental updates would stamp the new version while leaving unmodified subjects without constraint rows. The version constant itself is still `1` until P9-07.
 
 Both admin endpoints require application action `EDIT_APPLICATION_SETTINGS` (only `SYSTEM_ADMIN`). Status may be read for trashed projects; rebuild returns `409 PROJECT_TRASHED`.
 
