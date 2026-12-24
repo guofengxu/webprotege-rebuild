@@ -210,10 +210,22 @@ class InstanceValidationTest {
                         "V9__projection_contract_version.sql")
                 .toAbsolutePath()
                 .normalize();
+        Path v17 = Path.of(
+                        "..",
+                        "wp-app",
+                        "src",
+                        "main",
+                        "resources",
+                        "db",
+                        "migration",
+                        "V17__projection_constraints.sql")
+                .toAbsolutePath()
+                .normalize();
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
             statement.execute(Files.readString(v5));
             statement.execute(Files.readString(v9));
+            statement.execute(Files.readString(v17));
         }
     }
 

@@ -50,6 +50,9 @@ public final class ProjectionRuleSource {
                 Map<String, Set<String>> parentsByChild = readHierarchy(connection, projectId);
                 Map<String, Set<String>> domains = readDomains(connection, projectId);
                 Map<String, List<PropertyRange>> ranges = readRanges(connection, projectId);
+                List<ClassRestriction> restrictions = readRestrictions(connection, projectId);
+                List<ConstraintRules.FunctionalProperty> functional = readFunctionalProperties(connection, projectId);
+                List<ConstraintRules.EnumerationRow> enumerations = readEnumerations(connection, projectId);
                 connection.commit();
                 return new ValidationRules(
                         revNo,
@@ -59,7 +62,8 @@ public final class ProjectionRuleSource {
                         dataProperties,
                         parentsByChild,
                         domains,
-                        ranges);
+                        ranges,
+                        new ConstraintRules(restrictions, functional, enumerations, parentsByChild));
             } catch (RuntimeException | SQLException e) {
                 try {
                     connection.rollback();
@@ -208,5 +212,75 @@ public final class ProjectionRuleSource {
             }
         }
         return ranges;
+    }
+
+    private static List<ClassRestriction> readRestrictions(Connection connection, UUID projectId) throws SQLException {
+        List<ClassRestriction> restrictions = new ArrayList<>();
+        String sql = """
+                select class_iri, property_iri, property_kind, min_count, max_count, filler_iri
+                from projection.class_restrictions
+                where project_id = ?
+                """;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setObject(1, projectId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    restrictions.add(new ClassRestriction(
+                            rs.getString("class_iri"),
+                            rs.getString("property_iri"),
+                            PropertyKind.valueOf(rs.getString("property_kind")),
+                            rs.getObject("min_count", Integer.class),
+                            rs.getObject("max_count", Integer.class),
+                            rs.getString("filler_iri")));
+                }
+            }
+        }
+        return restrictions;
+    }
+
+    private static List<ConstraintRules.FunctionalProperty> readFunctionalProperties(
+            Connection connection, UUID projectId) throws SQLException {
+        List<ConstraintRules.FunctionalProperty> functional = new ArrayList<>();
+        String sql = """
+                select property_iri, property_kind
+                from projection.functional_properties
+                where project_id = ?
+                """;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setObject(1, projectId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    functional.add(new ConstraintRules.FunctionalProperty(
+                            rs.getString("property_iri"), PropertyKind.valueOf(rs.getString("property_kind"))));
+                }
+            }
+        }
+        return functional;
+    }
+
+    private static List<ConstraintRules.EnumerationRow> readEnumerations(Connection connection, UUID projectId)
+            throws SQLException {
+        List<ConstraintRules.EnumerationRow> rows = new ArrayList<>();
+        String sql = """
+                select owner_iri, owner_kind, enumeration_no, member_kind, member, datatype_iri
+                from projection.enumeration_members
+                where project_id = ?
+                """;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setObject(1, projectId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    rows.add(new ConstraintRules.EnumerationRow(
+                            OwnerKind.valueOf(rs.getString("owner_kind")),
+                            rs.getString("owner_iri"),
+                            rs.getInt("enumeration_no"),
+                            new EnumerationMember(
+                                    EnumerationMember.MemberKind.valueOf(rs.getString("member_kind")),
+                                    rs.getString("member"),
+                                    rs.getString("datatype_iri"))));
+                }
+            }
+        }
+        return rows;
     }
 }

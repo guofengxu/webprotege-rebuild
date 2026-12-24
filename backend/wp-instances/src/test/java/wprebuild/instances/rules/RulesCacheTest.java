@@ -35,6 +35,7 @@ class RulesCacheTest {
     private static final String CODE = NS + "code";
     private static final String XSD_STRING = "http://www.w3.org/2001/XMLSchema#string";
     private static final Instant T0 = Instant.parse("2026-03-01T10:00:00Z");
+    private static final Instant REBUILT_AT = Instant.parse("2026-03-01T09:00:00Z");
     private static final UUID PROJECT_A = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
     private static final UUID PROJECT_B = UUID.fromString("bbbbbbbb-cccc-dddd-eeee-ffffffffffff");
     private static final long REV_NO = 10L;
@@ -141,6 +142,20 @@ class RulesCacheTest {
     }
 
     @Test
+    void same_rev_rebuilt_at_change_reloads_rules() throws Exception {
+        ValidationRules before = cached.rulesFor(PROJECT_A);
+        assertThat(before.ontologyRev()).isEqualTo(REV_NO);
+        assertThat(fullLoadCount.get()).isEqualTo(1);
+
+        setRebuiltAt(PROJECT_A, Instant.parse("2026-03-01T12:00:00Z"));
+
+        ValidationRules after = cached.rulesFor(PROJECT_A);
+        assertThat(after.ontologyRev()).isEqualTo(REV_NO);
+        assertThat(after).isNotSameAs(before);
+        assertThat(fullLoadCount.get()).isEqualTo(2);
+    }
+
+    @Test
     void missing_project_state_matches_projection_rule_source() {
         UUID missing = UUID.fromString("11111111-2222-3333-4444-555555555555");
         String expectedMessage = "project " + missing + " has no ontology projection; enable projection first";
@@ -183,17 +198,29 @@ class RulesCacheTest {
                         "V9__projection_contract_version.sql")
                 .toAbsolutePath()
                 .normalize();
+        Path v17 = Path.of(
+                        "..",
+                        "wp-app",
+                        "src",
+                        "main",
+                        "resources",
+                        "db",
+                        "migration",
+                        "V17__projection_constraints.sql")
+                .toAbsolutePath()
+                .normalize();
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
             statement.execute(Files.readString(v5));
             statement.execute(Files.readString(v9));
+            statement.execute(Files.readString(v17));
         }
     }
 
     private static void seedProjection(DataSource dataSource, UUID projectId, long revNo) throws Exception {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
-            Timestamp now = Timestamp.from(Instant.parse("2026-03-01T09:00:00Z"));
+            Timestamp now = Timestamp.from(REBUILT_AT);
             statement.execute("""
                     insert into projection.project_state
                         (project_id, rev_no, rebuilt_at, updated_at, contract_version)
@@ -224,9 +251,20 @@ class RulesCacheTest {
                 Statement statement = connection.createStatement()) {
             statement.execute("""
                     update projection.project_state
-                    set rev_no = %d, contract_version = %d
+                    set rev_no = %d, contract_version = %d, rebuilt_at = '%s'
                     where project_id = '%s'
-                    """.formatted(revNo, contractVersion, projectId));
+                    """.formatted(revNo, contractVersion, Timestamp.from(REBUILT_AT), projectId));
+        }
+    }
+
+    private static void setRebuiltAt(UUID projectId, Instant rebuiltAt) throws Exception {
+        try (Connection connection = projectionDs.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    update projection.project_state
+                    set rebuilt_at = '%s'
+                    where project_id = '%s'
+                    """.formatted(Timestamp.from(rebuiltAt), projectId));
         }
     }
 

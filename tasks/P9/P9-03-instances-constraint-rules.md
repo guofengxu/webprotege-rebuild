@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: db
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P9-02]
 ---
 
@@ -65,12 +65,20 @@ depends_on: [P9-02]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 任何新的校验与违规码（P9-04 ~ P9-06）
 - `ProjectionContract.EXPECTED_VERSION` 递增（P9-07）
 - 编辑器一侧的任何修改
+
+## 执行记录
+- 日期：2026-12-24
+- 分支：feature/p9-03-instances-constraint-rules
+- 测试：2026-12-24T22:30:43+08:00 通过（4 项）
+- 实际改动：ProjectionRuleSource 在同一 REPEATABLE READ 快照中读取 V17 三张约束表；ValidationRules 可查询祖先闭包上的基数限制、函数属性、按 enumeration_no 分组的枚举与后代闭包。CachedRuleSource 按 (rev_no, rebuilt_at) 刷新，测试夹具补执行 V17。
+- 偏差：无
+- 审查：java-reviewer, database-reviewer

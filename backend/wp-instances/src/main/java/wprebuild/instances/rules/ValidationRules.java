@@ -25,6 +25,7 @@ public final class ValidationRules {
     private final Map<String, Set<String>> parentsByChild;
     private final Map<String, Set<String>> domainsByProperty;
     private final Map<String, List<PropertyRange>> rangesByProperty;
+    private final ConstraintRules constraints;
 
     ValidationRules(
             long ontologyRev,
@@ -34,7 +35,8 @@ public final class ValidationRules {
             Set<String> dataProperties,
             Map<String, Set<String>> parentsByChild,
             Map<String, Set<String>> domainsByProperty,
-            Map<String, List<PropertyRange>> rangesByProperty) {
+            Map<String, List<PropertyRange>> rangesByProperty,
+            ConstraintRules constraints) {
         this.ontologyRev = ontologyRev;
         this.classes = Set.copyOf(classes);
         this.deprecatedClasses = Set.copyOf(deprecatedClasses);
@@ -45,6 +47,7 @@ public final class ValidationRules {
         Map<String, List<PropertyRange>> ranges = new HashMap<>();
         rangesByProperty.forEach((k, v) -> ranges.put(k, List.copyOf(v)));
         this.rangesByProperty = Map.copyOf(ranges);
+        this.constraints = Objects.requireNonNull(constraints, "constraints");
     }
 
     public long ontologyRev() {
@@ -96,6 +99,42 @@ public final class ValidationRules {
 
     public List<PropertyRange> ranges(String propertyIri) {
         return rangesByProperty.getOrDefault(Objects.requireNonNull(propertyIri, "propertyIri"), List.of());
+    }
+
+    /**
+     * Restrictions declared on {@link #ancestorClosure(String)} of {@code classIri}, sorted by class,
+     * property, kind, min, max, filler ({@code Comparator.nullsFirst} on nullable fields).
+     */
+    public List<ClassRestriction> restrictionsFor(String classIri) {
+        return constraints.restrictionsFor(ancestorClosure(classIri));
+    }
+
+    public boolean isFunctional(String propertyIri) {
+        return constraints.isFunctional(propertyIri);
+    }
+
+    /**
+     * Enumeration axioms for {@code (kind, ownerIri)}, one set per {@code enumeration_no}, ordered
+     * by that number. Empty when the owner has no enumerations.
+     */
+    public List<Set<EnumerationMember>> enumerations(OwnerKind kind, String ownerIri) {
+        return constraints.enumerations(kind, ownerIri);
+    }
+
+    public boolean hasObjectCardinalityRules() {
+        return constraints.hasObjectCardinalityRules();
+    }
+
+    public boolean hasQualifiedObjectRestrictions() {
+        return constraints.hasQualifiedObjectRestrictions();
+    }
+
+    /**
+     * Reflexive-transitive descendant closure: the class itself plus every child reached by walking
+     * downward along {@code hierarchy = 'CLASS'} edges.
+     */
+    public Set<String> descendantClosure(String classIri) {
+        return constraints.descendantClosure(classIri);
     }
 
     private static Map<String, Set<String>> copySetMap(Map<String, Set<String>> source) {
