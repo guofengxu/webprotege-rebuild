@@ -6,14 +6,19 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import javax.sql.DataSource;
 
 /**
  * JDBC store for versioned instances and links. All clocks are caller-supplied; this class never
  * calls {@code now()}.
+ *
+ * <p>{@link #upsert}, {@link #link}, {@link #unlink} and {@link #retire} are unvalidated primitives:
+ * they persist without constraint checks and without a post-write check.
  */
 public final class InstanceStore {
 
@@ -54,7 +59,7 @@ public final class InstanceStore {
         Objects.requireNonNull(iri, "iri");
         Objects.requireNonNull(at, "at");
         withTransaction(connection -> {
-            doRetire(connection, iri, at);
+            doRetire(connection, iri, at, TouchedSubjects.builder());
             return null;
         });
     }
@@ -95,27 +100,44 @@ public final class InstanceStore {
 
     /**
      * Apply every mutation in one JDBC transaction. Any failure rolls the whole batch back. Unique
-     * conflicts retry the entire batch once (same policy as single-op writers).
+     * conflicts retry the entire batch once (same policy as single-op writers). Delegates to
+     * {@link #applyBatch(List, Instant, PostWriteCheck)} with {@link PostWriteCheck#NONE}.
      */
     public void applyBatch(List<WriteOp> ops, Instant at) {
+        applyBatch(ops, at, PostWriteCheck.NONE);
+    }
+
+    /**
+     * Apply every mutation, then {@code check.verify} on the same connection, then commit. Unique
+     * conflicts retry the entire batch once, re-collecting touched subjects and re-running the
+     * check.
+     */
+    public void applyBatch(List<WriteOp> ops, Instant at, PostWriteCheck check) {
         Objects.requireNonNull(ops, "ops");
         Objects.requireNonNull(at, "at");
+        Objects.requireNonNull(check, "check");
         List<WriteOp> batch = List.copyOf(ops);
         try {
             withTransaction(connection -> {
-                applyAll(connection, batch, at);
+                applyBatchOnce(connection, batch, at, check);
                 return null;
             });
         } catch (UniqueConflictException first) {
             try {
                 withTransaction(connection -> {
-                    applyAll(connection, batch, at);
+                    applyBatchOnce(connection, batch, at, check);
                     return null;
                 });
             } catch (UniqueConflictException second) {
                 throw new IllegalStateException("concurrent write conflict after retry", second);
             }
         }
+    }
+
+    private void applyBatchOnce(Connection connection, List<WriteOp> batch, Instant at, PostWriteCheck check)
+            throws SQLException {
+        TouchedSubjects touched = applyAll(connection, batch, at);
+        check.verify(connection, touched);
     }
 
     /** Point-in-time lookup using half-open validity {@code [valid_from, valid_to)}. */
@@ -148,25 +170,29 @@ public final class InstanceStore {
         }
     }
 
-    private void applyAll(Connection connection, List<WriteOp> ops, Instant at) throws SQLException {
+    private TouchedSubjects applyAll(Connection connection, List<WriteOp> ops, Instant at) throws SQLException {
+        TouchedSubjects.Builder touched = TouchedSubjects.builder();
+        touched.recordAll(ops);
         for (WriteOp op : ops) {
             switch (op) {
                 case WriteOp.Upsert(InstanceRecord record) -> doUpsert(connection, record, at);
-                case WriteOp.Retire(String iri) -> doRetire(connection, iri, at);
-                case WriteOp.Link(LinkRecord link) -> doLink(connection, link, at);
+                case WriteOp.Retire(String iri) -> doRetire(connection, iri, at, touched);
+                case WriteOp.Link(LinkRecord link, String ignored) -> doLink(connection, link, at);
                 case WriteOp.Unlink(LinkRecord link) -> doUnlink(connection, link, at);
             }
         }
+        return touched.build();
     }
 
-    private void doRetire(Connection connection, String iri, Instant at) throws SQLException {
+    private void doRetire(Connection connection, String iri, Instant at, TouchedSubjects.Builder touched)
+            throws SQLException {
         Optional<LockedInstance> current = lockCurrentInstance(connection, iri);
         if (current.isPresent()) {
             LockedInstance row = current.get();
             requireStrictlyAfter(at, row.validFrom());
             closeInstance(connection, iri, row.validFrom(), at);
         }
-        closeLinksMentioning(connection, iri, at);
+        touched.addClosedIncoming(iri, closeLinksMentioning(connection, iri, at));
     }
 
     private void doUnlink(Connection connection, LinkRecord link, Instant at) throws SQLException {
@@ -332,7 +358,7 @@ public final class InstanceStore {
         }
     }
 
-    private void closeLinksMentioning(Connection connection, String iri, Instant at) throws SQLException {
+    private Set<String> closeLinksMentioning(Connection connection, String iri, Instant at) throws SQLException {
         String lockSql = """
                 select subject_iri, property_iri, object_iri, valid_from
                 from links
@@ -340,19 +366,38 @@ public final class InstanceStore {
                 order by subject_iri, property_iri, object_iri, valid_from
                 for update
                 """;
+        boolean any = false;
         try (PreparedStatement lock = connection.prepareStatement(lockSql)) {
             lock.setString(1, iri);
             lock.setString(2, iri);
             try (ResultSet rs = lock.executeQuery()) {
                 while (rs.next()) {
-                    Instant validFrom = rs.getTimestamp("valid_from").toInstant();
-                    requireStrictlyAfter(at, validFrom);
-                    LinkRecord link = new LinkRecord(
-                            rs.getString("subject_iri"), rs.getString("property_iri"), rs.getString("object_iri"));
-                    closeLink(connection, link, validFrom, at);
+                    any = true;
+                    requireStrictlyAfter(at, rs.getTimestamp("valid_from").toInstant());
                 }
             }
         }
+        if (!any) {
+            return Set.of();
+        }
+        String closeSql = """
+                update links
+                set valid_to = ?
+                where valid_to is null and (subject_iri = ? or object_iri = ?)
+                returning subject_iri
+                """;
+        Set<String> closedSubjects = new LinkedHashSet<>();
+        try (PreparedStatement close = connection.prepareStatement(closeSql)) {
+            close.setTimestamp(1, Timestamp.from(at));
+            close.setString(2, iri);
+            close.setString(3, iri);
+            try (ResultSet rs = close.executeQuery()) {
+                while (rs.next()) {
+                    closedSubjects.add(rs.getString("subject_iri"));
+                }
+            }
+        }
+        return closedSubjects;
     }
 
     private static InstanceRecord readInstance(ResultSet rs) throws SQLException {

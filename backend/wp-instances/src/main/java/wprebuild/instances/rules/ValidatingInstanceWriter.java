@@ -4,9 +4,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import wprebuild.instances.InstanceRecord;
 import wprebuild.instances.InstanceStore;
 import wprebuild.instances.LinkRecord;
+import wprebuild.instances.PostWriteCheck;
 import wprebuild.instances.WriteOp;
 
 /**
@@ -18,35 +20,26 @@ public final class ValidatingInstanceWriter {
     private final InstanceStore store;
     private final ValidationRules rules;
     private final InstanceValidator validator;
+    private final Function<ValidationRules, PostWriteCheck> checkFactory;
 
     public ValidatingInstanceWriter(InstanceStore store, ValidationRules rules) {
+        this(store, rules, ignored -> PostWriteCheck.NONE);
+    }
+
+    public ValidatingInstanceWriter(
+            InstanceStore store, ValidationRules rules, Function<ValidationRules, PostWriteCheck> checkFactory) {
         this.store = Objects.requireNonNull(store, "store");
         this.rules = Objects.requireNonNull(rules, "rules");
+        this.checkFactory = Objects.requireNonNull(checkFactory, "checkFactory");
         this.validator = new InstanceValidator();
     }
 
     public void upsert(InstanceRecord record, Instant at) {
-        Objects.requireNonNull(record, "record");
-        Objects.requireNonNull(at, "at");
-        List<Violation> violations = validator.validate(record, rules);
-        if (!violations.isEmpty()) {
-            throw new InstanceValidationException(violations);
-        }
-        InstanceRecord stamped = new InstanceRecord(
-                record.iri(), record.classIri(), record.attributesJson(), record.source(), rules.ontologyRev());
-        store.upsert(stamped, at);
+        applyBatch(List.of(new BatchOp.Upsert(record)), at);
     }
 
     public void link(LinkRecord link, String subjectClassIri, String objectClassIri, Instant at) {
-        Objects.requireNonNull(link, "link");
-        Objects.requireNonNull(subjectClassIri, "subjectClassIri");
-        Objects.requireNonNull(objectClassIri, "objectClassIri");
-        Objects.requireNonNull(at, "at");
-        List<Violation> violations = validator.validateLink(link, subjectClassIri, objectClassIri, rules);
-        if (!violations.isEmpty()) {
-            throw new InstanceValidationException(violations);
-        }
-        store.link(link, at);
+        applyBatch(List.of(new BatchOp.Link(link, subjectClassIri, objectClassIri)), at);
     }
 
     /**
@@ -71,7 +64,7 @@ public final class ValidatingInstanceWriter {
                     List<Violation> found = validator.validateLink(link, subjectClassIri, objectClassIri, rules);
                     violations.addAll(found);
                     if (found.isEmpty()) {
-                        writes.add(new WriteOp.Link(link));
+                        writes.add(new WriteOp.Link(link, subjectClassIri));
                     }
                 }
                 case BatchOp.Unlink(LinkRecord link) -> writes.add(new WriteOp.Unlink(link));
@@ -81,7 +74,7 @@ public final class ValidatingInstanceWriter {
         if (!violations.isEmpty()) {
             throw new InstanceValidationException(violations);
         }
-        store.applyBatch(writes, at);
+        store.applyBatch(writes, at, checkFactory.apply(rules));
     }
 
     private InstanceRecord stamp(InstanceRecord record) {

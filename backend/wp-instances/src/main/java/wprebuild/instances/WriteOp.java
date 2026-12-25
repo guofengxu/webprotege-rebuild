@@ -20,9 +20,14 @@ public sealed interface WriteOp {
         }
     }
 
-    record Link(LinkRecord link) implements WriteOp {
+    record Link(LinkRecord link, String subjectClassIri) implements WriteOp {
         public Link {
             Objects.requireNonNull(link, "link");
+        }
+
+        /** Raw store batch without a known subject class. */
+        public Link(LinkRecord link) {
+            this(link, null);
         }
     }
 

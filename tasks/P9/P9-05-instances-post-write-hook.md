@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: db
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P9-04]
 ---
 
@@ -62,12 +62,20 @@ depends_on: [P9-04]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 对象属性的必填、基数与函数对象属性的计数、加锁与并发（P9-06）
 - 入向链接主体的收集查询（P9-06，依赖 `upsertedIris`）
 - 文档（P9-07）
+
+## 执行记录
+- 日期：2026-12-25
+- 分支：feature/p9-05-instances-post-write-hook
+- 测试：2026-12-25T20:17:17+08:00 通过（3 项）
+- 实际改动：InstanceStore.applyBatch 增加 PostWriteCheck 挂钩与 TouchedSubjects 收集；ValidatingInstanceWriter 单条写入改走 applyBatch，默认检查为 NONE。
+- 偏差：WriteOp.Link 增加可选 subjectClassIri，以便 InstanceStore 从批次中收集 linkSubjectClasses。
+- 审查：database-reviewer, java-reviewer
