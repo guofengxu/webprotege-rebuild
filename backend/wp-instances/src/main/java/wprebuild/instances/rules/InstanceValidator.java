@@ -7,7 +7,7 @@ import java.util.Objects;
 import java.util.Set;
 import wprebuild.instances.InstanceRecord;
 import wprebuild.instances.LinkRecord;
-import wprebuild.instances.rules.AttributesJson.ValueKind;
+import wprebuild.instances.rules.AttributesJson.AttributeValue;
 import wprebuild.instances.rules.PropertyRange.RangeKind;
 
 /**
@@ -20,17 +20,9 @@ import wprebuild.instances.rules.PropertyRange.RangeKind;
  * declared on the property itself — not inherited from parent properties, and not complex class
  * expressions.
  *
- * <p>Cardinality, required properties, and enumeration value constraints are out of scope until the
- * projection schema is extended.
+ * <p>Cardinality, required properties, and enumeration constraints follow ADR-016.
  */
 public final class InstanceValidator {
-
-    private static final String XSD = "http://www.w3.org/2001/XMLSchema#";
-    private static final String XSD_STRING = XSD + "string";
-    private static final String XSD_INTEGER = XSD + "integer";
-    private static final String XSD_DECIMAL = XSD + "decimal";
-    private static final String XSD_BOOLEAN = XSD + "boolean";
-    private static final String XSD_DATE_TIME = XSD + "dateTime";
 
     public List<Violation> validate(InstanceRecord record, ValidationRules rules) {
         Objects.requireNonNull(record, "record");
@@ -45,9 +37,9 @@ public final class InstanceValidator {
         if (rules.isDeprecatedClass(classIri)) {
             violations.add(new Violation("DEPRECATED_CLASS", record.iri(), "", "class " + classIri + " is deprecated"));
         }
-        Map<String, ValueKind> attributes;
+        Map<String, List<AttributeValue>> attributes;
         try {
-            attributes = AttributesJson.parseObjectOrThrow(record.attributesJson());
+            attributes = AttributesJson.parseValuesOrThrow(record.attributesJson());
         } catch (IllegalArgumentException e) {
             violations.add(new Violation(
                     "DATATYPE_MISMATCH",
@@ -56,16 +48,16 @@ public final class InstanceValidator {
                     "attributesJson must be a JSON object of data-property values"));
             return List.copyOf(violations);
         }
-        for (Map.Entry<String, ValueKind> entry : attributes.entrySet()) {
+        for (Map.Entry<String, List<AttributeValue>> entry : attributes.entrySet()) {
             String propertyIri = entry.getKey();
             if (!rules.dataPropertyExists(propertyIri)) {
                 violations.add(new Violation(
                         "UNKNOWN_PROPERTY", record.iri(), propertyIri, "data property " + propertyIri + " is unknown"));
-                continue;
+            } else {
+                checkDomains(record.iri(), propertyIri, classIri, rules, violations);
             }
-            checkDomains(record.iri(), propertyIri, classIri, rules, violations);
-            checkDatatypeRanges(record.iri(), propertyIri, entry.getValue(), rules, violations);
         }
+        ConstraintChecks.checkAttributeValues(record.iri(), classIri, attributes, rules, violations);
         return List.copyOf(violations);
     }
 
@@ -99,6 +91,7 @@ public final class InstanceValidator {
                     "UNKNOWN_CLASS", link.objectIri(), propertyIri, "object class " + objectClassIri + " is unknown"));
         } else {
             checkClassRanges(link.subjectIri(), propertyIri, objectClassIri, rules, violations);
+            ConstraintChecks.checkLinkObjectEnumeration(link, objectClassIri, rules, violations);
         }
         return List.copyOf(violations);
     }
@@ -143,34 +136,5 @@ public final class InstanceValidator {
                         "object class " + objectClassIri + " is outside range " + range.rangeIri()));
             }
         }
-    }
-
-    private static void checkDatatypeRanges(
-            String subjectIri, String propertyIri, ValueKind kind, ValidationRules rules, List<Violation> violations) {
-        List<PropertyRange> ranges = rules.ranges(propertyIri);
-        List<PropertyRange> datatypeRanges =
-                ranges.stream().filter(r -> r.kind() == RangeKind.DATATYPE).toList();
-        if (datatypeRanges.isEmpty()) {
-            return;
-        }
-        for (PropertyRange range : datatypeRanges) {
-            if (!matchesDatatype(range.rangeIri(), kind)) {
-                violations.add(new Violation(
-                        "DATATYPE_MISMATCH",
-                        subjectIri,
-                        propertyIri,
-                        "value kind " + kind + " does not match " + range.rangeIri()));
-            }
-        }
-    }
-
-    private static boolean matchesDatatype(String datatypeIri, ValueKind kind) {
-        return switch (datatypeIri) {
-            case XSD_STRING, XSD_DATE_TIME -> kind == ValueKind.STRING;
-            case XSD_INTEGER -> kind == ValueKind.INTEGER;
-            case XSD_DECIMAL -> kind == ValueKind.INTEGER || kind == ValueKind.DECIMAL;
-            case XSD_BOOLEAN -> kind == ValueKind.BOOLEAN;
-            default -> kind == ValueKind.STRING;
-        };
     }
 }

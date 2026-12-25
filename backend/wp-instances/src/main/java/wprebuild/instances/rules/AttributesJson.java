@@ -1,11 +1,13 @@
 package wprebuild.instances.rules;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/** Minimal flat JSON-object reader for instance attribute maps (property IRI → value). */
+/** Minimal JSON-object reader for instance attribute maps (property IRI → values). */
 final class AttributesJson {
 
     enum ValueKind {
@@ -18,16 +20,27 @@ final class AttributesJson {
         ARRAY
     }
 
+    record AttributeValue(ValueKind kind, String lexical) {
+        AttributeValue {
+            Objects.requireNonNull(kind, "kind");
+            Objects.requireNonNull(lexical, "lexical");
+        }
+    }
+
     private AttributesJson() {}
 
-    static Map<String, ValueKind> parseObject(String json) {
+    /**
+     * Parses a JSON object of data-property values. Top-level {@code null} is zero values; a scalar
+     * is one value; an array is one value per element.
+     */
+    static Map<String, List<AttributeValue>> parseValues(String json) {
         Objects.requireNonNull(json, "json");
         Parser parser = new Parser(json);
         parser.skipWs();
         if (!parser.tryConsume('{')) {
             throw new IllegalArgumentException("attributesJson must be a JSON object");
         }
-        Map<String, ValueKind> entries = new LinkedHashMap<>();
+        Map<String, List<AttributeValue>> entries = new LinkedHashMap<>();
         parser.skipWs();
         if (parser.tryConsume('}')) {
             return Map.of();
@@ -38,8 +51,7 @@ final class AttributesJson {
             parser.skipWs();
             parser.expect(':');
             parser.skipWs();
-            ValueKind kind = parser.readValueKind();
-            entries.put(key, kind);
+            entries.put(key, parser.readPropertyValues());
             parser.skipWs();
             if (parser.tryConsume('}')) {
                 return Map.copyOf(entries);
@@ -48,12 +60,37 @@ final class AttributesJson {
         }
     }
 
+    static Map<String, List<AttributeValue>> parseValuesOrThrow(String json) {
+        try {
+            return parseValues(json);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("attributesJson must be a JSON object of property IRIs", e);
+        }
+    }
+
+    static Map<String, ValueKind> parseObject(String json) {
+        Map<String, List<AttributeValue>> values = parseValues(json);
+        Map<String, ValueKind> kinds = new LinkedHashMap<>();
+        values.forEach((key, list) -> kinds.put(key, summarize(list)));
+        return Map.copyOf(kinds);
+    }
+
     static Map<String, ValueKind> parseObjectOrThrow(String json) {
         try {
             return parseObject(json);
         } catch (RuntimeException e) {
             throw new IllegalArgumentException("attributesJson must be a JSON object of property IRIs", e);
         }
+    }
+
+    private static ValueKind summarize(List<AttributeValue> values) {
+        if (values.isEmpty()) {
+            return ValueKind.NULL;
+        }
+        if (values.size() == 1) {
+            return values.getFirst().kind();
+        }
+        return ValueKind.ARRAY;
     }
 
     private static final class Parser {
@@ -89,15 +126,82 @@ final class AttributesJson {
             }
         }
 
+        List<AttributeValue> readPropertyValues() {
+            if (index >= text.length()) {
+                throw new IllegalArgumentException("unexpected end of JSON");
+            }
+            char c = text.charAt(index);
+            if (c == 'n') {
+                expectLiteral("null");
+                return List.of();
+            }
+            if (c == '[') {
+                return readArrayElements();
+            }
+            return List.of(readAttributeValue());
+        }
+
+        private List<AttributeValue> readArrayElements() {
+            expect('[');
+            skipWs();
+            if (tryConsume(']')) {
+                return List.of();
+            }
+            List<AttributeValue> elements = new ArrayList<>();
+            while (true) {
+                skipWs();
+                elements.add(readAttributeValue());
+                skipWs();
+                if (tryConsume(']')) {
+                    return List.copyOf(elements);
+                }
+                expect(',');
+            }
+        }
+
+        AttributeValue readAttributeValue() {
+            if (index >= text.length()) {
+                throw new IllegalArgumentException("unexpected end of JSON");
+            }
+            char c = text.charAt(index);
+            if (c == '"') {
+                return new AttributeValue(ValueKind.STRING, readString());
+            }
+            if (c == '{') {
+                skipNested('{', '}');
+                return new AttributeValue(ValueKind.OBJECT, "");
+            }
+            if (c == '[') {
+                skipNested('[', ']');
+                return new AttributeValue(ValueKind.ARRAY, "");
+            }
+            if (c == 't') {
+                expectLiteral("true");
+                return new AttributeValue(ValueKind.BOOLEAN, "true");
+            }
+            if (c == 'f') {
+                expectLiteral("false");
+                return new AttributeValue(ValueKind.BOOLEAN, "false");
+            }
+            if (c == 'n') {
+                expectLiteral("null");
+                return new AttributeValue(ValueKind.NULL, "");
+            }
+            if (c == '-' || (c >= '0' && c <= '9')) {
+                return readNumber();
+            }
+            throw new IllegalArgumentException("unexpected JSON value at index " + index);
+        }
+
         String readString() {
             expect('"');
             StringBuilder sb = new StringBuilder();
             while (index < text.length()) {
-                char c = text.charAt(index++);
-                if (c == '"') {
+                char ch = text.charAt(index++);
+                if (ch == '"') {
                     return sb.toString();
                 }
-                if (c == '\\') {
+                if (ch == '\\') {
                     if (index >= text.length()) {
                         throw new IllegalArgumentException("unterminated escape");
                     }
@@ -114,7 +218,7 @@ final class AttributesJson {
                                 default -> throw new IllegalArgumentException("bad escape \\" + esc);
                             });
                 } else {
-                    sb.append(c);
+                    sb.append(ch);
                 }
             }
             throw new IllegalArgumentException("unterminated string");
@@ -129,42 +233,7 @@ final class AttributesJson {
             return (char) value;
         }
 
-        ValueKind readValueKind() {
-            if (index >= text.length()) {
-                throw new IllegalArgumentException("unexpected end of JSON");
-            }
-            char c = text.charAt(index);
-            if (c == '"') {
-                readString();
-                return ValueKind.STRING;
-            }
-            if (c == '{') {
-                skipNested('{', '}');
-                return ValueKind.OBJECT;
-            }
-            if (c == '[') {
-                skipNested('[', ']');
-                return ValueKind.ARRAY;
-            }
-            if (c == 't') {
-                expectLiteral("true");
-                return ValueKind.BOOLEAN;
-            }
-            if (c == 'f') {
-                expectLiteral("false");
-                return ValueKind.BOOLEAN;
-            }
-            if (c == 'n') {
-                expectLiteral("null");
-                return ValueKind.NULL;
-            }
-            if (c == '-' || (c >= '0' && c <= '9')) {
-                return readNumberKind();
-            }
-            throw new IllegalArgumentException("unexpected JSON value at index " + index);
-        }
-
-        private ValueKind readNumberKind() {
+        private AttributeValue readNumber() {
             int start = index;
             if (text.charAt(index) == '-') {
                 index++;
@@ -193,13 +262,13 @@ final class AttributesJson {
             String number = text.substring(start, index);
             BigDecimal value = new BigDecimal(number);
             if (!fractional && value.scale() <= 0) {
-                return ValueKind.INTEGER;
+                return new AttributeValue(ValueKind.INTEGER, number);
             }
             BigDecimal stripped = value.stripTrailingZeros();
             if (stripped.scale() <= 0) {
-                return ValueKind.INTEGER;
+                return new AttributeValue(ValueKind.INTEGER, number);
             }
-            return ValueKind.DECIMAL;
+            return new AttributeValue(ValueKind.DECIMAL, number);
         }
 
         private void expectLiteral(String literal) {
@@ -214,18 +283,18 @@ final class AttributesJson {
             int depth = 1;
             boolean inString = false;
             while (index < text.length() && depth > 0) {
-                char c = text.charAt(index++);
+                char ch = text.charAt(index++);
                 if (inString) {
-                    if (c == '\\') {
+                    if (ch == '\\') {
                         index++;
-                    } else if (c == '"') {
+                    } else if (ch == '"') {
                         inString = false;
                     }
-                } else if (c == '"') {
+                } else if (ch == '"') {
                     inString = true;
-                } else if (c == open) {
+                } else if (ch == open) {
                     depth++;
-                } else if (c == close) {
+                } else if (ch == close) {
                     depth--;
                 }
             }
