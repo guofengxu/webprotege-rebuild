@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: db
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P9-03]
 ---
 
@@ -66,13 +66,21 @@ depends_on: [P9-03]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 对象属性的必填与基数、函数对象属性（P9-05、P9-06）
 - 单条写入方法改走 `applyBatch`（P9-05）
 - `docs/api/instances.md` 的违规码与数组语义说明（P9-07）
 - 数据类型刻面、`only` / `value` 限制（ADR-016 第 7 条）
+
+## 执行记录
+- 日期：2026-12-24
+- 分支：feature/p9-04-instances-data-enum-validation
+- 测试：2026-12-24T23:49:31+08:00 通过（3 项）
+- 实际改动：upsert 时按整条记录检查数据属性必填、最大基数（含函数数据属性）与枚举；link 时检查对象是否属于枚举类；upsert 拒绝给枚举类新建成员。全部为写入前纯内存检查。InstanceValidationTest 没有依赖「数组一律不匹配」或「null 对数据类型值域不匹配」的断言，未改该文件。
+- 偏差：java-reviewer 仅 LOW（数值 IRI 列表重复、parseObject 对单元素数组的 summarize）；database-reviewer 的 MEDIUM（JSON 1.0 被标成 INTEGER）是 P6 既有分类，本卡未改。全量检查曾遇到 wp-app 的 KafkaPublisherTest / WebhookDeliveryTest 闪断，重跑后通过。
+- 审查：java-reviewer, database-reviewer

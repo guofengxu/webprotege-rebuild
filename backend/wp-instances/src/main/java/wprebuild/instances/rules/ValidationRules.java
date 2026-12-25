@@ -27,6 +27,28 @@ public final class ValidationRules {
     private final Map<String, List<PropertyRange>> rangesByProperty;
     private final ConstraintRules constraints;
 
+    static ValidationRules forTest(
+            Set<String> classes,
+            Set<String> objectProperties,
+            Set<String> dataProperties,
+            Map<String, Set<String>> parentsByChild,
+            Map<String, Set<String>> domainsByProperty,
+            Map<String, List<PropertyRange>> rangesByProperty,
+            List<ClassRestriction> restrictions,
+            List<ConstraintRules.FunctionalProperty> functional,
+            List<ConstraintRules.EnumerationRow> enumerations) {
+        return new ValidationRules(
+                1L,
+                classes,
+                Set.of(),
+                objectProperties,
+                dataProperties,
+                parentsByChild,
+                domainsByProperty,
+                rangesByProperty,
+                new ConstraintRules(restrictions, functional, enumerations, parentsByChild));
+    }
+
     ValidationRules(
             long ontologyRev,
             Set<String> classes,
