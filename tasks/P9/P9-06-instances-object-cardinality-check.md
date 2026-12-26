@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: db
 ecc_extra: [concurrency]
-status: todo
+status: done
 depends_on: [P9-05]
 ---
 
@@ -69,13 +69,21 @@ depends_on: [P9-05]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 入向基数、逆属性、子属性计入父属性（ADR-016 第 6、7 条）
 - 对已有实例的批量重新校验
 - 网络写入基准的重跑与门禁修改（P6-62 的门禁不变；ADR-016 第 5 条「开销」）
 - 文档（P9-07）
+
+## 执行记录
+- 日期：2026-12-25
+- 分支：feature/p9-06-instances-object-cardinality-check
+- 测试：2026-12-25T22:29:19+08:00 通过（3 项）
+- 实际改动：批末 ObjectCardinalityCheck：写入后按哈希咨询锁计数对象属性必填、最大基数与函数属性；默认接到 ValidatingInstanceWriter；Testcontainers 覆盖并发 unlink。
+- 偏差：加锁 SQL 用 MATERIALIZED CTE 并在外层 ORDER BY k，保证 PostgreSQL 按哈希键升序加锁；卡片示例把 ORDER BY 放在子查询里，优化器可能丢掉。
+- 审查：java-reviewer, database-reviewer, silent-failure-hunter

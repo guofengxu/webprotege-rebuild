@@ -23,7 +23,7 @@ public final class ValidatingInstanceWriter {
     private final Function<ValidationRules, PostWriteCheck> checkFactory;
 
     public ValidatingInstanceWriter(InstanceStore store, ValidationRules rules) {
-        this(store, rules, ignored -> PostWriteCheck.NONE);
+        this(store, rules, ObjectCardinalityCheck::new);
     }
 
     public ValidatingInstanceWriter(
