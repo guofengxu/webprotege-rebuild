@@ -87,7 +87,7 @@ class ProjectionWriterTest {
     }
 
     @Test
-    void replace_and_incremental_write_contract_version_one() {
+    void replace_and_incremental_write_current_contract_version() {
         ProjectId projectId = ProjectId.random();
         ProjectionSnapshot first = snapshot(
                 List.of(new EntityRow("http://ex/A", "CLASS", false)), List.of(), List.of(), List.of(), List.of());

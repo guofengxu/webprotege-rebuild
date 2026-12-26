@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: api-contract
 ecc_extra: []
-status: todo
+status: done
 depends_on: [P9-06]
 ---
 
@@ -62,12 +62,20 @@ depends_on: [P9-06]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 任何校验逻辑（P9-04 ~ P9-06）
 - 启动时自动重建（ADR-016 第 4 条：升级时人工调用一次重建接口）
 - `docs/api/instances-openapi.json`（违规对象的结构不变，`code` 不是枚举）
+
+## 执行记录
+- 日期：2026-12-26
+- 分支：feature/p9-07-projection-contract-v2-docs
+- 测试：2026-12-26T12:22:57+08:00 通过（5 项）
+- 实际改动：Bumped wp-app ProjectionContract.VERSION and wp-instances EXPECTED_VERSION to 2 with matching Javadoc; added ProjectionContractAlignmentTest that parses the editor source VERSION; documented contract 2, constraint-table reads, ADR-016 §5/§6, upgrade order, and instance-store violation codes. Inserts omitting contract_version: ProjectionWriterTest still asserts the V9 column default of 1 (intentional; consumers treat that as mismatch → full rebuild); ProjectionStatisticsRefreshTest only needs rev_no ahead so replaceProject returns false — left unchanged. Renamed replace_and_incremental_write_contract_version_one because it already asserted the constant, not the literal 1. No other tests hardcoded version 1.
+- 偏差：无
+- 审查：code-reviewer
