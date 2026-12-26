@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: app-service
 ecc_extra: [concurrency]
-status: todo
+status: done
 depends_on: [P9-07]
 ---
 
@@ -51,12 +51,20 @@ depends_on: [P9-07]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 修改 `wp-instances` 或 `wp-app` 的生产代码
 - 编辑器与实例库两个进程的端到端联调（投影由编辑器真实生成）
 - 网络写入基准（P6-62）的重跑
+
+## 执行记录
+- 日期：2026-12-26
+- 分支：feature/p9-08-instances-constraints-acceptance
+- 测试：2026-12-26T20:21:26+08:00 通过（3 项）
+- 实际改动：Added InstancesConstraintsApiTest: REST 422 codes (MIN/MAX_CARDINALITY, NOT_IN_ENUMERATION), concurrent storedAt unlink (one 200 and one 422 MIN_CARDINALITY, one link left), and contract_version 1 → 503 then restore → 200. No production code changes.
+- 偏差：无
+- 审查：java-reviewer, code-reviewer, silent-failure-hunter
