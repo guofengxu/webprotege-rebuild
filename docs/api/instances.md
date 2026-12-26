@@ -95,7 +95,7 @@ Content-Type: application/json
 | `at` | Required ISO-8601 instant (caller-supplied). Must not be more than `wp.instances.max-future-skew` (default **PT5M**) ahead of server UTC time → **400**. Rewriting history (`at` before the current version’s `valid_from`) → **400**; nothing from the batch is kept. |
 | `source` | Optional when the API key has a non-blank `name` (used as `source`). Otherwise required and non-blank. Applied to every upsert in the batch. |
 | `ops` | Array of `upsert` / `link` / `unlink` / `retire`. Max length `wp.instances.max-batch-ops` (default **1000**) → **413**. One shared `at` cannot close or re-version a row created in the **same** batch (`valid_from` must be strictly before `at`). |
-| upsert `attributesJson` | JSON object/array text; `ontology_rev` is stamped from projection rules, not from the client. |
+| upsert `attributesJson` | JSON object of data-property values (see below); `ontology_rev` is stamped from projection rules, not from the client. |
 | link | Needs `subjectClassIri` and `objectClassIri` for closed-world validation. |
 
 Behaviour:
@@ -105,6 +105,34 @@ Behaviour:
 - Projection `contract_version` mismatch or missing projection → **503** (ERROR log from `CachedRuleSource`).
 - Request `Content-Length` above `wp.instances.max-request-bytes` (default **1048576** / 1 MiB) → **413**.
 - Missing/invalid API key → **401**. Wrong project → **403**.
+- A PostgreSQL deadlock (`40P01`) during the batch-end lock is not retried by the service; the batch fails with **5xx** and the caller may retry.
+
+### Violation codes (422)
+
+| Code | Meaning |
+|---|---|
+| `UNKNOWN_CLASS` | Written class (or a link's subject/object class) is not in the projection. |
+| `UNKNOWN_PROPERTY` | Data or object property is not in the projection. |
+| `DEPRECATED_CLASS` | The instance class is marked deprecated in the projection. |
+| `DOMAIN_MISMATCH` | Instance (or link subject) class is outside a declared named-class domain. |
+| `RANGE_MISMATCH` | Link object class is outside a declared named-class range. |
+| `DATATYPE_MISMATCH` | A data-property value is not a scalar, or its JSON kind does not match a non-enumerated datatype range; also used when `attributesJson` is not a JSON object. |
+| `MIN_CARDINALITY` | Too few values for a required / min-cardinality restriction (or `some`). |
+| `MAX_CARDINALITY` | Too many values for a max-cardinality restriction or a functional property. |
+| `NOT_IN_ENUMERATION` | Value or individual is outside a closed enumeration (property, datatype, or class). |
+
+### `attributesJson` values
+
+- A JSON **array** is multiple values; each element must be a scalar (string, number, or boolean). Nested arrays, objects, and `null` elements are `DATATYPE_MISMATCH`.
+- A property absent from the object, or present with JSON `null`, counts as **zero** values. `null` no longer yields `DATATYPE_MISMATCH` when a datatype range is declared (behaviour change).
+- Numeric XSD types (`xsd:int`, `xsd:long`, `xsd:double`, `xsd:float`, and the other integer family types in ADR-016 §5) accept JSON numbers. Facets / range bounds are not checked.
+- When the range datatype has enumeration rows, a bad value is `NOT_IN_ENUMERATION` only — not `DATATYPE_MISMATCH`.
+
+### Object-property constraints
+
+Object-property required / cardinality / functional checks run at **batch end**, after the writes, inside the same transaction. Every **touched** subject is fully checked against all applicable **object-property** constraints (not only the property in this op). Subjects touched only by `link` / `unlink` / incoming-link effects are not re-checked against stored `attributes`. Create an instance and its required links in the **same** batch; otherwise a min-cardinality restriction fails. Single-op methods on `ValidatingInstanceWriter` (`upsert`, `link`, …) wrap one operation as a batch and therefore run the same batch-end check. `InstanceStore` primitives themselves do not validate.
+
+How this closed-world gate differs from OWL open-world reasoning is tabulated in `docs/api/projection.md` (How the instance store uses projection tables); this page does not repeat that table.
 
 ### Idempotency-Key
 

@@ -11,10 +11,10 @@ import java.util.UUID;
 public final class ProjectionContract {
 
     /**
-     * Expected {@code project_state.contract_version}. Starts at {@code 1} with the V9 column
-     * (P6-55 / P6-56).
+     * Expected {@code project_state.contract_version}. {@code 1}: V9 column (P6-55 / P6-56). {@code
+     * 2}: V17 constraint tables (P9).
      */
-    public static final int EXPECTED_VERSION = 1;
+    public static final int EXPECTED_VERSION = 2;
 
     private ProjectionContract() {}
 

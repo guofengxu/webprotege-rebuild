@@ -24,17 +24,28 @@ Schema name: `projection`.
 | `rev_no` | `bigint` | Last applied revision number |
 | `rebuilt_at` | `timestamptz` | Last full rebuild time |
 | `updated_at` | `timestamptz` | Last write (full or incremental) |
-| `contract_version` | `integer` not null | Projection contract version for consumers (see below); default / current value `1` |
+| `contract_version` | `integer` not null | Projection contract version for consumers (see below); column default remains `1` (V9); writers stamp `ProjectionContract.VERSION` |
 
 ### Contract version
 
-`project_state.contract_version` is the version of the column set that the instance store (and other projection consumers) depend on. The editor writes the current value from `ProjectionContract.VERSION` on every full rebuild and incremental update; existing rows receive `1` via the V9 column default.
+`project_state.contract_version` is the version of the column set that the instance store (and other projection consumers) depend on. The editor writes the current value from `ProjectionContract.VERSION` on every full rebuild and incremental update; rows inserted without the column still receive `1` via the V9 default.
 
-**Current value:** `1`.
+**Current value:** `2`.
+
+**History:**
+
+| Version | Meaning |
+|---|---|
+| `1` | V9: `contract_version` column on `project_state` |
+| `2` | V17: constraint tables (`class_restrictions`, `functional_properties`, `enumeration_members`) |
+
+Version 2 is a **breaking** change even though the new tables are additive (ADR-016 §4). A version-2 instance store that reads a version-1 projection would see no constraint rows and treat that as “no constraints”, silently accepting writes that the rebuilt TBox would reject. Editor `ProjectionContract.VERSION` and instance-store `ProjectionContract.EXPECTED_VERSION` therefore move together in the same commit.
+
+When the stored `contract_version` does not match the editor's current `VERSION`, the next revision for that project is applied as a **full rebuild**, not an incremental subject replace. Incremental updates would stamp the new version while leaving unmodified subjects without constraint rows.
 
 **When to bump:**
 
-- Must increment (and update `wp-instances` expected version in lockstep) for breaking changes: dropped columns, changed column meaning, changed `entity_type` / `hierarchy` / `range_kind` enum values, or other shape changes that make old readers wrong.
+- Must increment (and update `wp-instances` expected version in lockstep) for breaking changes: dropped columns, changed column meaning, changed `entity_type` / `hierarchy` / `range_kind` enum values, or other shape changes that make old readers wrong — including additive tables whose absence would be misread as a weaker contract.
 - Need not increment for non-breaking additive columns that older readers can ignore.
 
 Consumers should refuse to load rules when the stored version does not match their expected version, rather than silently reading an incompatible projection shape.
@@ -244,25 +255,61 @@ Replace `CHANGE_ME` with a secret managed outside the repository.
 1. **Admin API** (system admin only): `POST /api/admin/projections/{projectId}/rebuild` (`rebuildProjection`). Synchronous; returns the same body as status.
 2. **Status**: `GET /api/admin/projections/{projectId}` (`getProjectionStatus`) returns `revNo`, `head`, `lag`, `rebuiltAt`, `updatedAt`. When no projection row exists, `revNo`, `lag`, `rebuiltAt`, and `updatedAt` are null.
 3. **Manual reset**: delete the project's `projection.project_state` row (and optionally its data rows). The next outbox revision for that project triggers a full rebuild when projection is enabled.
-4. **Contract version mismatch**: if the stored `project_state.contract_version` is not the editor's current `ProjectionContract.VERSION`, the next revision for that project is applied as a full rebuild (not an incremental subject replace). Incremental updates would stamp the new version while leaving unmodified subjects without constraint rows. The version constant itself is still `1` until P9-07.
+4. **Contract version mismatch**: if the stored `project_state.contract_version` is not the editor's current `ProjectionContract.VERSION`, the next revision for that project is applied as a full rebuild (not an incremental subject replace). Incremental updates would stamp the new version while leaving unmodified subjects without constraint rows.
 
 Both admin endpoints require application action `EDIT_APPLICATION_SETTINGS` (only `SYSTEM_ADMIN`). Status may be read for trashed projects; rebuild returns `409 PROJECT_TRASHED`.
 
 ## How the instance store uses projection tables
 
-The instance-store PoC (`wp-instances`, package `wprebuild.instances.rules`) reads these tables through a projection-reader datasource and builds closed-world write-gate rules. Changing the listed columns requires a coordinated change in `wp-instances`. After serviceization, `CachedRuleSource` refreshes rules when `project_state.rev_no` advances and refuses to serve rules when `contract_version` does not match `ProjectionContract.EXPECTED_VERSION`.
+The instance store (`wp-instances`, package `wprebuild.instances.rules`) reads these tables through a projection-reader datasource and builds closed-world write-gate rules. Changing the listed columns requires a coordinated change in `wp-instances`. `CachedRuleSource` refreshes rules when `(rev_no, rebuilt_at)` changes — a rebuild on the same revision therefore reloads rules — and refuses to serve rules when `contract_version` does not match `ProjectionContract.EXPECTED_VERSION`.
 
 | Table | Columns read | Purpose |
 |---|---|---|
-| `projection.project_state` | `project_id`, `rev_no`, `contract_version` | Stamp successful writes with `ontology_rev`; check `contract_version` before loading rules; missing row means projection is not enabled for the project |
+| `projection.project_state` | `project_id`, `rev_no`, `rebuilt_at`, `contract_version` | Stamp successful writes with `ontology_rev`; refresh the rule cache when `(rev_no, rebuilt_at)` changes; check `contract_version` before loading rules; missing row means projection is not enabled for the project |
 | `projection.entities` | `project_id`, `iri`, `entity_type`, `deprecated` | Class / object-property / data-property existence; deprecated classes |
-| `projection.hierarchy_edges` | `project_id`, `hierarchy`, `child_iri`, `parent_iri` (only `hierarchy = 'CLASS'`) | Subclass ancestor closure for domain / range checks |
+| `projection.hierarchy_edges` | `project_id`, `hierarchy`, `child_iri`, `parent_iri` (only `hierarchy = 'CLASS'`) | Subclass ancestor / descendant closures for domain, range, and qualified cardinality |
 | `projection.property_domains` | `project_id`, `property_iri`, `class_iri` | Declared named-class domains |
 | `projection.property_ranges` | `project_id`, `property_iri`, `range_iri`, `range_kind` | Declared named-class or datatype ranges |
+| `projection.class_restrictions` | `class_iri`, `property_iri`, `property_kind`, `min_count`, `max_count`, `filler_iri` | Named-class cardinality / some-values-from restrictions (ADR-016 §3) |
+| `projection.functional_properties` | `property_iri`, `property_kind` | Functional properties (`max = 1` for any subject) |
+| `projection.enumeration_members` | `owner_iri`, `owner_kind`, `enumeration_no`, `member_kind`, `member`, `datatype_iri` | Closed enumerations on classes, data properties, and datatypes (intersected per owner) |
 
-Semantics (write gate, not OWL reasoning):
+Semantics (write gate, not OWL reasoning; ADR-016 §5):
 
 - Domain and range axioms are enforced as constraints on the written class IRIs, not used to infer types.
 - Multiple domain (or class-range) rows for one property are an **intersection**: the instance class must belong to every declared class via subclass closure. No declared domain / range means that aspect is not checked.
 - Only named classes declared on the property itself appear in the projection. Inherited domains / ranges from parent properties and complex class expressions are absent.
-- Required properties, cardinality, and enumeration value constraints are not in the projection schema yet; extending them needs a new ADR and follow-up work (see P6-34).
+- An instance of class `K` is checked against every `class_restrictions` row of `ancestorClosure(K)` and against every functional property. Rows are not merged; contradictory bounds (`min > max`) are both reported.
+- Data-property counts come from `attributesJson` (absent or `null` → 0 values; a scalar → 1; an array → its length). Object-property counts are the currently open links of that subject after the batch is applied. Qualified fillers count only matching values / objects.
+- Data-property required / cardinality / enumeration checks run on every `upsert` (whole-record replace) before the write. Object-property required / cardinality / functional checks run at **batch end** inside the write transaction for every **touched** subject, and they re-check **all** applicable object-property constraints on that subject (not only the property just written). Link-only subjects are not re-checked against stored `attributes`. Callers should create an instance and its required links in the same batch.
+- Enumeration classes are closed: an `upsert` into class `K` and a `link` whose object class is `K` must use an IRI listed in every enumeration on `ancestorClosure(K)`.
+- Datatype range `D` that has `DATATYPE` enumeration rows is checked as enumeration only (`NOT_IN_ENUMERATION`), not as `DATATYPE_MISMATCH`. Numeric XSD types accept JSON numbers; range facets are out of scope.
+
+Difference from OWL (open world, no unique-name assumption) — ADR-016 §6:
+
+| OWL | Instance store |
+|---|---|
+| `C ⊑ p some X` with no `p` value: consistent (value unknown) | `MIN_CARDINALITY` |
+| `p max 1` with two different IRIs: they may be the same individual unless distinct | `MAX_CARDINALITY` (distinct IRIs are distinct objects) |
+| Enumeration class `{a, b}` member `c`: `c` may be `a` or `b` | `NOT_IN_ENUMERATION` |
+| Domain and range infer types | Enforced as constraints (since P6-33) |
+| Subproperty values, inverses, and property chains count toward a restriction | Only values of `p` itself are counted |
+| Restrictions inherit through `EquivalentClasses`, intersections, and other class expressions | Only named-class hierarchy in the projection, and only the axiom shapes in the Constraint extraction section |
+
+## Upgrading to contract version 2
+
+Deploy in this order so a new instance store never reads a projection that lacks constraint rows:
+
+1. Deploy the editor (Flyway V17 + `ProjectionContract.VERSION = 2`). Existing `project_state` rows stay at `contract_version = 1` until rebuilt; the next revision for those projects is applied as a full rebuild.
+2. Immediately before deploying the instance store, call `POST /api/admin/projections/{projectId}/rebuild` for the single project configured as `wp.instances.project-id`.
+3. Deploy the instance store (`ProjectionContract.EXPECTED_VERSION = 2`).
+
+The rebuild must sit immediately before the instance-store deploy. From the moment the rebuild writes `contract_version = 2` until the new instance store is up, the **old** instance store returns **503** (contract mismatch). That write outage is **planned**; keep it short. The old store will not accept writes under the weaker version-1 rules.
+
+After the new store starts, its rule cache keys on `(rev_no, rebuilt_at)`, so a rebuild that does not advance `rev_no` still reloads constraints.
+
+Confirm the projection-reader role can read the new tables (default privileges in `docker/postgres/grant-projection-reader.sql` cover tables created later by the same owner; still verify):
+
+```sql
+select 1 from projection.class_restrictions limit 1;
+```

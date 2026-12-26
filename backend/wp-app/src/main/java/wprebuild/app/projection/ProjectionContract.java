@@ -10,9 +10,9 @@ public final class ProjectionContract {
 
     /**
      * Current contract version written into {@code projection.project_state.contract_version}.
-     * Starts at {@code 1} with the V9 column (P6-55).
+     * {@code 1}: V9 column (P6-55). {@code 2}: V17 constraint tables (P9).
      */
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
     private ProjectionContract() {}
 }
