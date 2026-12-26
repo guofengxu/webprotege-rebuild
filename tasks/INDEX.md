@@ -2,11 +2,10 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 239 张卡：完成 223，进行中 0，阻塞 0，挂起 2，取消 1，待办 13。
+共 239 张卡：完成 224，进行中 0，阻塞 0，挂起 2，取消 1，待办 12。
 
 ## 现在可以开工的卡（按本地文件计算）
 
-- [P9-08](P9/P9-08-instances-constraints-acceptance.md) 实例库约束的接口验收：REST 批量写入的 422 违规码、并发 unlink 与契约版本不一致
 - [P10-01](P10/P10-01-cluster-lease-poc.md) PoC：项目租约表、写入栅栏与注册表接入，两实例在同一数据库上互斥持有项目，附可量化通过标准
 
 ## 挂起中
@@ -287,7 +286,7 @@
 | [P9-05](P9/P9-05-instances-post-write-hook.md) | 实例库：批末检查挂钩与触及主体的收集，单条写入改走 applyBatch | wp-instances | db | M | 完成 | P9-04 |
 | [P9-06](P9/P9-06-instances-object-cardinality-check.md) | 实例库：对象属性的必填与基数，批末按触及的主体加锁计数 | wp-instances | db | M | 完成 | P9-05 |
 | [P9-07](P9/P9-07-projection-contract-v2-docs.md) | 投影契约版本递增到 2（编辑器与实例库同时修改），投影与实例库文档、升级说明 | root | api-contract | S | 完成 | P9-06 |
-| [P9-08](P9/P9-08-instances-constraints-acceptance.md) | 实例库约束的接口验收：REST 批量写入的 422 违规码、并发 unlink 与契约版本不一致 | wp-instances-app | app-service | S | 待办（可开工） | P9-07 |
+| [P9-08](P9/P9-08-instances-constraints-acceptance.md) | 实例库约束的接口验收：REST 批量写入的 422 违规码、并发 unlink 与契约版本不一致 | wp-instances-app | app-service | S | 完成 | P9-07 |
 
 ## P10
 
