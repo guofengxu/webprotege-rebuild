@@ -293,7 +293,7 @@ final class ConstraintChecks {
         return value.lexical();
     }
 
-    private static Violation cardinality(
+    static Violation cardinality(
             String code,
             String subjectIri,
             String classIri,
