@@ -193,6 +193,17 @@ public final class ProjectEventHub implements DisposableBean {
         closeSubscribers(projectId, sinks, ready);
     }
 
+    /**
+     * Drops the retained revision ring for {@code projectId} so a later subscribe cannot replay it.
+     * Only takes the hub lock.
+     */
+    public void forget(ProjectId projectId) {
+        Objects.requireNonNull(projectId, "project id");
+        synchronized (lock) {
+            windows.remove(projectId);
+        }
+    }
+
     /** Disconnects every SSE subscriber and parked long poll for {@code projectId}. */
     public void disconnectAll(ProjectId projectId) {
         Objects.requireNonNull(projectId, "project id");

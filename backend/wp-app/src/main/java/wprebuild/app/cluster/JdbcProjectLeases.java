@@ -59,6 +59,7 @@ public final class JdbcProjectLeases {
     private final String instanceId;
     private final Duration leaseTtl;
     private final LongSupplier nanoTime;
+    private volatile boolean failMarkDraining;
 
     public JdbcProjectLeases(DataSource dataSource, String instanceId, Duration leaseTtl) {
         this(dataSource, instanceId, leaseTtl, System::nanoTime);
@@ -188,6 +189,35 @@ public final class JdbcProjectLeases {
         autocommit((connection, issuedAt) -> {
             try (PreparedStatement statement = connection.prepareStatement(
                     "update cluster_instances set heartbeat_at = now() where instance_id = ?")) {
+                statement.setString(1, instanceId);
+                statement.executeUpdate();
+                return new Issued<>(null, issuedAt);
+            }
+        });
+    }
+
+    void failMarkDraining(boolean fail) {
+        this.failMarkDraining = fail;
+    }
+
+    public void markDraining() {
+        if (failMarkDraining) {
+            throw new IllegalStateException("mark draining disabled by test");
+        }
+        autocommit((connection, issuedAt) -> {
+            try (PreparedStatement statement =
+                    connection.prepareStatement("update cluster_instances set draining = true where instance_id = ?")) {
+                statement.setString(1, instanceId);
+                statement.executeUpdate();
+                return new Issued<>(null, issuedAt);
+            }
+        });
+    }
+
+    public void deleteInstance() {
+        autocommit((connection, issuedAt) -> {
+            try (PreparedStatement statement =
+                    connection.prepareStatement("delete from cluster_instances where instance_id = ?")) {
                 statement.setString(1, instanceId);
                 statement.executeUpdate();
                 return new Issued<>(null, issuedAt);

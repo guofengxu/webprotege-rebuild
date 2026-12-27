@@ -1,6 +1,7 @@
 package wprebuild.app.cluster;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -38,9 +39,14 @@ public final class LeaseKeeper implements SmartLifecycle {
     private final Runnable onStart;
     private final LongSupplier nanoTime;
     private final Duration renewInterval;
+    private final Duration drainDelay;
+    private final Duration shutdownTimeout;
     private final ApplicationEventPublisher events;
     private final Executor lostExecutor;
     private final ClusterMeters meters;
+    private final DrainState drainState;
+    private final Runnable markDraining;
+    private final Runnable deleteInstance;
     private volatile boolean running;
     private volatile boolean renewFailures;
     private Thread thread;
@@ -51,7 +57,9 @@ public final class LeaseKeeper implements SmartLifecycle {
             ClusterProperties properties,
             ApplicationEventPublisher events,
             Executor lostExecutor,
-            ClusterMeters meters) {
+            ClusterMeters meters,
+            DrainState drainState,
+            Duration shutdownTimeout) {
         this(
                 ownership,
                 leases::renew,
@@ -62,9 +70,14 @@ public final class LeaseKeeper implements SmartLifecycle {
                 },
                 System::nanoTime,
                 properties.renewInterval(),
+                properties.drainDelay(),
+                shutdownTimeout,
                 events,
                 lostExecutor,
-                meters);
+                meters,
+                drainState,
+                leases::markDraining,
+                leases::deleteInstance);
     }
 
     LeaseKeeper(
@@ -77,17 +90,60 @@ public final class LeaseKeeper implements SmartLifecycle {
             ApplicationEventPublisher events,
             Executor lostExecutor,
             ClusterMeters meters) {
+        this(
+                ownership,
+                renewer,
+                heartbeat,
+                onStart,
+                nanoTime,
+                renewInterval,
+                Duration.ZERO,
+                Duration.ofSeconds(30),
+                events,
+                lostExecutor,
+                meters,
+                new DrainState(),
+                () -> {},
+                () -> {});
+    }
+
+    LeaseKeeper(
+            ClusterProjectOwnership ownership,
+            Renewer renewer,
+            Heartbeat heartbeat,
+            Runnable onStart,
+            LongSupplier nanoTime,
+            Duration renewInterval,
+            Duration drainDelay,
+            Duration shutdownTimeout,
+            ApplicationEventPublisher events,
+            Executor lostExecutor,
+            ClusterMeters meters,
+            DrainState drainState,
+            Runnable markDraining,
+            Runnable deleteInstance) {
         this.ownership = Objects.requireNonNull(ownership, "ownership");
         this.renewer = Objects.requireNonNull(renewer, "renewer");
         this.heartbeat = Objects.requireNonNull(heartbeat, "heartbeat");
         this.onStart = Objects.requireNonNull(onStart, "onStart");
         this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
         this.renewInterval = Objects.requireNonNull(renewInterval, "renewInterval");
+        this.drainDelay = Objects.requireNonNull(drainDelay, "drainDelay");
+        this.shutdownTimeout = Objects.requireNonNull(shutdownTimeout, "shutdownTimeout");
         this.events = Objects.requireNonNull(events, "events");
         this.lostExecutor = Objects.requireNonNull(lostExecutor, "lostExecutor");
         this.meters = Objects.requireNonNull(meters, "meters");
+        this.drainState = Objects.requireNonNull(drainState, "drainState");
+        this.markDraining = Objects.requireNonNull(markDraining, "markDraining");
+        this.deleteInstance = Objects.requireNonNull(deleteInstance, "deleteInstance");
         if (renewInterval.isZero() || renewInterval.isNegative()) {
             throw new IllegalArgumentException("renew interval must be positive");
+        }
+        if (drainDelay.isNegative()) {
+            throw new IllegalArgumentException("drain delay must not be negative");
+        }
+        if (shutdownTimeout.isZero() || shutdownTimeout.isNegative()) {
+            throw new IllegalArgumentException("shutdown timeout must be positive");
         }
     }
 
@@ -112,12 +168,74 @@ public final class LeaseKeeper implements SmartLifecycle {
 
     @Override
     public void stop() {
-        stopRenewals();
+        if (!running && drainState.draining()) {
+            return;
+        }
+        drain();
     }
 
     @Override
     public boolean isRunning() {
         return running;
+    }
+
+    @Override
+    public int getPhase() {
+        // Higher than WebServerGracefulShutdownLifecycle (MAX_VALUE - 1024) so drain-delay
+        // still serves HTTP and acquire can return 503 (ADR-017 §8).
+        return Integer.MAX_VALUE;
+    }
+
+    private void drain() {
+        long started = nanoTime.getAsLong();
+        drainState.enter();
+        try {
+            markDraining.run();
+        } catch (RuntimeException failure) {
+            log.warn("failed to mark cluster instance as draining", failure);
+        }
+        sleepDrainDelay();
+        ArrayList<ProjectId> leftover = new ArrayList<>();
+        long deadline = started + shutdownTimeout.toNanos();
+        for (JdbcProjectLeases.HeldLease lease : ownership.snapshotForDrain()) {
+            if (nanoTime.getAsLong() >= deadline) {
+                leftover.add(lease.projectId());
+                continue;
+            }
+            try {
+                meters.lost(ProjectOwnershipLost.Reason.DRAIN);
+                events.publishEvent(new ProjectOwnershipLost(lease.projectId(), ProjectOwnershipLost.Reason.DRAIN));
+            } catch (RuntimeException failure) {
+                log.warn("failed to publish drain ownership lost for {}", lease.projectId(), failure);
+            }
+            try {
+                ownership.release(lease.projectId(), lease.epoch());
+            } catch (RuntimeException failure) {
+                log.warn("failed to release lease for {} during drain", lease.projectId(), failure);
+            }
+        }
+        if (!leftover.isEmpty()) {
+            log.error("drain timed out with {} unreleased lease(s): {}", leftover.size(), leftover);
+            meters.unreleased(leftover.size());
+        }
+        try {
+            deleteInstance.run();
+        } catch (RuntimeException failure) {
+            log.error("failed to delete cluster instance row", failure);
+        }
+        stopRenewals();
+        meters.drainNanos(nanoTime.getAsLong() - started);
+    }
+
+    private void sleepDrainDelay() {
+        if (drainDelay.isZero()) {
+            return;
+        }
+        try {
+            Thread.sleep(drainDelay.toMillis());
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void loop() {
@@ -136,6 +254,9 @@ public final class LeaseKeeper implements SmartLifecycle {
     }
 
     void renewCycle() {
+        if (drainState.draining()) {
+            return;
+        }
         publishExpired();
         List<JdbcProjectLeases.HeldLease> held = ownership.snapshotHeld();
         try {

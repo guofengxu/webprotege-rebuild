@@ -2,9 +2,12 @@ package wprebuild.app.cluster;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.nio.file.Path;
+import java.time.Duration;
 import java.util.concurrent.Executor;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationEventPublisher;
@@ -16,6 +19,16 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(ClusterProperties.class)
 class ClusterConfig {
+
+    @Bean
+    DrainState drainState() {
+        return new DrainState();
+    }
+
+    @Bean
+    DataDirectoryLock dataDirectoryLock(@Value("${wp.data-dir:data}") Path dataDir) {
+        return new DataDirectoryLock(dataDir);
+    }
 
     @Bean
     @ConditionalOnProperty(prefix = "wp.cluster", name = "enabled", havingValue = "true")
@@ -39,8 +52,8 @@ class ClusterConfig {
     @Bean
     @ConditionalOnProperty(prefix = "wp.cluster", name = "enabled", havingValue = "true")
     ClusterProjectOwnership clusterProjectOwnership(
-            JdbcProjectLeases leases, ClusterProperties properties, ClusterMeters meters) {
-        return new ClusterProjectOwnership(leases, properties.localValidity(), System::nanoTime, meters);
+            JdbcProjectLeases leases, ClusterProperties properties, ClusterMeters meters, DrainState drainState) {
+        return new ClusterProjectOwnership(leases, properties.localValidity(), System::nanoTime, meters, drainState);
     }
 
     @Bean
@@ -57,8 +70,11 @@ class ClusterConfig {
             ClusterProperties properties,
             ApplicationEventPublisher events,
             Executor clusterLostExecutor,
-            ClusterMeters meters) {
-        return new LeaseKeeper(ownership, leases, properties, events, clusterLostExecutor, meters);
+            ClusterMeters meters,
+            DrainState drainState,
+            @Value("${spring.lifecycle.timeout-per-shutdown-phase:30s}") Duration shutdownTimeout) {
+        return new LeaseKeeper(
+                ownership, leases, properties, events, clusterLostExecutor, meters, drainState, shutdownTimeout);
     }
 
     @Bean

@@ -26,6 +26,7 @@ public final class LeaseAppendFence implements AppendFence {
     private final Executor lostExecutor;
     private final ClusterMeters meters;
     private volatile CountDownLatch pauseBeforeCheck;
+    private volatile CountDownLatch arrivedAtCheck;
 
     public LeaseAppendFence(
             JdbcClient jdbc,
@@ -43,7 +44,12 @@ public final class LeaseAppendFence implements AppendFence {
     }
 
     void pauseBeforeCheck(CountDownLatch latch) {
-        this.pauseBeforeCheck = latch;
+        pauseBeforeCheck(latch, null);
+    }
+
+    void pauseBeforeCheck(CountDownLatch pause, CountDownLatch arrived) {
+        this.pauseBeforeCheck = pause;
+        this.arrivedAtCheck = arrived;
     }
 
     @Override
@@ -73,6 +79,10 @@ public final class LeaseAppendFence implements AppendFence {
     }
 
     private void awaitPause() {
+        CountDownLatch arrived = arrivedAtCheck;
+        if (arrived != null) {
+            arrived.countDown();
+        }
         CountDownLatch latch = pauseBeforeCheck;
         if (latch == null) {
             return;

@@ -22,6 +22,8 @@ import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import wprebuild.app.cluster.ClusterProperties;
 import wprebuild.app.cluster.LocalProjectOwnership;
@@ -165,10 +167,25 @@ public final class ProjectRuntimeRegistry implements DisposableBean {
         return Optional.of(handle);
     }
 
+    @Order(Ordered.HIGHEST_PRECEDENCE)
     @EventListener
     void onOwnershipLost(ProjectOwnershipLost event) {
         Objects.requireNonNull(event, "event");
-        Thread.ofVirtual().name("wp-runtime-evict-", 0).start(() -> evict(event.projectId()));
+        if (event.reason() == ProjectOwnershipLost.Reason.DRAIN) {
+            try {
+                evict(event.projectId());
+            } catch (RuntimeException failure) {
+                log.warn("failed to evict project runtime {}", event.projectId(), failure);
+            }
+            return;
+        }
+        Thread.ofVirtual().name("wp-runtime-evict-", 0).start(() -> {
+            try {
+                evict(event.projectId());
+            } catch (RuntimeException failure) {
+                log.warn("failed to evict project runtime {}", event.projectId(), failure);
+            }
+        });
     }
 
     public void evict(ProjectId projectId) {

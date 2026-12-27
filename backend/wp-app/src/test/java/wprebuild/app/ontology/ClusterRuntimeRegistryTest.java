@@ -157,6 +157,18 @@ class ClusterRuntimeRegistryTest {
     }
 
     @Test
+    void drain_evicts_on_the_calling_thread() {
+        FakeOwnership ownership = new FakeOwnership();
+        ProjectRuntimeRegistry registry = registry(new CountingLoader(), ownership);
+        ProjectId projectId = ProjectId.random();
+        registry.get(projectId);
+
+        registry.onOwnershipLost(new ProjectOwnershipLost(projectId, ProjectOwnershipLost.Reason.DRAIN));
+
+        assertThat(registry.peek(projectId)).isEmpty();
+    }
+
+    @Test
     void get_inside_a_generation_lock_is_rejected() {
         FakeOwnership ownership = new FakeOwnership();
         ProjectRuntimeRegistry registry = registry(new CountingLoader(), ownership);

@@ -20,6 +20,8 @@ public final class ClusterMeters {
     private final Counter renewFailures;
     private final Counter releaseFailures;
     private final Counter fenceRejected;
+    private final Timer drain;
+    private final Counter unreleased;
     private final Map<ProjectOwnershipLost.Reason, Counter> lost;
 
     public ClusterMeters(MeterRegistry registry) {
@@ -36,6 +38,8 @@ public final class ClusterMeters {
         this.releaseFailures =
                 Counter.builder("wp.cluster.lease.release.failures").register(registry);
         this.fenceRejected = Counter.builder("wp.cluster.fence.rejected").register(registry);
+        this.drain = Timer.builder("wp.cluster.drain").register(registry);
+        this.unreleased = Counter.builder("wp.cluster.drain.unreleased").register(registry);
         this.lost = new EnumMap<>(ProjectOwnershipLost.Reason.class);
         for (ProjectOwnershipLost.Reason reason : ProjectOwnershipLost.Reason.values()) {
             lost.put(
@@ -76,6 +80,16 @@ public final class ClusterMeters {
 
     void held(int count) {
         held.set(count);
+    }
+
+    void drainNanos(long nanos) {
+        drain.record(nanos, TimeUnit.NANOSECONDS);
+    }
+
+    void unreleased(int count) {
+        if (count > 0) {
+            unreleased.increment(count);
+        }
     }
 
     double releaseFailureCount() {
