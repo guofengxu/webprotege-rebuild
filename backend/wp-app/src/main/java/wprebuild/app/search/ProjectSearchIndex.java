@@ -137,10 +137,13 @@ public final class ProjectSearchIndex {
     public void onCommitted(ProjectId projectId, Revision revision) {
         Objects.requireNonNull(projectId, "project id");
         Objects.requireNonNull(revision, "revision");
-        ProjectHandle project = registry.get(projectId);
+        Optional<ProjectHandle> project = registry.peek(projectId);
+        if (project.isEmpty()) {
+            return;
+        }
         synchronized (lock(projectId)) {
-            project.gate().read(() -> {
-                apply(projectId, project.runtime(), revision);
+            project.get().gate().read(() -> {
+                apply(projectId, project.get().runtime(), revision);
                 return null;
             });
         }

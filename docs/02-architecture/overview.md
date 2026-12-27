@@ -47,15 +47,16 @@ webprotege-rebuild/
 | `bus` | 命令总线：`Command` / `CommandHandler`、校验链；通过 SPI 接口 `ProjectExistenceCheck` 判断项目状态，不直接依赖 `project` | access, shared |
 | `project` | 项目元数据、回收站、项目设置（前缀、CrudKit、显示语言）、共享设置；实现 `ProjectExistenceCheck` | bus, access, shared |
 | `revision` | PostgreSQL 实现的 `RevisionLog`、`SnapshotStore`；同一事务写 outbox；修订历史的只读查询接口 | shared |
-| `ontology` | `ProjectRuntime` 注册表（Caffeine）；本体命令与查询；导入导出；修订历史与回滚的命令处理器 | bus, project, access, revision, shared, form |
+| `cluster` | 项目租约、写入栅栏、请求转发、跨实例通知端口 | shared, revision |
+| `ontology` | `ProjectRuntime` 注册表（Caffeine）；本体命令与查询；导入导出；修订历史与回滚的命令处理器 | bus, project, access, revision, shared, form, cluster |
 | `form` | 表单描述符与选择器持久化及管理命令 | bus, access, shared |
 | `discussion` | 实体讨论线程与评论；订阅合并事件以转移线程 | bus, access, shared, ontology, ontology :: dto |
-| `search` | Lucene 实体索引；订阅修订提交事件做增量更新 | bus, ontology, ontology :: dto, access, shared |
-| `events` | 把修订翻译为高层事件（BS-11），通过 SSE 和长轮询推送 | bus, ontology, access, shared, project, discussion, tag |
-| `migration` | 导入迁移包，生成带完整历史的项目 | bus, ontology, project, access, shared, form, discussion, watch, tag |
-| `projection` | 由本体派生的只读投影表，供外部 SQL 查询（ADR-013） | ontology, revision, bus, access, shared |
+| `search` | Lucene 实体索引；订阅修订提交事件做增量更新 | bus, ontology, ontology :: dto, access, shared, cluster |
+| `events` | 把修订翻译为高层事件（BS-11），通过 SSE 和长轮询推送 | bus, ontology, access, shared, project, discussion, tag, cluster |
+| `migration` | 导入迁移包，生成带完整历史的项目 | bus, ontology, project, access, shared, form, discussion, watch, tag, cluster |
+| `projection` | 由本体派生的只读投影表，供外部 SQL 查询（ADR-013） | ontology, revision, bus, access, shared, cluster |
 | `integration` | webhook、邮件投递与消息发布等对外集成，消费 outbox | bus, access, revision, shared |
-| `watch` | 实体关注存储与匹配（BS-21）；登记关注变更邮件 | bus, access, shared, project, revision, ontology, integration |
+| `watch` | 实体关注存储与匹配（BS-21）；登记关注变更邮件 | bus, access, shared, project, revision, ontology, integration, cluster |
 | `tag` | 项目标签目录与实体显式标签存储（BS-23）；criteria 只存不求值 | bus, access, shared |
 | `proposal` | MCP 变更提议的存储、批准与执行器接口（ADR-015） | bus, access, shared |
 | `web` | REST 控制器、OpenAPI、异常映射、安全配置（含 CORS） | 以上全部, ontology :: dto |

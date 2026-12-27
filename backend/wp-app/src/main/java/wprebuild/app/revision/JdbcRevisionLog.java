@@ -32,6 +32,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.JdbcUtils;
 import org.springframework.jdbc.support.SQLExceptionTranslator;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.NoTransactionException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
 import wprebuild.kernel.change.OntologyChange;
@@ -74,13 +75,19 @@ public class JdbcRevisionLog implements RevisionLog {
     private final JdbcTemplate jdbcTemplate;
     private final OfnLineChangeCodec codec;
     private final RevisionCommitOutbox outbox;
+    private final AppendFence fence;
 
     public JdbcRevisionLog(
-            JdbcClient jdbc, JdbcTemplate jdbcTemplate, OfnLineChangeCodec codec, RevisionCommitOutbox outbox) {
+            JdbcClient jdbc,
+            JdbcTemplate jdbcTemplate,
+            OfnLineChangeCodec codec,
+            RevisionCommitOutbox outbox,
+            AppendFence fence) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
         this.jdbcTemplate = Objects.requireNonNull(jdbcTemplate, "jdbcTemplate");
         this.codec = Objects.requireNonNull(codec, "codec");
         this.outbox = Objects.requireNonNull(outbox, "outbox");
+        this.fence = Objects.requireNonNull(fence, "append fence");
     }
 
     @Override
@@ -103,19 +110,20 @@ public class JdbcRevisionLog implements RevisionLog {
                     .formatted(required.value(), revision.number().value()));
         }
         ProjectId id = requireProject(projectId);
+        fence.check(id);
         long actualHead = head(id).value();
         if (actualHead != expectedHead.value()) {
             throw new ConcurrentAppendException(id, expectedHead, RevisionNumber.of(actualHead));
         }
         byte[] payload = codec.encode(revision.changes());
-        Object savepoint = TransactionAspectSupport.currentTransactionStatus().createSavepoint();
+        Object savepoint = beginSavepoint();
         try {
             insertRevision(id, revision, payload);
-            TransactionAspectSupport.currentTransactionStatus().releaseSavepoint(savepoint);
+            releaseSavepoint(savepoint);
         } catch (DuplicateKeyException ex) {
             // PostgreSQL rejects FOR UPDATE on max(). Roll back to the savepoint so the loser's
             // transaction can read the head the winner committed (WP-5).
-            TransactionAspectSupport.currentTransactionStatus().rollbackToSavepoint(savepoint);
+            rollbackToSavepoint(savepoint);
             throw new ConcurrentAppendException(id, expectedHead, head(id));
         }
         insertSubjects(id, revision);
@@ -248,6 +256,26 @@ public class JdbcRevisionLog implements RevisionLog {
             }
         } finally {
             JdbcUtils.closeConnection(connection);
+        }
+    }
+
+    private static Object beginSavepoint() {
+        try {
+            return TransactionAspectSupport.currentTransactionStatus().createSavepoint();
+        } catch (NoTransactionException ignored) {
+            return null;
+        }
+    }
+
+    private static void releaseSavepoint(Object savepoint) {
+        if (savepoint != null) {
+            TransactionAspectSupport.currentTransactionStatus().releaseSavepoint(savepoint);
+        }
+    }
+
+    private static void rollbackToSavepoint(Object savepoint) {
+        if (savepoint != null) {
+            TransactionAspectSupport.currentTransactionStatus().rollbackToSavepoint(savepoint);
         }
     }
 

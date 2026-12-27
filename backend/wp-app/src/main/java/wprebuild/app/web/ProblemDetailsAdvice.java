@@ -5,6 +5,7 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -16,11 +17,13 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import wprebuild.app.cluster.ProjectOwnedElsewhereException;
 import wprebuild.app.integration.WebhookRejectedException;
 import wprebuild.app.ontology.ManchesterSyntaxErrorBody;
 import wprebuild.app.ontology.ManchesterSyntaxProblemException;
 import wprebuild.app.ontology.OntologyParseException;
 import wprebuild.app.ontology.dto.EntityNode;
+import wprebuild.app.revision.ProjectFencedException;
 import wprebuild.app.shared.ConflictException;
 import wprebuild.app.shared.NotFoundException;
 import wprebuild.app.shared.PermissionDeniedException;
@@ -30,6 +33,7 @@ import wprebuild.kernel.mansyntax.ManchesterForeignAxiomException;
 import wprebuild.kernel.mansyntax.ManchesterSyntaxError;
 import wprebuild.kernel.mansyntax.ManchesterSyntaxException;
 import wprebuild.kernel.revision.ConcurrentAppendException;
+import wprebuild.kernel.runtime.ProjectRuntimeCorruptedException;
 
 /** Maps application failures to RFC 9457 bodies. {@code code} is a top-level extension. */
 @RestControllerAdvice
@@ -44,6 +48,10 @@ public class ProblemDetailsAdvice {
     public static final String INVALID_MERGE = "INVALID_MERGE";
 
     public static final String CONCURRENT_APPEND = "CONCURRENT_APPEND";
+
+    public static final String PROJECT_OWNED_ELSEWHERE = ProjectOwnedElsewhereException.CODE;
+
+    public static final String PROJECT_MOVING = "PROJECT_MOVING";
 
     public static final String MANCHESTER_SYNTAX_ERROR = "MANCHESTER_SYNTAX_ERROR";
 
@@ -87,6 +95,51 @@ public class ProblemDetailsAdvice {
     @ExceptionHandler(ConcurrentAppendException.class)
     ResponseEntity<ProblemDetail> concurrent(ConcurrentAppendException exception) {
         return problem(HttpStatus.CONFLICT, CONCURRENT_APPEND, exception.getMessage());
+    }
+
+    @ExceptionHandler(ProjectOwnedElsewhereException.class)
+    ResponseEntity<ProblemDetail> ownedElsewhere(ProjectOwnedElsewhereException exception) {
+        long seconds = Math.max(1, exception.retryAfter().toSeconds());
+        ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+        body.setProperty("code", PROJECT_OWNED_ELSEWHERE);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(seconds))
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(body);
+    }
+
+    @ExceptionHandler(ProjectFencedException.class)
+    ResponseEntity<ProblemDetail> fenced(ProjectFencedException exception) {
+        return moving(exception.getMessage());
+    }
+
+    @ExceptionHandler(ProjectRuntimeCorruptedException.class)
+    ResponseEntity<ProblemDetail> runtimeCorrupted(ProjectRuntimeCorruptedException exception) {
+        return moving(exception.getMessage());
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    ResponseEntity<ProblemDetail> illegalState(IllegalStateException exception) {
+        if (runtimeUnavailable(exception.getMessage())) {
+            return moving(exception.getMessage());
+        }
+        throw exception;
+    }
+
+    private static boolean runtimeUnavailable(String message) {
+        return message != null
+                && (message.contains("project runtime is corrupted")
+                        || message.contains("project runtime is not loaded")
+                        || message.contains("reloaded project runtime is corrupted"));
+    }
+
+    private static ResponseEntity<ProblemDetail> moving(String detail) {
+        ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, detail);
+        body.setProperty("code", PROJECT_MOVING);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "1")
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(body);
     }
 
     /** {@link org.springframework.web.bind.MethodArgumentNotValidException} is a {@link BindException}. */

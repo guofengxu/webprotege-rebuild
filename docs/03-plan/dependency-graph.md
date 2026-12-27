@@ -256,7 +256,7 @@ flowchart LR
         P9_08["P9-08"]:::done
     end
     subgraph P10
-        P10_01["P10-01"]:::todo
+        P10_01["P10-01"]:::done
         P10_02["P10-02"]:::todo
         P10_03["P10-03"]:::todo
         P10_04["P10-04"]:::todo

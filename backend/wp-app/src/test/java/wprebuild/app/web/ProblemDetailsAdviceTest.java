@@ -17,6 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.MethodParameter;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.validation.BeanPropertyBindingResult;
@@ -29,6 +30,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import wprebuild.app.cluster.ProjectOwnedElsewhereException;
+import wprebuild.app.revision.ProjectFencedException;
 import wprebuild.app.shared.ConflictException;
 import wprebuild.app.shared.NotFoundException;
 import wprebuild.app.shared.PermissionDeniedException;
@@ -98,6 +101,46 @@ class ProblemDetailsAdviceTest {
                 .andExpect(jsonPath("$.title").value("Conflict"))
                 .andExpect(jsonPath("$.detail").value("frame changed"))
                 .andExpect(jsonPath("$.code").value("FRAME_CHANGED"));
+    }
+
+    @Test
+    void owned_elsewhere_is_503_with_retry_after() throws Exception {
+        mockMvc.perform(get("/probe/owned-elsewhere"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.code").value(ProblemDetailsAdvice.PROJECT_OWNED_ELSEWHERE))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string(HttpHeaders.RETRY_AFTER, "4"));
+    }
+
+    @Test
+    void fenced_is_503_project_moving() throws Exception {
+        mockMvc.perform(get("/probe/fenced"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.code").value(ProblemDetailsAdvice.PROJECT_MOVING))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string(HttpHeaders.RETRY_AFTER, "1"));
+    }
+
+    @Test
+    void corrupted_runtime_is_503_project_moving() throws Exception {
+        mockMvc.perform(get("/probe/corrupted"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.code").value(ProblemDetailsAdvice.PROJECT_MOVING))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string(HttpHeaders.RETRY_AFTER, "1"));
+    }
+
+    @Test
+    void corrupted_runtime_illegal_state_is_503_project_moving() throws Exception {
+        mockMvc.perform(get("/probe/corrupted-state"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value(ProblemDetailsAdvice.PROJECT_MOVING));
     }
 
     @Test
@@ -202,6 +245,27 @@ class ProblemDetailsAdviceTest {
                             .getOWLDeclarationAxiom(org.semanticweb.owlapi.apibinding.OWLManager.getOWLDataFactory()
                                     .getOWLClass(org.semanticweb.owlapi.model.IRI.create("http://example.org/Bin"))),
                     "Class: Bin");
+        }
+
+        @GetMapping("/owned-elsewhere")
+        void ownedElsewhere() {
+            throw new ProjectOwnedElsewhereException(
+                    PROJECT, "other-1", "http://other", java.time.Duration.ofSeconds(4));
+        }
+
+        @GetMapping("/fenced")
+        void fenced() {
+            throw new ProjectFencedException(PROJECT);
+        }
+
+        @GetMapping("/corrupted")
+        void corrupted() {
+            throw new wprebuild.kernel.runtime.ProjectRuntimeCorruptedException(PROJECT);
+        }
+
+        @GetMapping("/corrupted-state")
+        void corruptedState() {
+            throw new IllegalStateException("project runtime is corrupted: " + PROJECT);
         }
 
         @GetMapping("/concurrent")
