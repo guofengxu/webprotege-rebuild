@@ -21,17 +21,21 @@ class ModularityTest {
             Map.entry("bus", new ModuleDeclaration(false, "access", "shared")),
             Map.entry("project", new ModuleDeclaration(false, "bus", "access", "shared")),
             Map.entry("revision", new ModuleDeclaration(false, "shared")),
+            Map.entry("cluster", new ModuleDeclaration(false, "shared", "revision")),
             Map.entry(
-                    "ontology", new ModuleDeclaration(false, "bus", "project", "access", "revision", "shared", "form")),
+                    "ontology",
+                    new ModuleDeclaration(false, "bus", "project", "access", "revision", "shared", "form", "cluster")),
             Map.entry("form", new ModuleDeclaration(false, "bus", "access", "shared")),
             Map.entry(
                     "discussion",
                     new ModuleDeclaration(false, "bus", "access", "shared", "ontology", "ontology :: dto")),
-            Map.entry("search", new ModuleDeclaration(false, "bus", "ontology", "ontology :: dto", "access", "shared")),
+            Map.entry(
+                    "search",
+                    new ModuleDeclaration(false, "bus", "ontology", "ontology :: dto", "access", "shared", "cluster")),
             Map.entry(
                     "events",
                     new ModuleDeclaration(
-                            false, "bus", "ontology", "access", "shared", "project", "discussion", "tag")),
+                            false, "bus", "ontology", "access", "shared", "project", "discussion", "tag", "cluster")),
             Map.entry(
                     "migration",
                     new ModuleDeclaration(
@@ -44,13 +48,24 @@ class ModularityTest {
                             "form",
                             "discussion",
                             "watch",
-                            "tag")),
-            Map.entry("projection", new ModuleDeclaration(false, "ontology", "revision", "bus", "access", "shared")),
+                            "tag",
+                            "cluster")),
+            Map.entry(
+                    "projection",
+                    new ModuleDeclaration(false, "ontology", "revision", "bus", "access", "shared", "cluster")),
             Map.entry("integration", new ModuleDeclaration(false, "bus", "access", "revision", "shared")),
             Map.entry(
                     "watch",
                     new ModuleDeclaration(
-                            false, "bus", "access", "shared", "project", "revision", "ontology", "integration")),
+                            false,
+                            "bus",
+                            "access",
+                            "shared",
+                            "project",
+                            "revision",
+                            "ontology",
+                            "integration",
+                            "cluster")),
             Map.entry("tag", new ModuleDeclaration(false, "bus", "access", "shared")),
             Map.entry("proposal", new ModuleDeclaration(false, "bus", "access", "shared")),
             Map.entry(
@@ -73,7 +88,8 @@ class ModularityTest {
                             "integration",
                             "watch",
                             "tag",
-                            "proposal")));
+                            "proposal",
+                            "cluster")));
 
     private static final ApplicationModules MODULES = ApplicationModules.of(WpApplication.class);
 

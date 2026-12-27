@@ -329,6 +329,17 @@ class ProjectWriteGateTest {
     }
 
     @Test
+    void holds_generation_lock_follows_the_calling_thread() {
+        var gate = new ProjectWriteGate();
+        assertThat(gate.holdsGenerationLock()).isFalse();
+        gate.generate(() -> {
+            assertThat(gate.holdsGenerationLock()).isTrue();
+            return null;
+        });
+        assertThat(gate.holdsGenerationLock()).isFalse();
+    }
+
+    @Test
     void read_and_generate_return_the_supplier_value() {
         var gate = new ProjectWriteGate();
 

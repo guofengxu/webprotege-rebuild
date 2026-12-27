@@ -28,6 +28,11 @@ public final class ProjectWriteGate {
         }
     }
 
+    /** Whether this thread already holds the generation lock. */
+    public boolean holdsGenerationLock() {
+        return generationLock.isHeldByCurrentThread();
+    }
+
     /** Runs {@code action} while holding the reentrant generation lock. */
     public <T> T generate(Supplier<T> action) {
         Objects.requireNonNull(action, "action");

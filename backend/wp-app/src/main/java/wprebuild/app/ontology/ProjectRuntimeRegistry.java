@@ -11,6 +11,7 @@ import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -20,7 +21,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import wprebuild.app.cluster.ClusterProperties;
+import wprebuild.app.cluster.LocalProjectOwnership;
+import wprebuild.app.cluster.ProjectOwnedElsewhereException;
+import wprebuild.app.cluster.ProjectOwnership;
+import wprebuild.app.cluster.ProjectOwnership.Ownership;
+import wprebuild.app.cluster.ProjectOwnershipLost;
 import wprebuild.kernel.id.ProjectId;
 
 /**
@@ -39,8 +47,16 @@ public final class ProjectRuntimeRegistry implements DisposableBean {
 
     private final Timer loadTimer;
 
+    private final ProjectOwnership ownership;
+
+    private final boolean clusterMode;
+
     /** Last handle for each project, including one the cache has already dropped. */
     private final ConcurrentHashMap<ProjectId, ProjectHandle> active = new ConcurrentHashMap<>();
+
+    private final ConcurrentHashMap<ProjectHandle, Long> handleEpochs = new ConcurrentHashMap<>();
+
+    private final ThreadLocal<Long> loadingEpoch = new ThreadLocal<>();
 
     private final ExecutorService retirement = Executors.newThreadPerTaskExecutor(
             Thread.ofVirtual().name("wp-runtime-retire-", 0).factory());
@@ -50,8 +66,10 @@ public final class ProjectRuntimeRegistry implements DisposableBean {
             ProjectRuntimeFactory factory,
             RuntimeProperties properties,
             Ticker ticker,
-            ObjectProvider<MeterRegistry> meters) {
-        this(factory::create, properties, ticker, registry(meters));
+            ObjectProvider<MeterRegistry> meters,
+            ProjectOwnership ownership,
+            ClusterProperties cluster) {
+        this(factory::create, properties, ticker, registry(meters), ownership, cluster.enabled());
     }
 
     private static MeterRegistry registry(ObjectProvider<MeterRegistry> meters) {
@@ -63,11 +81,15 @@ public final class ProjectRuntimeRegistry implements DisposableBean {
             Function<ProjectId, ProjectHandle> loader,
             RuntimeProperties properties,
             Ticker ticker,
-            MeterRegistry meters) {
+            MeterRegistry meters,
+            ProjectOwnership ownership,
+            boolean clusterMode) {
         this.loader = Objects.requireNonNull(loader, "loader");
         Objects.requireNonNull(properties, "properties");
         Objects.requireNonNull(ticker, "ticker");
         Objects.requireNonNull(meters, "meters");
+        this.ownership = Objects.requireNonNull(ownership, "ownership");
+        this.clusterMode = clusterMode;
         this.loadTimer = Timer.builder("wp.runtime.load").register(meters);
         this.cache = Caffeine.newBuilder()
                 .ticker(ticker)
@@ -86,22 +108,40 @@ public final class ProjectRuntimeRegistry implements DisposableBean {
             RuntimeProperties properties,
             Ticker ticker,
             MeterRegistry meters) {
-        return new ProjectRuntimeRegistry(loader, properties, ticker, meters);
+        return new ProjectRuntimeRegistry(loader, properties, ticker, meters, new LocalProjectOwnership(), false);
+    }
+
+    static ProjectRuntimeRegistry withLoader(
+            Function<ProjectId, ProjectHandle> loader,
+            RuntimeProperties properties,
+            Ticker ticker,
+            MeterRegistry meters,
+            ProjectOwnership ownership,
+            boolean clusterMode) {
+        return new ProjectRuntimeRegistry(loader, properties, ticker, meters, ownership, clusterMode);
     }
 
     public ProjectHandle get(ProjectId projectId) {
         Objects.requireNonNull(projectId, "project id");
-        ProjectHandle handle = current(projectId);
-        if (!handle.runtime().isCorrupted()) {
-            return handle;
+        if (clusterMode && holdsAnyGenerationLock()) {
+            throw new IllegalStateException(
+                    "registry.get must not run while this thread holds a generation lock (ADR-017)");
         }
-        log.warn("reloading corrupted project runtime {}", projectId);
-        cache.asMap().remove(projectId, handle);
-        ProjectHandle reloaded = current(projectId);
-        if (reloaded.runtime().isCorrupted()) {
-            throw new IllegalStateException("reloaded project runtime is corrupted: " + projectId);
+        OptionalLong held = ownership.heldEpoch(projectId);
+        ProjectHandle cached = cache.getIfPresent(projectId);
+        Long cachedEpoch = cached == null ? null : handleEpochs.get(cached);
+        if (held.isPresent()
+                && cached != null
+                && !cached.runtime().isCorrupted()
+                && cachedEpoch != null
+                && cachedEpoch == held.getAsLong()) {
+            return cached;
         }
-        return reloaded;
+        return switch (ownership.acquire(projectId)) {
+            case Ownership.Owned(long epoch) -> loadOwned(projectId, epoch);
+            case Ownership.OwnedElsewhere(String instanceId, String baseUrl, java.time.Duration retryAfter) ->
+                throw new ProjectOwnedElsewhereException(projectId, instanceId, baseUrl, retryAfter);
+        };
     }
 
     /**
@@ -110,11 +150,25 @@ public final class ProjectRuntimeRegistry implements DisposableBean {
      */
     public Optional<ProjectHandle> peek(ProjectId projectId) {
         Objects.requireNonNull(projectId, "project id");
+        OptionalLong held = ownership.heldEpoch(projectId);
+        if (held.isEmpty()) {
+            return Optional.empty();
+        }
         ProjectHandle handle = cache.getIfPresent(projectId);
         if (handle == null || handle.runtime().isCorrupted()) {
             return Optional.empty();
         }
+        Long epoch = handleEpochs.get(handle);
+        if (epoch == null || epoch != held.getAsLong()) {
+            return Optional.empty();
+        }
         return Optional.of(handle);
+    }
+
+    @EventListener
+    void onOwnershipLost(ProjectOwnershipLost event) {
+        Objects.requireNonNull(event, "event");
+        Thread.ofVirtual().name("wp-runtime-evict-", 0).start(() -> evict(event.projectId()));
     }
 
     public void evict(ProjectId projectId) {
@@ -133,6 +187,43 @@ public final class ProjectRuntimeRegistry implements DisposableBean {
         return cache.get(projectId);
     }
 
+    private ProjectHandle loadOwned(ProjectId projectId, long epoch) {
+        ProjectHandle cached = cache.getIfPresent(projectId);
+        Long cachedEpoch = cached == null ? null : handleEpochs.get(cached);
+        if (cached != null && cachedEpoch != null && cachedEpoch != epoch) {
+            evict(projectId);
+        }
+        loadingEpoch.set(epoch);
+        try {
+            ProjectHandle handle = current(projectId);
+            if (!handle.runtime().isCorrupted()) {
+                return handle;
+            }
+            log.warn("reloading corrupted project runtime {}", projectId);
+            handleEpochs.remove(handle);
+            cache.asMap().remove(projectId, handle);
+            ProjectHandle reloaded = current(projectId);
+            if (reloaded.runtime().isCorrupted()) {
+                throw new IllegalStateException("reloaded project runtime is corrupted: " + projectId);
+            }
+            return reloaded;
+        } catch (RuntimeException failure) {
+            ownership.release(projectId, epoch);
+            throw failure;
+        } finally {
+            loadingEpoch.remove();
+        }
+    }
+
+    private boolean holdsAnyGenerationLock() {
+        for (ProjectHandle handle : active.values()) {
+            if (handle.gate().holdsGenerationLock()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private ProjectHandle load(ProjectId projectId) {
         // ADR-006: an evicted handle may still be inside apply. Retire it under its generation
         // lock before reading the log, so that commit finishes first and then cannot write again.
@@ -141,6 +232,14 @@ public final class ProjectRuntimeRegistry implements DisposableBean {
         if (created == null) {
             throw new IllegalStateException("project runtime loader returned null for " + projectId);
         }
+        Long epoch = loadingEpoch.get();
+        if (epoch == null) {
+            if (clusterMode) {
+                throw new IllegalStateException("cluster load requires a lease epoch for " + projectId);
+            }
+            epoch = 1L;
+        }
+        handleEpochs.put(created, epoch);
         active.put(projectId, created);
         return created;
     }
@@ -159,14 +258,27 @@ public final class ProjectRuntimeRegistry implements DisposableBean {
         if (!cause.wasEvicted() && cause != RemovalCause.EXPLICIT) {
             return;
         }
+        Long epoch = handleEpochs.remove(handle);
         try {
             retirement.execute(() -> {
                 retire(handle);
                 active.remove(projectId, handle);
+                if (epoch != null && !sameEpochStillLoaded(projectId, handle, epoch)) {
+                    ownership.release(projectId, epoch);
+                }
             });
         } catch (RuntimeException failure) {
             log.warn("could not retire project runtime {}", projectId, failure);
         }
+    }
+
+    private boolean sameEpochStillLoaded(ProjectId projectId, ProjectHandle removed, long epoch) {
+        ProjectHandle current = cache.getIfPresent(projectId);
+        if (current == null || current == removed) {
+            return false;
+        }
+        Long currentEpoch = handleEpochs.get(current);
+        return currentEpoch != null && currentEpoch == epoch;
     }
 
     private static void retire(ProjectHandle handle) {

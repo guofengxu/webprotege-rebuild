@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [concurrency]
-status: todo
+status: done
 depends_on: [P6-40, P9-02, P8-05]
 ---
 
@@ -86,14 +86,22 @@ depends_on: [P6-40, P9-02, P8-05]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 完整模式的报告已提交，六条通过标准都有实测值，第 1 ~ 5 条达标
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 完整模式的报告已提交，六条通过标准都有实测值，第 1 ~ 5 条达标
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 关闭时排空与释放、失去租约时关闭 SSE 与索引句柄、数据目录独占锁（P10-02）
 - 请求转发（P10-03、P10-04）；会话共享（P10-05）；跨实例通知（P10-06、P10-07）
 - 后台消费者（P10-08）；迁移锁与上传暂存（P10-09）；健康检查（P10-10）
 - 容量驱逐时 `retire` 在 Caffeine 加载函数中等待生成锁的既有隐患（另开 P11 卡）
+
+## 执行记录
+- 日期：2026-12-27
+- 分支：feature/p10-01-cluster-lease-poc
+- 测试：2026-12-27T09:41:58+08:00 通过（4 项）
+- 实际改动：新增 cluster 模块：Flyway V18 租约表、写入栅栏、注册表接入；两实例 PoC 第 1～5 条达标（docs/perf/multi-instance-poc-2026-12-26.md）。
+- 偏差：生产代码约 1500 行（cluster 模块约 1150 行加注册表/修订/503 映射），超过 400 行预期；卡片预定拆 MultiInstancePoc，因产出与验收要求两实例测量而保留。NoOpAppendFence 用 ConditionalOnProperty(false) 而非 ConditionalOnMissingBean，避免挡住集群栅栏 bean。强制转移时损坏运行时映射为 503 PROJECT_MOVING，避免 criterion 1 的 500。审查 HIGH：抢占竞态后重读 heldEpoch；drop 按 epoch；损坏重载不释放租约；栅栏 miss 先 drop 内存 hold。
+- 审查：java-reviewer, code-reviewer, silent-failure-hunter

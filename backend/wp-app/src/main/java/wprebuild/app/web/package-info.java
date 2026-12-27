@@ -17,6 +17,7 @@
             "integration",
             "watch",
             "tag",
-            "proposal"
+            "proposal",
+            "cluster"
         })
 package wprebuild.app.web;
