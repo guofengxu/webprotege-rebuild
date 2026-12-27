@@ -41,7 +41,7 @@ Every successful `tools/call` returns one text content item whose JSON shape is:
 
 `result` matches the corresponding REST response body. When the serialized payload exceeds `wp.mcp.max-result-bytes` (default 262144), array or paged list results keep as many complete entries as fit, set `truncated` to `true`, and put a short next-step hint in `hint`. Non-list objects that still exceed the limit return `isError: true` with `code = RESULT_TOO_LARGE`.
 
-Application failures use `isError: true` and a `{ "code", "message" }` body (for example `PERMISSION_DENIED`, `VALIDATION_FAILED`, `NOT_FOUND`).
+Application failures use `isError: true` and a `{ "code", "message" }` body (for example `PERMISSION_DENIED`, `VALIDATION_FAILED`, `NOT_FOUND`). Cluster routing failures also include `retryAfterSeconds`: `PROJECT_OWNED_ELSEWHERE` when another instance holds the project, and `PROJECT_MOVING` when a write fence rejects the call.
 
 ## Tools
 

@@ -104,6 +104,13 @@ public final class ClusterMeters {
                 .record(Math.max(0, System.nanoTime() - startedNanos), TimeUnit.NANOSECONDS);
     }
 
+    void mcpUnrouted(String reason) {
+        Counter.builder("wp.cluster.mcp.unrouted")
+                .tag("reason", Objects.requireNonNull(reason, "reason"))
+                .register(registry)
+                .increment();
+    }
+
     void forwardBegin() {
         forwardActive.incrementAndGet();
     }

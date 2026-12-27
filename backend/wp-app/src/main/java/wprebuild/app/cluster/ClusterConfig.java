@@ -15,6 +15,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Wires cluster beans when {@code wp.cluster.enabled=true}. Properties bind even when disabled. */
 @Configuration(proxyBeanMethods = false)
@@ -112,6 +113,23 @@ class ClusterConfig {
         registration.setOrder(ClusterFilterOrder.ROUTING);
         registration.setName("projectRoutingFilter");
         registration.addUrlPatterns("/*");
+        return registration;
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "wp.cluster", name = "enabled", havingValue = "true")
+    FilterRegistrationBean<McpRoutingFilter> mcpRoutingFilter(
+            ClusterDirectory directory,
+            ProjectOwnership ownership,
+            OwnerForwarder forwarder,
+            ClusterMeters meters,
+            JsonMapper json,
+            @Value("${wp.mcp.max-request-bytes:262144}") int maxRequestBytes) {
+        FilterRegistrationBean<McpRoutingFilter> registration = new FilterRegistrationBean<>(
+                new McpRoutingFilter(directory, ownership, forwarder, meters, json, maxRequestBytes));
+        registration.setOrder(ClusterFilterOrder.MCP_ROUTING);
+        registration.setName("mcpRoutingFilter");
+        registration.addUrlPatterns("/mcp", "/mcp/*");
         return registration;
     }
 }
