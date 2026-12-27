@@ -10,6 +10,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -87,5 +88,30 @@ class ClusterConfig {
             Executor clusterLostExecutor,
             ClusterMeters meters) {
         return new LeaseAppendFence(jdbc, ownership, instanceId.value(), events, clusterLostExecutor, meters);
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "wp.cluster", name = "enabled", havingValue = "true")
+    ClusterDirectory clusterDirectory(
+            DataSource dataSource, ClusterInstanceId instanceId, ClusterProperties properties) {
+        return new ClusterDirectory(dataSource, instanceId.value(), properties.leaseTtl());
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "wp.cluster", name = "enabled", havingValue = "true")
+    OwnerForwarder ownerForwarder(ClusterProperties properties, ClusterInstanceId instanceId, ClusterMeters meters) {
+        return new OwnerForwarder(properties, instanceId.value(), meters);
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "wp.cluster", name = "enabled", havingValue = "true")
+    FilterRegistrationBean<ProjectRoutingFilter> projectRoutingFilter(
+            ClusterDirectory directory, ProjectOwnership ownership, OwnerForwarder forwarder) {
+        FilterRegistrationBean<ProjectRoutingFilter> registration =
+                new FilterRegistrationBean<>(new ProjectRoutingFilter(directory, ownership, forwarder));
+        registration.setOrder(ClusterFilterOrder.ROUTING);
+        registration.setName("projectRoutingFilter");
+        registration.addUrlPatterns("/*");
+        return registration;
     }
 }

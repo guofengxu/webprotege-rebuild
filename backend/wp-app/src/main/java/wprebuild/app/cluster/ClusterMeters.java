@@ -13,7 +13,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** Micrometer names from ADR-017 §8. */
 public final class ClusterMeters {
 
+    private final MeterRegistry registry;
     private final AtomicInteger held = new AtomicInteger();
+    private final AtomicInteger forwardActive = new AtomicInteger();
     private final Counter acquireOk;
     private final Counter acquireElsewhere;
     private final Timer renew;
@@ -26,7 +28,10 @@ public final class ClusterMeters {
 
     public ClusterMeters(MeterRegistry registry) {
         Objects.requireNonNull(registry, "registry");
+        this.registry = registry;
         Gauge.builder("wp.cluster.leases.held", held, AtomicInteger::get).register(registry);
+        Gauge.builder("wp.cluster.forward.active", forwardActive, AtomicInteger::get)
+                .register(registry);
         this.acquireOk = Counter.builder("wp.cluster.lease.acquire")
                 .tag("result", "acquired")
                 .register(registry);
@@ -90,6 +95,21 @@ public final class ClusterMeters {
         if (count > 0) {
             unreleased.increment(count);
         }
+    }
+
+    void forward(String outcome, long startedNanos) {
+        Timer.builder("wp.cluster.forward")
+                .tag("outcome", outcome)
+                .register(registry)
+                .record(Math.max(0, System.nanoTime() - startedNanos), TimeUnit.NANOSECONDS);
+    }
+
+    void forwardBegin() {
+        forwardActive.incrementAndGet();
+    }
+
+    void forwardEnd() {
+        forwardActive.decrementAndGet();
     }
 
     double releaseFailureCount() {
