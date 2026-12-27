@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: app-service
 ecc_extra: [concurrency]
-status: todo
+status: done
 depends_on: [P10-03]
 ---
 
@@ -60,11 +60,19 @@ MCP 客户端连到任意实例调用工具，读工具与提议工具都在项�
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 多实例下的 MCP 部署说明（写进 P10-11 的运维文档）
 - JSON-RPC 批量请求的拆分转发（首期在本地处理）
+
+## 执行记录
+- 日期：2026-12-27
+- 分支：feature/p10-04-mcp-request-routing
+- 测试：2026-12-27T15:36:08+08:00 通过（3 项）
+- 实际改动：McpRoutingFilter buffers POST /mcp, forwards tools/call by projectId to the lease holder with the original bytes, and maps PROJECT_OWNED_ELSEWHERE / PROJECT_MOVING to MCP tool errors with retryAfterSeconds.
+- 偏差：无
+- 审查：java-reviewer, code-reviewer, silent-failure-hunter

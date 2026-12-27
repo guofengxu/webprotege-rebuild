@@ -6,7 +6,9 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.json.JsonMapper;
+import wprebuild.app.cluster.ProjectOwnedElsewhereException;
 import wprebuild.app.proposal.ProposalRateLimitedException;
+import wprebuild.app.revision.ProjectFencedException;
 import wprebuild.app.shared.ConflictException;
 import wprebuild.app.shared.NotFoundException;
 import wprebuild.app.shared.PermissionDeniedException;
@@ -34,6 +36,16 @@ public final class McpToolErrors {
         if (failure instanceof ProposalRateLimitedException limited) {
             return coded(limited.code(), limited.getMessage(), json);
         }
+        if (failure instanceof ProjectOwnedElsewhereException elsewhere) {
+            return clustered(
+                    ProjectOwnedElsewhereException.CODE,
+                    elsewhere.getMessage(),
+                    Math.max(1, elsewhere.retryAfter().toSeconds()),
+                    json);
+        }
+        if (failure instanceof ProjectFencedException fenced) {
+            return clustered(ProblemDetailsAdvice.PROJECT_MOVING, fenced.getMessage(), 1, json);
+        }
         if (failure instanceof IllegalArgumentException invalid) {
             String message = invalid.getMessage();
             if (message == null || message.isBlank()) {
@@ -46,9 +58,21 @@ public final class McpToolErrors {
     }
 
     static CallToolResult coded(String code, String message, JsonMapper json) {
-        Map<String, String> body = new LinkedHashMap<>();
+        Map<String, Object> body = new LinkedHashMap<>();
         body.put("code", code);
         body.put("message", message);
+        return write(body, json);
+    }
+
+    private static CallToolResult clustered(String code, String message, long retryAfterSeconds, JsonMapper json) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("code", code);
+        body.put("message", message);
+        body.put("retryAfterSeconds", retryAfterSeconds);
+        return write(body, json);
+    }
+
+    private static CallToolResult write(Map<String, Object> body, JsonMapper json) {
         try {
             return CallToolResult.builder()
                     .addTextContent(json.writeValueAsString(body))

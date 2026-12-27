@@ -98,10 +98,32 @@ public final class OwnerForwarder implements AutoCloseable, DisposableBean {
             ClusterDirectory.Holder holder,
             ProjectId projectId)
             throws IOException {
+        forward(request, response, holder, projectId, body(request));
+    }
+
+    public void forward(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            ClusterDirectory.Holder holder,
+            ProjectId projectId,
+            byte[] body)
+            throws IOException {
+        Objects.requireNonNull(body, "body");
+        forward(request, response, holder, projectId, HttpRequest.BodyPublishers.ofByteArray(body));
+    }
+
+    private void forward(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            ClusterDirectory.Holder holder,
+            ProjectId projectId,
+            HttpRequest.BodyPublisher publisher)
+            throws IOException {
         Objects.requireNonNull(request, "request");
         Objects.requireNonNull(response, "response");
         Objects.requireNonNull(holder, "holder");
         Objects.requireNonNull(projectId, "project id");
+        Objects.requireNonNull(publisher, "publisher");
         long started = System.nanoTime();
         meters.forwardBegin();
         boolean timed = false;
@@ -117,7 +139,7 @@ public final class OwnerForwarder implements AutoCloseable, DisposableBean {
                 return;
             }
             boolean streamingWait = streamingRequest(request);
-            HttpRequest.Builder builder = HttpRequest.newBuilder(uri).method(request.getMethod(), body(request));
+            HttpRequest.Builder builder = HttpRequest.newBuilder(uri).method(request.getMethod(), publisher);
             copyRequestHeaders(request, builder);
             builder.header(HOP_HEADER, instanceId);
             Duration headerWait = streamingWait ? properties.streamIdleTimeout() : properties.forwardResponseTimeout();
