@@ -18,6 +18,6 @@ import org.springframework.test.context.TestPropertySource;
 @Inherited
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
-@TestPropertySource(properties = "wp.data-dir=${java.io.tmpdir}/webprotege-rebuild-test")
+@TestPropertySource(properties = "wp.data-dir=${java.io.tmpdir}/webprotege-rebuild-db-test-${random.uuid}")
 @TestConstructor(autowireMode = AutowireMode.ALL)
 public @interface DatabaseTest {}

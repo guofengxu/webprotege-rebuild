@@ -39,10 +39,20 @@ public final class ClusterProjectOwnership implements ProjectOwnership {
     private final long localValidityNanos;
     private final LongSupplier nanoTime;
     private final ClusterMeters meters;
+    private final DrainState drainState;
     private final ConcurrentHashMap<ProjectId, Hold> holds = new ConcurrentHashMap<>();
 
     public ClusterProjectOwnership(
             JdbcProjectLeases leases, Duration localValidity, LongSupplier nanoTime, ClusterMeters meters) {
+        this(leases, localValidity, nanoTime, meters, new DrainState());
+    }
+
+    public ClusterProjectOwnership(
+            JdbcProjectLeases leases,
+            Duration localValidity,
+            LongSupplier nanoTime,
+            ClusterMeters meters,
+            DrainState drainState) {
         this.leases = Objects.requireNonNull(leases, "leases");
         Objects.requireNonNull(localValidity, "localValidity");
         if (localValidity.isZero() || localValidity.isNegative()) {
@@ -51,6 +61,7 @@ public final class ClusterProjectOwnership implements ProjectOwnership {
         this.localValidityNanos = localValidity.toNanos();
         this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
         this.meters = Objects.requireNonNull(meters, "meters");
+        this.drainState = Objects.requireNonNull(drainState, "drainState");
     }
 
     @Override
@@ -59,6 +70,10 @@ public final class ClusterProjectOwnership implements ProjectOwnership {
         OptionalLong held = heldEpoch(projectId);
         if (held.isPresent()) {
             return new Ownership.Owned(held.getAsLong());
+        }
+        if (drainState.draining()) {
+            meters.elsewhere();
+            return new Ownership.OwnedElsewhere("", "", Duration.ofSeconds(1));
         }
         JdbcProjectLeases.Issued<OptionalLong> result = leases.tryAcquire(projectId);
         if (result.value().isPresent()) {
@@ -119,6 +134,16 @@ public final class ClusterProjectOwnership implements ProjectOwnership {
         List<JdbcProjectLeases.HeldLease> snapshot = new ArrayList<>();
         holds.forEach((projectId, hold) -> {
             if (hold.state == State.HELD && now < hold.deadlineNanos) {
+                snapshot.add(new JdbcProjectLeases.HeldLease(projectId, hold.epoch));
+            }
+        });
+        return List.copyOf(snapshot);
+    }
+
+    List<JdbcProjectLeases.HeldLease> snapshotForDrain() {
+        List<JdbcProjectLeases.HeldLease> snapshot = new ArrayList<>();
+        holds.forEach((projectId, hold) -> {
+            if (hold.state == State.HELD) {
                 snapshot.add(new JdbcProjectLeases.HeldLease(projectId, hold.epoch));
             }
         });

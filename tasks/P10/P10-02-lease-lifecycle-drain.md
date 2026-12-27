@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [concurrency]
-status: todo
+status: done
 depends_on: [P10-01]
 ---
 
@@ -63,11 +63,19 @@ depends_on: [P10-01]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - readiness 与 actuator、`server.shutdown` 写入 `application.yaml`（P10-10）
 - 请求转发（P10-03）；上传暂存目录的迁移（P10-09）；主动再平衡（ADR-017「不做」）
+
+## 执行记录
+- 日期：2026-12-27
+- 分支：feature/p10-02-lease-lifecycle-drain
+- 测试：2026-12-27T11:16:34+08:00 通过（3 项）
+- 实际改动：实例正常停止时排空并释放租约（无需等租期），失去租约时关闭 SSE/长轮询并丢弃环形缓冲、关闭 Lucene 句柄，启动时对 wp.data-dir 加独占锁。审查后：DRAIN 时注册表先于 forget 同步驱逐、排空期间停止续约、异步驱逐捕获异常。
+- 偏差：LeaseKeeper.getPhase() 为 Integer.MAX_VALUE，排空发生在 Tomcat 优雅停止之前，以便 drain-delay 期间仍返回 503；卡片「排在 Web 服务器优雅停止之后」若按 Spring 相位字面会先停 HTTP。
+- 审查：java-reviewer, code-reviewer, silent-failure-hunter

@@ -9,7 +9,8 @@ public record ProjectOwnershipLost(ProjectId projectId, Reason reason) {
     public enum Reason {
         RENEW_MISSING,
         LOCAL_EXPIRED,
-        FENCED
+        FENCED,
+        DRAIN
     }
 
     public ProjectOwnershipLost {
