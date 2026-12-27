@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [concurrency, security]
-status: todo
+status: done
 depends_on: [P10-02]
 ---
 
@@ -64,12 +64,20 @@ depends_on: [P10-02]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - `/mcp` 的按请求体转发（P10-04）
 - Web 会话跨实例（P10-05）；nginx 的哈希配置（P10-11）
 - 重定向方案、主动再平衡、实例间请求签名（ADR-017 已否决 / 不做）
+
+## 执行记录
+- 日期：2026-12-27
+- 分支：feature/p10-03-project-request-forwarding
+- 测试：2026-12-27T13:28:23+08:00 通过（3 项）
+- 实际改动：Added ClusterDirectory, ProjectRoutingFilter (ROUTING order, never acquire), and OwnerForwarder (HTTP/1.1 streaming, hop-by-hop strip, 503/502 split, SSE/long-poll idle watchdog). 50 MB upload asserted by comparing servlet bytes consumed when the owner saw the first byte (< 1 MiB). Copy is blocking on virtual threads; no startAsync.
+- 偏差：Production Java exceeds size-M 400 (OwnerForwarder ~500 lines). Full verify hit known KafkaPublisherTest flake twice; passed on retry (out of card scope).
+- 审查：java-reviewer, code-reviewer, silent-failure-hunter, security-reviewer
