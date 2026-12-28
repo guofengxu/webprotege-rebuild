@@ -132,4 +132,29 @@ class ClusterConfig {
         registration.addUrlPatterns("/mcp", "/mcp/*");
         return registration;
     }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "wp.cluster", name = "enabled", havingValue = "false", matchIfMissing = true)
+    ClusterBroadcast noOpClusterBroadcast() {
+        return new NoOpClusterBroadcast();
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "wp.cluster", name = "enabled", havingValue = "true")
+    ClusterBroadcast clusterBroadcast(
+            DataSource dataSource, ClusterInstanceId instanceId, ClusterMeters meters, JsonMapper json) {
+        return new JdbcClusterBroadcast(dataSource, instanceId.value(), meters, json);
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "wp.cluster", name = "enabled", havingValue = "true")
+    ClusterListener clusterListener(
+            @Value("${spring.datasource.url}") String jdbcUrl,
+            @Value("${spring.datasource.username}") String username,
+            @Value("${spring.datasource.password:}") String password,
+            ClusterInstanceId instanceId,
+            ApplicationEventPublisher events,
+            ClusterMeters meters) {
+        return new ClusterListener(jdbcUrl, username, password, instanceId.value(), events, meters);
+    }
 }

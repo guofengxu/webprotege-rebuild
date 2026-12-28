@@ -24,6 +24,9 @@ public final class ClusterMeters {
     private final Counter fenceRejected;
     private final Timer drain;
     private final Counter unreleased;
+    private final Counter broadcastSendFailures;
+    private final Counter broadcastReconnects;
+    private final Counter broadcastHandlerErrors;
     private final Map<ProjectOwnershipLost.Reason, Counter> lost;
 
     public ClusterMeters(MeterRegistry registry) {
@@ -45,6 +48,12 @@ public final class ClusterMeters {
         this.fenceRejected = Counter.builder("wp.cluster.fence.rejected").register(registry);
         this.drain = Timer.builder("wp.cluster.drain").register(registry);
         this.unreleased = Counter.builder("wp.cluster.drain.unreleased").register(registry);
+        this.broadcastSendFailures =
+                Counter.builder("wp.cluster.broadcast.send.failures").register(registry);
+        this.broadcastReconnects =
+                Counter.builder("wp.cluster.broadcast.reconnects").register(registry);
+        this.broadcastHandlerErrors =
+                Counter.builder("wp.cluster.broadcast.handler.errors").register(registry);
         this.lost = new EnumMap<>(ProjectOwnershipLost.Reason.class);
         for (ProjectOwnershipLost.Reason reason : ProjectOwnershipLost.Reason.values()) {
             lost.put(
@@ -117,6 +126,32 @@ public final class ClusterMeters {
 
     void forwardEnd() {
         forwardActive.decrementAndGet();
+    }
+
+    void broadcastSent(String type) {
+        Counter.builder("wp.cluster.broadcast.sent")
+                .tag("type", Objects.requireNonNull(type, "type"))
+                .register(registry)
+                .increment();
+    }
+
+    void broadcastSendFailed() {
+        broadcastSendFailures.increment();
+    }
+
+    void broadcastReceived(String type) {
+        Counter.builder("wp.cluster.broadcast.received")
+                .tag("type", Objects.requireNonNull(type, "type"))
+                .register(registry)
+                .increment();
+    }
+
+    void broadcastReconnect() {
+        broadcastReconnects.increment();
+    }
+
+    void broadcastHandlerError() {
+        broadcastHandlerErrors.increment();
     }
 
     double releaseFailureCount() {
