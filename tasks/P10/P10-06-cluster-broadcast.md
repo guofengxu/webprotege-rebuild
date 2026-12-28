@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: app-service
 ecc_extra: [concurrency]
-status: todo
+status: done
 depends_on: [P10-01]
 ---
 
@@ -60,11 +60,19 @@ depends_on: [P10-01]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 删除用户、角色变更等业务事件的转播（P10-07）
 - 通知的持久化与重放（ADR-017「不做」）
+
+## 执行记录
+- 日期：2026-12-28
+- 分支：feature/p10-06-cluster-broadcast
+- 测试：2026-12-28T14:37:58+08:00 通过（3 项）
+- 实际改动：cluster 模块增加 ClusterBroadcast / ClusterListener：pg_notify 通用端口、独立 LISTEN 连接、30 秒健康检查与指数退避重连；单实例为空操作。审查修复了 LISTEN 失败漏连接、stop 后 connected 残留、连接超时。
+- 偏差：无
+- 审查：java-reviewer, code-reviewer, silent-failure-hunter

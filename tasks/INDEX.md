@@ -2,13 +2,14 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 239 张卡：完成 229，进行中 0，阻塞 0，挂起 2，取消 1，待办 7。
+共 239 张卡：完成 230，进行中 0，阻塞 0，挂起 2，取消 1，待办 6。
 
 ## 现在可以开工的卡（按本地文件计算）
 
-- [P10-06](P10/P10-06-cluster-broadcast.md) 跨实例通知端口：cluster 模块的 ClusterBroadcast（PostgreSQL LISTEN/NOTIFY），独立监听连接、健康检查与重连
+- [P10-07](P10/P10-07-events-cluster-relay.md) 事件跨实例转播：删除用户与角色变更经 ClusterBroadcast 转播，权限推送与订阅复核只针对本实例持有的项目
 - [P10-08](P10/P10-08-background-consumers-detached-runtime.md) 后台消费者：投影、关注邮件与投影重建在非持有实例上用只读游离运行时，不抢占其它实例持有的项目
 - [P10-09](P10/P10-09-migration-lock-upload-staging.md) 本地文件与启动导入：迁移导入加咨询锁，上传暂存默认移到独占的数据目录下并在启动时清理残留
+- [P10-10](P10/P10-10-actuator-health-drain.md) wp-app 健康检查与指标：引入 actuator，readiness 反映数据库、租约、通知监听与排空状态，优雅停止
 
 ## 挂起中
 
@@ -299,11 +300,11 @@
 | [P10-03](P10/P10-03-project-request-forwarding.md) | 按项目转发请求：非持有实例把 /api/projects/{id}/… 流式转发给持有者（含 SSE 与长轮询），过滤器只查询不抢占，最多一跳 | wp-app/cluster | app-service | M | 完成 | P10-02 |
 | [P10-04](P10/P10-04-mcp-request-routing.md) | /mcp 按请求体中的项目 ID 转发：缓冲 JSON-RPC 请求体，tools/call 的 projectId 由另一实例持有时转发给持有者 | wp-app/cluster | app-service | S | 完成 | P10-03 |
 | [P10-05](P10/P10-05-spring-session-jdbc.md) | Web 会话存入数据库：引入 Spring Session JDBC，删除用户时的会话失效跨实例生效 | wp-app/web | app-security | M | 完成 | P10-01 |
-| [P10-06](P10/P10-06-cluster-broadcast.md) | 跨实例通知端口：cluster 模块的 ClusterBroadcast（PostgreSQL LISTEN/NOTIFY），独立监听连接、健康检查与重连 | wp-app/cluster | app-service | S | 待办（可开工） | P10-01 |
-| [P10-07](P10/P10-07-events-cluster-relay.md) | 事件跨实例转播：删除用户与角色变更经 ClusterBroadcast 转播，权限推送与订阅复核只针对本实例持有的项目 | wp-app/events | app-service | M | 待办 | P10-06、P10-05 |
+| [P10-06](P10/P10-06-cluster-broadcast.md) | 跨实例通知端口：cluster 模块的 ClusterBroadcast（PostgreSQL LISTEN/NOTIFY），独立监听连接、健康检查与重连 | wp-app/cluster | app-service | S | 完成 | P10-01 |
+| [P10-07](P10/P10-07-events-cluster-relay.md) | 事件跨实例转播：删除用户与角色变更经 ClusterBroadcast 转播，权限推送与订阅复核只针对本实例持有的项目 | wp-app/events | app-service | M | 待办（可开工） | P10-06、P10-05 |
 | [P10-08](P10/P10-08-background-consumers-detached-runtime.md) | 后台消费者：投影、关注邮件与投影重建在非持有实例上用只读游离运行时，不抢占其它实例持有的项目 | wp-app/ontology | app-service | M | 待办（可开工） | P10-01 |
 | [P10-09](P10/P10-09-migration-lock-upload-staging.md) | 本地文件与启动导入：迁移导入加咨询锁，上传暂存默认移到独占的数据目录下并在启动时清理残留 | wp-app | app-service | S | 待办（可开工） | P10-02 |
-| [P10-10](P10/P10-10-actuator-health-drain.md) | wp-app 健康检查与指标：引入 actuator，readiness 反映数据库、租约、通知监听与排空状态，优雅停止 | wp-app/web | app-service | M | 待办 | P10-02、P10-05、P10-06 |
+| [P10-10](P10/P10-10-actuator-health-drain.md) | wp-app 健康检查与指标：引入 actuator，readiness 反映数据库、租约、通知监听与排空状态，优雅停止 | wp-app/web | app-service | M | 待办（可开工） | P10-02、P10-05、P10-06 |
 | [P10-11](P10/P10-11-cluster-compose-ops-doc.md) | 多实例部署示例与运维文档：Compose 叠加文件（两个后端）、nginx 按项目哈希、滚动发布与故障处理说明 | root | ci-devops | S | 待办 | P10-10、P10-04、P10-07、P10-08、P10-09 |
 | [P10-12](P10/P10-12-multi-instance-acceptance.md) | 多实例验收：两实例端到端场景（会话、编辑、SSE、MCP、删除用户、排空与崩溃接管），P10 收尾 | wp-app | app-service | M | 待办 | P10-11 |
 
