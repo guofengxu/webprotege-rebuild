@@ -10,26 +10,20 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Component;
 import wprebuild.app.access.UserAccount;
 
 /**
- * Establishes the browser session used by password login and OIDC: principal is the user id string,
- * authorities are the raw app-role names, and the session is registered for in-process revocation.
+ * Establishes the browser session used by password login and OIDC: principal is the user id string
+ * ({@code Authentication.getName()}) and authorities are the raw app-role names. Spring Session
+ * JDBC indexes the principal from the stored {@code SecurityContext}.
  */
 @Component
 public class SessionLogin {
 
-    private final SessionRegistry sessions;
-
     private final SecurityContextRepository securityContexts = new HttpSessionSecurityContextRepository();
-
-    public SessionLogin(SessionRegistry sessions) {
-        this.sessions = Objects.requireNonNull(sessions, "sessions");
-    }
 
     public void establish(UserAccount account, HttpServletRequest request, HttpServletResponse response) {
         Objects.requireNonNull(account, "account");
@@ -48,11 +42,9 @@ public class SessionLogin {
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
         securityContexts.saveContext(context, request, response);
-        // Session exists only after saveContext; register so UserDeleted can expire it in-process.
         HttpSession session = request.getSession(false);
         if (session == null) {
             throw new IllegalStateException("session missing after saveContext");
         }
-        sessions.registerNewSession(session.getId(), account.userId().value());
     }
 }

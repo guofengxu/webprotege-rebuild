@@ -12,6 +12,14 @@ Outbox → Kafka revision publishing (topic, message format, at-least-once) is d
 
 Instance-store HTTP service (`wp-instances-app`) authentication and ops notes are in [`instances.md`](instances.md).
 
+## Sessions
+
+Web login stores the servlet session in PostgreSQL (`spring_session` / `spring_session_attributes`) via Spring Session JDBC. Any application instance can authenticate the same `JSESSIONID` cookie. Sessions survive process restart.
+
+After upgrading to this schema, every already-signed-in user must sign in once more: existing in-memory sessions are not migrated.
+
+Cookie name, `HttpOnly`, and `SameSite` stay `JSESSIONID` / `HttpOnly` / `Lax`. CSRF remains the `XSRF-TOKEN` cookie. Bearer tokens and API keys are unchanged (database lookups, no session).
+
 ## Mail
 
 Outbound mail is queued in `mail_deliveries` (`MailEnqueue`) and sent by `MailDispatcher` (P6-87 / BS-22). SMTP is configured only through `wp.mail.*`; `spring.mail.*` auto-configuration is disabled.

@@ -12,9 +12,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
-import org.springframework.security.core.session.SessionInformation;
-import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -44,7 +43,7 @@ class DeletedUserSessionTest {
 
     private final UserService users;
 
-    private final SessionRegistry sessions;
+    private final JdbcClient jdbc;
 
     private final DeletedAccountFilter deletedAccounts;
 
@@ -54,12 +53,12 @@ class DeletedUserSessionTest {
             MockMvc mockMvc,
             JsonMapper json,
             UserService users,
-            SessionRegistry sessions,
+            JdbcClient jdbc,
             DeletedAccountFilter deletedAccounts) {
         this.mockMvc = mockMvc;
         this.json = json;
         this.users = users;
-        this.sessions = sessions;
+        this.jdbc = jdbc;
         this.deletedAccounts = deletedAccounts;
     }
 
@@ -90,11 +89,10 @@ class DeletedUserSessionTest {
         SignedIn admin = admin();
         SignedIn alice = account("ghost");
         mockMvc.perform(get("/api/projects").session(alice.session())).andExpect(status().isOk());
-
-        clearRegistry(alice.userId());
-        assertThat(sessions.getAllSessions(alice.userId(), true)).isEmpty();
+        assertThat(sessionCount(alice.userId())).isEqualTo(1);
 
         assertThat(deleteUser(admin, alice.userId()).getResponse().getStatus()).isEqualTo(204);
+        assertThat(sessionCount(alice.userId())).isZero();
 
         MvcResult rejected =
                 mockMvc.perform(get("/api/projects").session(alice.session())).andReturn();
@@ -120,10 +118,11 @@ class DeletedUserSessionTest {
         assertThat(deletedAccounts.cacheStats().loadCount() - loadsBefore).isEqualTo(1);
     }
 
-    private void clearRegistry(String userId) {
-        for (SessionInformation info : List.copyOf(sessions.getAllSessions(userId, true))) {
-            sessions.removeSessionInformation(info.getSessionId());
-        }
+    private int sessionCount(String userId) {
+        return jdbc.sql("select count(*) from spring_session where principal_name = ?")
+                .param(userId)
+                .query((rs, row) -> rs.getInt(1))
+                .single();
     }
 
     private SignedIn admin() throws Exception {
