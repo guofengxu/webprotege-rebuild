@@ -30,9 +30,9 @@ import wprebuild.kernel.id.UserId;
  * Rejects browser sessions whose account was soft-deleted. API keys and bearer tokens are checked when those
  * credentials are presented (P6-29); this filter only covers session authentication.
  *
- * <p>The deleted-status cache and {@code SessionRegistry} are process-local. Another instance discovers a deleted
- * account at latest when its cache entry expires ({@code wp.security.deleted-check-ttl}). Cross-instance immediate
- * revocation is P6-40.
+ * <p>The deleted-status cache is process-local. {@code DeletedUserSessionListener} deletes JDBC sessions so
+ * other instances reject the cookie immediately; this filter is the fallback when a cache miss still sees a
+ * leftover session. Cross-instance cache invalidation is P10-06 / P10-07.
  *
  * <p>Ordered after {@link SecurityContextHolderFilter} so the session principal is already loaded. Not a
  * {@code @Component}: Spring Boot would also register it on the servlet chain; {@code SecurityConfig} adds it only

@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-security
 ecc_extra: [security]
-status: todo
+status: done
 depends_on: [P10-01]
 ---
 
@@ -57,12 +57,20 @@ Web 端登录后的会话保存在 PostgreSQL 中，任何实例都能认证同�
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 跨实例通知与 `DeletedAccountFilter` 缓存的跨实例标记（P10-06、P10-07）
 - actuator 端点的安全规则（P10-10）
 - 改变会话超时、“记住我”、单点登出等认证策略
+
+## 执行记录
+- 日期：2026-12-28
+- 分支：feature/p10-05-spring-session-jdbc
+- 测试：2026-12-28T10:33:30+08:00 通过（3 项）
+- 实际改动：Introduced spring-boot-starter-session-jdbc, Flyway V19 from Spring Session 4.1.1 schema-postgresql.sql, and initialize-schema=never. CookieSerializer pins JSESSIONID/HttpOnly/Lax (Spring Session default is SESSION; MockMvc has no embedded-server mapper). DeletedUserSessionListener uses findByPrincipalName(userId)+deleteById. CorruptSessionFilter preloads JDBC attributes after SessionRepositoryFilter: API gets 401, SPA/OIDC continue anonymously. MockMvcSpringSessionBridgeConfiguration maps MockHttpSession for existing tests. Default jdbc flush-mode on-save; tests did not show excessive writes, so flush-mode was left unchanged.
+- 偏差：Added an explicit DefaultCookieSerializer bean so MockMvc and Tomcat share JSESSIONID. java-reviewer HIGH: non-API corrupt sessions now continue the filter chain (SPA still loads). security-reviewer MEDIUM CWE-502: left Java serialization as Spring Session default (swapping serializer is out of scope; writing attribute_bytes already implies DB compromise). Full verify hit known KafkaPublisherTest flake once; passed on retry (out of card scope).
+- 审查：security-reviewer, java-reviewer

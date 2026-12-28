@@ -19,7 +19,6 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
@@ -66,20 +65,12 @@ class OidcLoginTest {
 
     private final JdbcClient jdbc;
 
-    private final SessionRegistry sessions;
-
     private final OidcLoginSuccessHandler successHandler;
 
-    OidcLoginTest(
-            MockMvc mockMvc,
-            UserService users,
-            JdbcClient jdbc,
-            SessionRegistry sessions,
-            OidcLoginSuccessHandler successHandler) {
+    OidcLoginTest(MockMvc mockMvc, UserService users, JdbcClient jdbc, OidcLoginSuccessHandler successHandler) {
         this.mockMvc = mockMvc;
         this.users = users;
         this.jdbc = jdbc;
-        this.sessions = sessions;
         this.successHandler = successHandler;
     }
 
@@ -114,7 +105,6 @@ class OidcLoginTest {
                 session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
         assertThat(stored.getAuthentication().getName()).isEqualTo("oidc-alice");
         assertThat(stored.getAuthentication()).isInstanceOf(UsernamePasswordAuthenticationToken.class);
-        assertThat(sessions.getAllSessions("oidc-alice", false)).isNotEmpty();
 
         mockMvc.perform(get("/api/auth/me").session((MockHttpSession) session))
                 .andExpect(status().isOk())

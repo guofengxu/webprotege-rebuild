@@ -17,7 +17,7 @@ import org.springframework.test.context.TestPropertySource;
 @Documented
 @Inherited
 @SpringBootTest
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, MockMvcSpringSessionBridgeConfiguration.class})
 @TestPropertySource(properties = "wp.data-dir=${java.io.tmpdir}/webprotege-rebuild-db-test-${random.uuid}")
 @TestConstructor(autowireMode = AutowireMode.ALL)
 public @interface DatabaseTest {}

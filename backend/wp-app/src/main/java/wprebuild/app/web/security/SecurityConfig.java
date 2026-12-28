@@ -18,8 +18,6 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.session.SessionRegistry;
-import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -28,8 +26,11 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
-import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.security.web.session.SessionManagementFilter;
+import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.session.Session;
+import org.springframework.session.web.http.DefaultCookieSerializer;
+import org.springframework.session.web.http.SessionRepositoryFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -55,20 +56,36 @@ public class SecurityConfig {
         return repository;
     }
 
+    /**
+     * Spring Session defaults to cookie name {@code SESSION}. Pin {@code JSESSIONID} so MockMvc (no
+     * embedded server) and the real servlet container match {@code server.servlet.session.cookie}.
+     */
     @Bean
-    SessionRegistry sessionRegistry() {
-        return new SessionRegistryImpl();
-    }
-
-    /** Keeps {@link SessionRegistry} in sync when servlet sessions are created or destroyed. */
-    @Bean
-    HttpSessionEventPublisher httpSessionEventPublisher() {
-        return new HttpSessionEventPublisher();
+    DefaultCookieSerializer cookieSerializer() {
+        DefaultCookieSerializer serializer = new DefaultCookieSerializer();
+        serializer.setCookieName("JSESSIONID");
+        serializer.setUseHttpOnlyCookie(true);
+        serializer.setSameSite("Lax");
+        serializer.setCookiePath("/");
+        serializer.setUseBase64Encoding(false);
+        return serializer;
     }
 
     @Bean
     DeletedAccountFilter deletedAccountFilter(UserService users, JsonMapper json, SecurityProperties properties) {
         return new DeletedAccountFilter(users, json, properties);
+    }
+
+    /**
+     * After {@link SessionRepositoryFilter} ({@code Integer.MIN_VALUE + 50}) so JDBC session attributes
+     * are already loaded. Cluster routing stays earlier at {@code Integer.MIN_VALUE + 40}.
+     */
+    @Bean
+    FilterRegistrationBean<CorruptSessionFilter> corruptSessionFilter(JsonMapper json) {
+        FilterRegistrationBean<CorruptSessionFilter> registration =
+                new FilterRegistrationBean<>(new CorruptSessionFilter(json));
+        registration.setOrder(SessionRepositoryFilter.DEFAULT_ORDER + 2);
+        return registration;
     }
 
     /** Keeps the filter off the servlet chain; {@link #apiSecurity} installs it in the security chain only. */
@@ -81,8 +98,8 @@ public class SecurityConfig {
 
     @Bean
     DeletedUserSessionListener deletedUserSessionListener(
-            SessionRegistry sessionRegistry, DeletedAccountFilter deletedAccounts) {
-        return new DeletedUserSessionListener(sessionRegistry, deletedAccounts);
+            FindByIndexNameSessionRepository<? extends Session> sessions, DeletedAccountFilter deletedAccounts) {
+        return new DeletedUserSessionListener(sessions, deletedAccounts);
     }
 
     @Bean
@@ -95,7 +112,6 @@ public class SecurityConfig {
             ApiKeyService apiKeys,
             AccessTokenService accessTokens,
             UserService users,
-            SessionRegistry sessionRegistry,
             DeletedAccountFilter deletedAccounts)
             throws Exception {
         http.securityMatcher("/api/**")
@@ -107,14 +123,7 @@ public class SecurityConfig {
                         .permitAll()
                         .anyRequest()
                         .authenticated())
-                .sessionManagement(session -> session.sessionFixation(fixation -> fixation.changeSessionId())
-                        // Unlimited: concurrency control is only enabled so ConcurrentSessionFilter honours
-                        // expireNow().
-                        .sessionConcurrency(concurrency -> concurrency
-                                .maximumSessions(-1)
-                                .sessionRegistry(sessionRegistry)
-                                .expiredSessionStrategy(event -> ApiProblems.write(
-                                        event.getResponse(), ApiProblems.authenticationRequired(), json))))
+                .sessionManagement(session -> session.sessionFixation(fixation -> fixation.changeSessionId()))
                 // ADR-010: a bearer token or API key is not a browser form field. The token posts carry the secret
                 // in JSON, so a mobile client can call them without a CSRF cookie.
                 .csrf(csrf -> csrf.spa()

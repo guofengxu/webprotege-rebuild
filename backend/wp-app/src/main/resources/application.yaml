@@ -8,6 +8,10 @@ spring:
     multipart:
       max-file-size: ${wp.upload.max-size}
       max-request-size: ${wp.upload.max-size}
+  session:
+    timeout: 30m
+    jdbc:
+      initialize-schema: never
   # SpaFallbackConfiguration registers the only /** resource handler.
   web:
     resources:
@@ -16,6 +20,13 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/wp}
     username: ${SPRING_DATASOURCE_USERNAME:wp}
     password: ${SPRING_DATASOURCE_PASSWORD:wp}
+server:
+  servlet:
+    session:
+      cookie:
+        name: JSESSIONID
+        http-only: true
+        same-site: lax
 springdoc:
   writer-with-order-by-keys: true
 wp:
