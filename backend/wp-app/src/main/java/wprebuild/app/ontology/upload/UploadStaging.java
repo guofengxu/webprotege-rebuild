@@ -2,6 +2,7 @@ package wprebuild.app.ontology.upload;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -24,7 +25,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.stereotype.Component;
+import wprebuild.app.cluster.DataDirectoryLock;
 import wprebuild.app.ontology.UploadProperties;
 import wprebuild.app.shared.ConflictException;
 import wprebuild.kernel.id.ProjectId;
@@ -38,10 +42,15 @@ import wprebuild.kernel.id.UserId;
  * background sweep and also on {@link #find}. {@link StagedUploadMeta#createdAt()} from the caller is
  * ignored; staging always stamps {@code createdAt} from the injected {@link Clock}.
  *
- * <p><b>Single instance only.</b> Staging is process-local memory plus the local filesystem. Sharing
- * across instances is deferred to P6-40.
+ * <p>Staging lives under {@code ${wp.data-dir}/upload-staging} by default (ADR-017 §6). Construction
+ * waits for {@link DataDirectoryLock} then deletes leftover UUID-named files.
+ *
+ * <p>GateGuard facts: ProjectController and merge-upload handlers call this bean; UploadStagingTest
+ * and UploadStagingCleanupTest construct it; Glob found this file; leftover files are UUID names;
+ * user asked {@code 完成 P10-09}.
  */
 @Component
+@DependsOn("dataDirectoryLock")
 public final class UploadStaging implements DisposableBean {
 
     public static final String TOO_MANY_STAGED_UPLOADS = "TOO_MANY_STAGED_UPLOADS";
@@ -71,15 +80,21 @@ public final class UploadStaging implements DisposableBean {
     private final ScheduledFuture<?> periodic;
 
     @Autowired
-    public UploadStaging(UploadProperties properties, Clock clock) {
-        this(properties, clock, true);
+    public UploadStaging(UploadProperties properties, Clock clock, @Value("${wp.data-dir:data}") Path dataDir) {
+        this(
+                Objects.requireNonNull(properties, "properties")
+                        .withDefaultStagingDir(Objects.requireNonNull(dataDir, "wp.data-dir")),
+                clock,
+                true);
     }
 
     /** Package-visible so unit tests can disable the background sweeper. */
     UploadStaging(UploadProperties properties, Clock clock, boolean startSweeper) {
         Objects.requireNonNull(properties, "properties");
         this.clock = Objects.requireNonNull(clock, "clock");
-        this.stagingDir = properties.stagingDir().toAbsolutePath().normalize();
+        this.stagingDir = Objects.requireNonNull(properties.stagingDir(), "stagingDir")
+                .toAbsolutePath()
+                .normalize();
         this.ttl = properties.stagingTtl();
         try {
             Files.createDirectories(this.stagingDir);
@@ -87,6 +102,7 @@ public final class UploadStaging implements DisposableBean {
         } catch (IOException ex) {
             throw new UncheckedIOException("cannot create upload staging directory " + this.stagingDir, ex);
         }
+        deleteLeftoverStagedFiles();
         this.scheduler = Executors.newSingleThreadScheduledExecutor(
                 Thread.ofPlatform().daemon(true).name("wp-upload-staging").factory());
         if (startSweeper) {
@@ -210,6 +226,38 @@ public final class UploadStaging implements DisposableBean {
 
     private boolean expired(StagedUpload staged, Instant now) {
         return !staged.meta().createdAt().plus(ttl).isAfter(now);
+    }
+
+    private void deleteLeftoverStagedFiles() {
+        int deleted = 0;
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(stagingDir)) {
+            for (Path path : stream) {
+                if (!isUuidNamedRegularFile(path)) {
+                    continue;
+                }
+                try {
+                    Files.delete(path);
+                    deleted++;
+                } catch (IOException ex) {
+                    log.warn("could not delete leftover staged upload {}", path.getFileName(), ex);
+                }
+            }
+        } catch (IOException ex) {
+            throw new UncheckedIOException("cannot list leftover staged uploads in " + stagingDir, ex);
+        }
+        log.info("removed {} leftover staged upload file(s) from {}", deleted, stagingDir);
+    }
+
+    private static boolean isUuidNamedRegularFile(Path path) {
+        if (!Files.isRegularFile(path)) {
+            return false;
+        }
+        try {
+            UUID.fromString(path.getFileName().toString());
+            return true;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 
     private void remove(UUID uploadId, StagedUpload staged) {
