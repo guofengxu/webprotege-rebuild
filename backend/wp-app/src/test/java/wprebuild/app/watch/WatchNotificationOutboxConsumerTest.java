@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -15,6 +16,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,7 +41,7 @@ import wprebuild.app.integration.MailDeliveryRepository;
 import wprebuild.app.integration.MailEnqueue;
 import wprebuild.app.integration.MailProperties;
 import wprebuild.app.ontology.ProjectHandle;
-import wprebuild.app.ontology.ProjectRuntimeRegistry;
+import wprebuild.app.ontology.ProjectReadAccess;
 import wprebuild.app.project.ProjectDetails;
 import wprebuild.app.project.ProjectRepository;
 import wprebuild.app.revision.OutboxMessage;
@@ -92,7 +94,7 @@ class WatchNotificationOutboxConsumerTest {
     private RevisionLog revisionLog;
 
     @Mock
-    private ProjectRuntimeRegistry registry;
+    private ProjectReadAccess readAccess;
 
     @Mock
     private AccessService access;
@@ -123,7 +125,20 @@ class WatchNotificationOutboxConsumerTest {
     @BeforeEach
     void commonStubs() {
         when(existence.state(PROJECT)).thenReturn(ProjectState.ACTIVE);
-        when(registry.get(PROJECT)).thenReturn(new ProjectHandle(runtime, gate, pipeline));
+        when(readAccess.readAtLeast(eq(PROJECT), anyLong(), any())).thenAnswer(invocation -> {
+            long minRevision = invocation.getArgument(1);
+            Function<ProjectHandle, ?> reader = invocation.getArgument(2);
+            ProjectHandle handle = new ProjectHandle(runtime, gate, pipeline);
+            return gate.read(() -> {
+                if (runtime.head().value() < minRevision) {
+                    throw new OutboxRetryLater("watch-mail waiting for runtime head "
+                            + runtime.head().value()
+                            + " to reach "
+                            + minRevision);
+                }
+                return reader.apply(handle);
+            });
+        });
         when(runtime.isCorrupted()).thenReturn(false);
         when(runtime.head()).thenReturn(RevisionNumber.of(1));
         when(runtime.view(DisplayNameView.class)).thenReturn(displayNames);
@@ -320,7 +335,7 @@ class WatchNotificationOutboxConsumerTest {
                 watchRepository,
                 matcher,
                 revisionLog,
-                registry,
+                readAccess,
                 existence,
                 projects,
                 access,

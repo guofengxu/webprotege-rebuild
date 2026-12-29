@@ -9,8 +9,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import wprebuild.app.ontology.ProjectHandle;
-import wprebuild.app.ontology.ProjectRuntimeRegistry;
+import wprebuild.app.ontology.ProjectReadAccess;
 import wprebuild.kernel.id.ProjectId;
 import wprebuild.kernel.runtime.ProjectRuntime;
 
@@ -30,16 +29,16 @@ public final class ProjectionRebuilder {
 
     private final ProjectionWriter writer;
 
-    private final ProjectRuntimeRegistry registry;
+    private final ProjectReadAccess readAccess;
 
     private final TransactionTemplate transactions;
 
     private final TransactionTemplate requiresNew;
 
     public ProjectionRebuilder(
-            ProjectionWriter writer, ProjectRuntimeRegistry registry, PlatformTransactionManager transactionManager) {
+            ProjectionWriter writer, ProjectReadAccess readAccess, PlatformTransactionManager transactionManager) {
         this.writer = Objects.requireNonNull(writer, "writer");
-        this.registry = Objects.requireNonNull(registry, "registry");
+        this.readAccess = Objects.requireNonNull(readAccess, "read access");
         PlatformTransactionManager tm = Objects.requireNonNull(transactionManager, "transaction manager");
         this.transactions = new TransactionTemplate(tm);
         this.requiresNew = new TransactionTemplate(tm);
@@ -50,8 +49,7 @@ public final class ProjectionRebuilder {
         ProjectId id = Objects.requireNonNull(projectId, "project id");
         transactions.executeWithoutResult(status -> {
             writer.lockProject(id);
-            ProjectHandle handle = registry.get(id);
-            Computed computed = handle.gate().read(() -> {
+            Computed computed = readAccess.readAtLeast(id, 0, handle -> {
                 ProjectRuntime runtime = handle.runtime();
                 if (runtime.isCorrupted()) {
                     throw new IllegalStateException("project runtime is corrupted: " + id);

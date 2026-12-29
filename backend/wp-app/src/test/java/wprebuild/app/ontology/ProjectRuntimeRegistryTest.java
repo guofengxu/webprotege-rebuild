@@ -99,13 +99,13 @@ class ProjectRuntimeRegistryTest {
 
     @Test
     void rejects_non_positive_runtime_limits() {
-        assertThatThrownBy(() -> new RuntimeProperties(null, 20, 500)).isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new RuntimeProperties(Duration.ZERO, 20, 500))
+        assertThatThrownBy(() -> RuntimeProperties.of(null, 20, 500)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> RuntimeProperties.of(Duration.ZERO, 20, 500))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new RuntimeProperties(Duration.ofMinutes(-1), 20, 500))
+        assertThatThrownBy(() -> RuntimeProperties.of(Duration.ofMinutes(-1), 20, 500))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new RuntimeProperties(IDLE, 0, 500)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new RuntimeProperties(IDLE, 20, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> RuntimeProperties.of(IDLE, 0, 500)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> RuntimeProperties.of(IDLE, 20, 0)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -139,7 +139,7 @@ class ProjectRuntimeRegistryTest {
                     await(release);
                     return harness.factory.create(id);
                 },
-                new RuntimeProperties(IDLE, 20, 500),
+                RuntimeProperties.of(IDLE, 20, 500),
                 harness.ticker,
                 new SimpleMeterRegistry());
         CountDownLatch done = new CountDownLatch(10);
@@ -247,7 +247,7 @@ class ProjectRuntimeRegistryTest {
         InMemoryRevisionLog store = new InMemoryRevisionLog();
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        RuntimeProperties limits = new RuntimeProperties(IDLE, 20, 500);
+        RuntimeProperties limits = RuntimeProperties.of(IDLE, 20, 500);
         ProjectRuntimeFactory factory = new ProjectRuntimeFactory(
                 new GatedRevisionLog(store, entered, release),
                 new InMemorySnapshotStore(),
@@ -532,7 +532,7 @@ class ProjectRuntimeRegistryTest {
         private final ProjectRuntimeRegistry registry;
 
         private Harness(Duration idle, int maxLoaded, int snapshotEvery, Executor executor, AccessService access) {
-            RuntimeProperties properties = new RuntimeProperties(idle, maxLoaded, snapshotEvery);
+            RuntimeProperties properties = RuntimeProperties.of(idle, maxLoaded, snapshotEvery);
             this.factory = new ProjectRuntimeFactory(
                     log,
                     snapshots,

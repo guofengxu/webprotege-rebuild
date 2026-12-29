@@ -73,11 +73,23 @@ public final class ProjectRuntimeFactory {
     }
 
     public ProjectHandle create(ProjectId projectId) {
+        return create(projectId, true);
+    }
+
+    /**
+     * Same snapshot and revision log as {@link #create(ProjectId)}, but without post-commit
+     * listeners or event publishing. The handle is for reading only (ADR-017 §7).
+     */
+    public ProjectHandle createDetached(ProjectId projectId) {
+        return create(projectId, false);
+    }
+
+    private ProjectHandle create(ProjectId projectId, boolean withListeners) {
         Objects.requireNonNull(projectId, "project id");
         ProjectRuntime runtime = runtimeLoader(projectId).load(projectId);
         ProjectWriteGate gate = new ProjectWriteGate();
-        ChangePipeline pipeline =
-                new ChangePipeline(runtime, gate, revisionLog, minter(projectId), listeners(projectId, gate), CLOCK);
+        List<PostCommitListener> postCommit = withListeners ? listeners(projectId, gate) : List.of();
+        ChangePipeline pipeline = new ChangePipeline(runtime, gate, revisionLog, minter(projectId), postCommit, CLOCK);
         return new ProjectHandle(runtime, gate, pipeline);
     }
 

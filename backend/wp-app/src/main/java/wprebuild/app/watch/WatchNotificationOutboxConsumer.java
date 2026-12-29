@@ -20,7 +20,7 @@ import wprebuild.app.bus.ProjectExistenceCheck.ProjectState;
 import wprebuild.app.integration.MailEnqueue;
 import wprebuild.app.integration.MailProperties;
 import wprebuild.app.ontology.ProjectHandle;
-import wprebuild.app.ontology.ProjectRuntimeRegistry;
+import wprebuild.app.ontology.ProjectReadAccess;
 import wprebuild.app.project.ProjectDetails;
 import wprebuild.app.project.ProjectRepository;
 import wprebuild.app.revision.OutboxConsumer;
@@ -55,7 +55,7 @@ public class WatchNotificationOutboxConsumer implements OutboxConsumer {
 
     private final RevisionLog revisionLog;
 
-    private final ProjectRuntimeRegistry registry;
+    private final ProjectReadAccess readAccess;
 
     private final ProjectExistenceCheck existence;
 
@@ -75,7 +75,7 @@ public class WatchNotificationOutboxConsumer implements OutboxConsumer {
             WatchRepository watches,
             WatchMatcher matcher,
             RevisionLog revisionLog,
-            ProjectRuntimeRegistry registry,
+            ProjectReadAccess readAccess,
             ProjectExistenceCheck existence,
             ProjectRepository projects,
             AccessService access,
@@ -86,7 +86,7 @@ public class WatchNotificationOutboxConsumer implements OutboxConsumer {
         this.watches = Objects.requireNonNull(watches, "watches");
         this.matcher = Objects.requireNonNull(matcher, "matcher");
         this.revisionLog = Objects.requireNonNull(revisionLog, "revision log");
-        this.registry = Objects.requireNonNull(registry, "registry");
+        this.readAccess = Objects.requireNonNull(readAccess, "read access");
         this.existence = Objects.requireNonNull(existence, "existence");
         this.projects = Objects.requireNonNull(projects, "projects");
         this.access = Objects.requireNonNull(access, "access");
@@ -116,9 +116,9 @@ public class WatchNotificationOutboxConsumer implements OutboxConsumer {
         for (OutboxMessage message : batch) {
             try {
                 process(message);
-            } catch (ModelLag ex) {
+            } catch (OutboxRetryLater ex) {
                 if (lastAck == null) {
-                    throw new OutboxRetryLater(ex.getMessage(), ex);
+                    throw ex;
                 }
                 return lastAck;
             }
@@ -142,8 +142,8 @@ public class WatchNotificationOutboxConsumer implements OutboxConsumer {
         }
         long revNo = message.revNo();
         Revision revision = readRevision(projectId, revNo);
-        ProjectHandle handle = registry.get(projectId);
-        Matched matched = handle.gate().read(() -> matchUnderLock(projectId, handle, revision, projectWatches, revNo));
+        Matched matched = readAccess.readAtLeast(
+                projectId, revNo, handle -> matchUnderLock(projectId, handle, revision, projectWatches, revNo));
         enqueueMails(message, matched);
     }
 
@@ -164,10 +164,6 @@ public class WatchNotificationOutboxConsumer implements OutboxConsumer {
         ProjectRuntime runtime = handle.runtime();
         if (runtime.isCorrupted()) {
             throw new IllegalStateException("project runtime is corrupted: " + projectId);
-        }
-        if (runtime.head().value() < revNo) {
-            throw new ModelLag(
-                    "watch-mail waiting for runtime head " + runtime.head().value() + " to reach " + revNo);
         }
         List<OWLEntity> subjects = WatchSubjects.of(revision.changes(), runtime.ontologies());
         boolean directOnly = subjects.size() > watchProperties.maxSubjectsPerRevision();
@@ -228,12 +224,4 @@ public class WatchNotificationOutboxConsumer implements OutboxConsumer {
     }
 
     private record Matched(UserId author, Map<UserId, List<WatchNotificationMail.Hit>> hits) {}
-
-    /** Runtime head has not reached this revision yet (BS-22). */
-    private static final class ModelLag extends RuntimeException {
-
-        private ModelLag(String message) {
-            super(message);
-        }
-    }
 }
