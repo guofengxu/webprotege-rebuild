@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [concurrency]
-status: todo
+status: done
 depends_on: [P10-01]
 ---
 
@@ -54,11 +54,19 @@ depends_on: [P10-01]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 迁移导入的锁与上传暂存（P10-09）
 - 按消费者分区游标、修改 outbox 中继本身的认领与退避
+
+## 执行记录
+- 日期：2026-12-29
+- 分支：feature/p10-08-background-consumers-detached-runtime
+- 测试：2026-12-29T15:35:27+08:00 通过（3 项）
+- 实际改动：投影、关注邮件与投影重建改为 ProjectReadAccess.readAtLeast：本实例持有时走注册表，否则 createDetached 加载只读游离运行时（FIFO 最多 2 个、访问后 2 分钟过期），不取租约。head 落后时重载一次再 OutboxRetryLater，连续 10 次 WARN。
+- 偏差：游离缓存不用 Caffeine maximumSize（TinyLFU 在容量 2 时不是 FIFO），用 LinkedHashSet 做 LRU。审查提出的 rebuild 改用日志 head 未做：卡片指定 readAtLeast(id, 0)。
+- 审查：java-reviewer, code-reviewer, silent-failure-hunter

@@ -10,11 +10,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import wprebuild.app.bus.ProjectExistenceCheck;
 import wprebuild.app.bus.ProjectExistenceCheck.ProjectState;
-import wprebuild.app.ontology.ProjectHandle;
-import wprebuild.app.ontology.ProjectRuntimeRegistry;
+import wprebuild.app.ontology.ProjectReadAccess;
 import wprebuild.app.revision.OutboxConsumer;
 import wprebuild.app.revision.OutboxMessage;
-import wprebuild.app.revision.OutboxRetryLater;
 import wprebuild.kernel.change.OntologyChange;
 import wprebuild.kernel.id.ProjectId;
 import wprebuild.kernel.id.RevisionNumber;
@@ -38,7 +36,7 @@ public class ProjectionOutboxConsumer implements OutboxConsumer {
 
     private final ProjectionRebuilder rebuilder;
 
-    private final ProjectRuntimeRegistry registry;
+    private final ProjectReadAccess readAccess;
 
     private final RevisionLog revisionLog;
 
@@ -49,13 +47,13 @@ public class ProjectionOutboxConsumer implements OutboxConsumer {
     public ProjectionOutboxConsumer(
             ProjectionWriter writer,
             ProjectionRebuilder rebuilder,
-            ProjectRuntimeRegistry registry,
+            ProjectReadAccess readAccess,
             RevisionLog revisionLog,
             ProjectExistenceCheck projects,
             ProjectionProperties properties) {
         this.writer = Objects.requireNonNull(writer, "writer");
         this.rebuilder = Objects.requireNonNull(rebuilder, "rebuilder");
-        this.registry = Objects.requireNonNull(registry, "registry");
+        this.readAccess = Objects.requireNonNull(readAccess, "read access");
         this.revisionLog = Objects.requireNonNull(revisionLog, "revision log");
         this.projects = Objects.requireNonNull(projects, "projects");
         this.properties = Objects.requireNonNull(properties, "properties");
@@ -118,15 +116,9 @@ public class ProjectionOutboxConsumer implements OutboxConsumer {
         if (stored.isPresent() && maxRevNo <= stored.get().revNo()) {
             return ProjectOutcome.SKIPPED;
         }
-        ProjectHandle handle = registry.get(projectId);
-        handle.gate().read(() -> {
-            ProjectRuntime runtime = handle.runtime();
-            if (runtime.isCorrupted()) {
+        readAccess.readAtLeast(projectId, maxRevNo, handle -> {
+            if (handle.runtime().isCorrupted()) {
                 throw new IllegalStateException("project runtime is corrupted: " + projectId);
-            }
-            if (runtime.head().value() < maxRevNo) {
-                throw new OutboxRetryLater(
-                        "projection waiting for runtime head " + runtime.head().value() + " to reach " + maxRevNo);
             }
             return null;
         });
@@ -144,7 +136,7 @@ public class ProjectionOutboxConsumer implements OutboxConsumer {
             rebuilder.rebuild(projectId);
             return ProjectOutcome.FULL_REBUILD;
         }
-        ProjectionSnapshot rows = handle.gate().read(() -> {
+        ProjectionSnapshot rows = readAccess.readAtLeast(projectId, maxRevNo, handle -> {
             ProjectRuntime runtime = handle.runtime();
             if (runtime.isCorrupted()) {
                 throw new IllegalStateException("project runtime is corrupted: " + projectId);

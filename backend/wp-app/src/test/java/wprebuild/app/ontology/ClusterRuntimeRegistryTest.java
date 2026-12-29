@@ -59,7 +59,7 @@ class ClusterRuntimeRegistryTest {
                 id -> {
                     throw new IllegalStateException("load failed");
                 },
-                new RuntimeProperties(Duration.ofMinutes(30), 20, 500),
+                RuntimeProperties.of(Duration.ofMinutes(30), 20, 500),
                 Ticker.systemTicker(),
                 new SimpleMeterRegistry(),
                 ownership,
@@ -128,7 +128,7 @@ class ClusterRuntimeRegistryTest {
                     when(runtime.head()).thenReturn(RevisionNumber.ZERO);
                     return new ProjectHandle(runtime, new ProjectWriteGate(), mock(ChangePipeline.class));
                 },
-                new RuntimeProperties(Duration.ofMinutes(30), 20, 500),
+                RuntimeProperties.of(Duration.ofMinutes(30), 20, 500),
                 Ticker.systemTicker(),
                 new SimpleMeterRegistry(),
                 ownership,
@@ -183,7 +183,7 @@ class ClusterRuntimeRegistryTest {
     private static ProjectRuntimeRegistry registry(CountingLoader loader, FakeOwnership ownership) {
         return ProjectRuntimeRegistry.withLoader(
                 loader,
-                new RuntimeProperties(Duration.ofMinutes(30), 20, 500),
+                RuntimeProperties.of(Duration.ofMinutes(30), 20, 500),
                 Ticker.systemTicker(),
                 new SimpleMeterRegistry(),
                 ownership,

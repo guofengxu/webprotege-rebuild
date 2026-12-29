@@ -29,6 +29,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import wprebuild.app.access.UserService;
+import wprebuild.app.ontology.ProjectReadAccess;
 import wprebuild.app.ontology.ProjectRuntimeRegistry;
 import wprebuild.app.support.DatabaseTest;
 import wprebuild.kernel.id.ProjectId;
@@ -84,6 +85,8 @@ class ProjectionStatisticsRefreshTest {
 
     private final ProjectionRebuilder rebuilder;
 
+    private final ProjectReadAccess readAccess;
+
     private final PlatformTransactionManager transactionManager;
 
     private final TransactionTemplate requiresNew;
@@ -97,6 +100,7 @@ class ProjectionStatisticsRefreshTest {
             ProjectRuntimeRegistry registry,
             ProjectionWriter writer,
             ProjectionRebuilder rebuilder,
+            ProjectReadAccess readAccess,
             PlatformTransactionManager transactionManager) {
         this.mockMvc = mockMvc;
         this.json = json;
@@ -106,6 +110,7 @@ class ProjectionStatisticsRefreshTest {
         this.registry = registry;
         this.writer = writer;
         this.rebuilder = rebuilder;
+        this.readAccess = readAccess;
         this.transactionManager = transactionManager;
         this.requiresNew = new TransactionTemplate(transactionManager);
         this.requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -220,7 +225,7 @@ class ProjectionStatisticsRefreshTest {
                 throw new DataAccessResourceFailureException("forced statistics refresh failure");
             }
         };
-        ProjectionRebuilder failingRebuilder = new ProjectionRebuilder(failingWriter, registry, transactionManager);
+        ProjectionRebuilder failingRebuilder = new ProjectionRebuilder(failingWriter, readAccess, transactionManager);
 
         failingRebuilder.rebuild(projectId);
 
