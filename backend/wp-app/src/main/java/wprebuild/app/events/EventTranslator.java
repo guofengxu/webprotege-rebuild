@@ -118,18 +118,24 @@ public final class EventTranslator {
 
     @EventListener
     public void onRoleAssignments(RoleAssignmentsChanged event) {
-        try {
-            ProjectHandle handle = registry.get(event.projectId());
-            // Generation lock then the hub lock, same order as a revision listener.
-            handle.gate().generate(() -> {
-                long revNo = handle.runtime().head().value();
-                hub.publish(
-                        event.projectId(),
-                        List.of(new PermissionsChanged(revNo, event.projectId().toString())));
-                return null;
-            });
-        } catch (RuntimeException ex) {
-            log.error("failed to translate role assignments for {}", event.projectId(), ex);
+        // peek: a non-holder must not load the project just to push permissions (P10-07).
+        // SSE can outlive cache eviction, so revoke even when peek is empty (no get).
+        Optional<ProjectHandle> held = registry.peek(event.projectId());
+        if (held.isPresent()) {
+            ProjectHandle handle = held.orElseThrow();
+            try {
+                // Generation lock then the hub lock, same order as a revision listener.
+                handle.gate().generate(() -> {
+                    long revNo = handle.runtime().head().value();
+                    hub.publish(
+                            event.projectId(),
+                            List.of(new PermissionsChanged(
+                                    revNo, event.projectId().toString())));
+                    return null;
+                });
+            } catch (RuntimeException ex) {
+                log.error("failed to translate role assignments for {}", event.projectId(), ex);
+            }
         }
         // Outside every lock so AccessService can query, after PermissionsChanged is queued.
         // If ACL checks fail, disconnect everyone for this project (fail closed); clients with

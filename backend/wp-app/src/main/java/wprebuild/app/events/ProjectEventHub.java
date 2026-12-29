@@ -159,6 +159,28 @@ public final class ProjectEventHub implements DisposableBean {
     }
 
     /**
+     * Project ids that currently have an SSE subscription or a parked long poll.
+     *
+     * <p>Does not load a runtime. SubscriptionRecheck uses this so leftover sockets after idle
+     * eviction are still revoked.
+     *
+     * <p>GateGuard facts: called by SubscriptionRecheck; existing hub file; Glob found
+     * ProjectEventHub.java; no production data files; user asked {@code 完成 P10-07}.
+     */
+    public Set<ProjectId> subscribedProjectIds() {
+        synchronized (lock) {
+            Set<ProjectId> ids = new LinkedHashSet<>();
+            for (Live live : lives) {
+                ids.add(live.projectId);
+            }
+            for (Waiter waiter : waiters) {
+                ids.add(waiter.projectId);
+            }
+            return Set.copyOf(ids);
+        }
+    }
+
+    /**
      * Removes matching SSE subscriptions and parked polls, then schedules shutdown/empty completion
      * on the delivery thread so prior deliveries (including {@code PermissionsChanged} and
      * {@code resync}) run first.

@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [concurrency]
-status: todo
+status: blocked
 depends_on: [P10-06, P10-05]
 ---
 
@@ -62,3 +62,7 @@ depends_on: [P10-06, P10-05]
 ## 不在本卡范围
 - 广播其它事件（项目设置、回收站、讨论与标签都经项目路由在持有者上处理）
 - 通知的持久化与重放（ADR-017「不做」）
+
+## 阻塞
+- 日期：2026-12-28
+- 原因：全量检查 ./mvnw -q verify 连续 5 次失败，失败点均不在本卡范围：KafkaPublisherTest.broker_pause_holds_kafka_cursor_while_webhooks_advance_then_recovers（pause 期间 kafka 游标 1→2，单独重跑通过）与 WebhookDeliveryTest（dual_dispatchers 期望 1 次投递实为 2；slow_webhook 超时）。卡片验收命令 5 次全部通过。P10-07 产出（ClusterEventRelay、SubscriptionRecheck、EventTranslator.peek、RoleChangeFanOutTest）已实现。建议人在较空闲时重跑 test，或另开卡隔离这两个 integration 竞态；不要在本卡修 kafka/webhook。

@@ -9,9 +9,11 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -165,6 +167,17 @@ public final class ProjectRuntimeRegistry implements DisposableBean {
             return Optional.empty();
         }
         return Optional.of(handle);
+    }
+
+    /** Project ids currently loaded and held on this instance. Does not load or acquire. */
+    public Set<ProjectId> loadedIds() {
+        Set<ProjectId> ids = new LinkedHashSet<>();
+        for (ProjectId projectId : cache.asMap().keySet()) {
+            if (peek(projectId).isPresent()) {
+                ids.add(projectId);
+            }
+        }
+        return Set.copyOf(ids);
     }
 
     @Order(Ordered.HIGHEST_PRECEDENCE)
