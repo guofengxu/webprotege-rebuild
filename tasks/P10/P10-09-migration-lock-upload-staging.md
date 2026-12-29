@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: app-service
 ecc_extra: [concurrency]
-status: todo
+status: done
 depends_on: [P10-02]
 ---
 
@@ -50,11 +50,19 @@ depends_on: [P10-02]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 把上传暂存移到数据库或共享存储（ADR-017「不做」）
 - 修改迁移导入本身的逻辑
+
+## 执行记录
+- 日期：2026-12-30
+- 分支：feature/p10-09-migration-lock-upload-staging
+- 测试：2026-12-30T02:30:25+08:00 通过（3 项）
+- 实际改动：MigrationRunner 导入前在同一条连接上取会话级 pg_try_advisory_lock（键 WP_MIGPKG）；争用抛 MigrationStartupFailure「另一个实例正在导入迁移包」；解锁失败则 abort 连接以免把会话锁带回连接池。UploadStaging 默认目录为 ${wp.data-dir}/upload-staging，在 DataDirectoryLock 之后初始化，构造时删除 UUID 命名残留文件。importPackage(directory, false) 在项目已存在时报 project already exists，不跳过也不重复导入。
+- 偏差：Spring @DefaultValue 不插值 ${wp.data-dir}，默认路径由 UploadProperties.withDefaultStagingDir 补上，未改 application.yaml。UploadStaging 用 @DependsOn 而非构造器注入 DataDirectoryLock，避免 RANDOM_PORT 测试 OverlappingFileLock。
+- 审查：java-reviewer, code-reviewer, silent-failure-hunter
