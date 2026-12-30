@@ -110,6 +110,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-session-jdbc</artifactId>
         </dependency>
+        <!-- P10-10 / ADR-017: health probes and metrics. Version from the Spring Boot BOM. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
         <!-- P6-51: OIDC authorization-code login (optional; gated by wp.oidc.enabled). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

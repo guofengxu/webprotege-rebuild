@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [docker]
-status: todo
+status: done
 depends_on: [P10-02, P10-05, P10-06]
 ---
 
@@ -56,11 +56,19 @@ docker compose -f compose.yaml config -q
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 多实例 Compose 叠加文件、nginx 哈希配置与运维文档（P10-11）
 - Prometheus 注册表、告警规则、Kubernetes 探针清单
+
+## 执行记录
+- 日期：2026-12-30
+- 分支：feature/p10-10-actuator-health-drain
+- 测试：2026-12-30T08:37:26+08:00 通过（4 项）
+- 实际改动：引入 actuator 健康探针与优雅停止：readiness 含 db/cluster，排空先拒绝流量再释放租约；compose 健康检查改为 /actuator/health/readiness。docker compose config 语法通过，未实际上启容器。
+- 偏差：无
+- 审查：java-reviewer, code-reviewer

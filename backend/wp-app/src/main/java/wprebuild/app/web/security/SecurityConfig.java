@@ -200,14 +200,37 @@ public class SecurityConfig {
     }
 
     /**
+     * Actuator: health probes are anonymous; metrics require {@code SYSTEM_ADMIN}; everything else is
+     * denied (P10-10 / ADR-017 §8). Ordered before {@link #staticContent}.
+     */
+    @Bean
+    @Order(3)
+    SecurityFilterChain actuatorSecurity(HttpSecurity http) throws Exception {
+        http.securityMatcher("/actuator/**")
+                .authorizeHttpRequests(auth -> auth.requestMatchers("/actuator/health", "/actuator/health/**")
+                        .permitAll()
+                        .requestMatchers("/actuator/metrics", "/actuator/metrics/**")
+                        .hasAuthority("SYSTEM_ADMIN")
+                        .anyRequest()
+                        .denyAll())
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.NEVER))
+                .formLogin(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                .requestCache(cache -> cache.disable());
+        return http.build();
+    }
+
+    /**
      * Pages outside {@code /api/**} are static GET. They stay anonymous, but they still need the default
      * clickjacking and content-type headers. Cache-Control is left to the resource handler so {@code index.html}
      * can be revalidated and hashed {@code assets/*} can be cached. Ordered after {@link #oidcLogin} (when
      * present) and {@link #mcpSecurity} so {@code /oauth2/**} and {@code /mcp} are not treated as anonymous
-     * static content.
+     * static content. Actuator is matched first by {@link #actuatorSecurity}.
      */
     @Bean
-    @Order(3)
+    @Order(4)
     SecurityFilterChain staticContent(HttpSecurity http) throws Exception {
         http.securityMatcher("/**")
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())

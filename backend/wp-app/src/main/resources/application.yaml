@@ -20,13 +20,31 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/wp}
     username: ${SPRING_DATASOURCE_USERNAME:wp}
     password: ${SPRING_DATASOURCE_PASSWORD:wp}
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
 server:
+  shutdown: graceful
   servlet:
     session:
       cookie:
         name: JSESSIONID
         http-only: true
         same-site: lax
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db,cluster
 springdoc:
   writer-with-order-by-keys: true
 wp:
