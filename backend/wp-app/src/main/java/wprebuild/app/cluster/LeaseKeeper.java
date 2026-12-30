@@ -47,6 +47,8 @@ public final class LeaseKeeper implements SmartLifecycle {
     private final DrainState drainState;
     private final Runnable markDraining;
     private final Runnable deleteInstance;
+    private final long localValidityNanos;
+    private volatile long validUntilNanos;
     private volatile boolean running;
     private volatile boolean renewFailures;
     private Thread thread;
@@ -77,7 +79,8 @@ public final class LeaseKeeper implements SmartLifecycle {
                 meters,
                 drainState,
                 leases::markDraining,
-                leases::deleteInstance);
+                leases::deleteInstance,
+                properties.localValidity());
     }
 
     LeaseKeeper(
@@ -104,7 +107,37 @@ public final class LeaseKeeper implements SmartLifecycle {
                 meters,
                 new DrainState(),
                 () -> {},
-                () -> {});
+                () -> {},
+                Duration.ofHours(1));
+    }
+
+    LeaseKeeper(
+            ClusterProjectOwnership ownership,
+            Renewer renewer,
+            Heartbeat heartbeat,
+            Runnable onStart,
+            LongSupplier nanoTime,
+            Duration renewInterval,
+            ApplicationEventPublisher events,
+            Executor lostExecutor,
+            ClusterMeters meters,
+            Duration localValidity) {
+        this(
+                ownership,
+                renewer,
+                heartbeat,
+                onStart,
+                nanoTime,
+                renewInterval,
+                Duration.ZERO,
+                Duration.ofSeconds(30),
+                events,
+                lostExecutor,
+                meters,
+                new DrainState(),
+                () -> {},
+                () -> {},
+                localValidity);
     }
 
     LeaseKeeper(
@@ -121,7 +154,8 @@ public final class LeaseKeeper implements SmartLifecycle {
             ClusterMeters meters,
             DrainState drainState,
             Runnable markDraining,
-            Runnable deleteInstance) {
+            Runnable deleteInstance,
+            Duration localValidity) {
         this.ownership = Objects.requireNonNull(ownership, "ownership");
         this.renewer = Objects.requireNonNull(renewer, "renewer");
         this.heartbeat = Objects.requireNonNull(heartbeat, "heartbeat");
@@ -136,6 +170,7 @@ public final class LeaseKeeper implements SmartLifecycle {
         this.drainState = Objects.requireNonNull(drainState, "drainState");
         this.markDraining = Objects.requireNonNull(markDraining, "markDraining");
         this.deleteInstance = Objects.requireNonNull(deleteInstance, "deleteInstance");
+        Objects.requireNonNull(localValidity, "localValidity");
         if (renewInterval.isZero() || renewInterval.isNegative()) {
             throw new IllegalArgumentException("renew interval must be positive");
         }
@@ -145,6 +180,15 @@ public final class LeaseKeeper implements SmartLifecycle {
         if (shutdownTimeout.isZero() || shutdownTimeout.isNegative()) {
             throw new IllegalArgumentException("shutdown timeout must be positive");
         }
+        if (localValidity.isZero() || localValidity.isNegative()) {
+            throw new IllegalArgumentException("local validity must be positive");
+        }
+        this.localValidityNanos = localValidity.toNanos();
+        this.validUntilNanos = this.nanoTime.getAsLong() + this.localValidityNanos;
+    }
+
+    boolean localValidityExpired() {
+        return nanoTime.getAsLong() >= validUntilNanos;
     }
 
     void failRenewals(boolean fail) {
@@ -162,6 +206,7 @@ public final class LeaseKeeper implements SmartLifecycle {
     @Override
     public void start() {
         onStart.run();
+        validUntilNanos = nanoTime.getAsLong() + localValidityNanos;
         running = true;
         thread = Thread.ofVirtual().name("wp-cluster-lease").start(this::loop);
     }
@@ -188,7 +233,11 @@ public final class LeaseKeeper implements SmartLifecycle {
 
     private void drain() {
         long started = nanoTime.getAsLong();
-        drainState.enter();
+        try {
+            drainState.enter();
+        } catch (RuntimeException failure) {
+            log.warn("failed to enter drain state", failure);
+        }
         try {
             markDraining.run();
         } catch (RuntimeException failure) {
@@ -279,6 +328,7 @@ public final class LeaseKeeper implements SmartLifecycle {
         }
         try {
             heartbeat.beat();
+            validUntilNanos = nanoTime.getAsLong() + localValidityNanos;
         } catch (RuntimeException failure) {
             log.warn("cluster heartbeat failed", failure);
         }

@@ -27,6 +27,17 @@ class ClusterConfig {
         return new DrainState();
     }
 
+    @Bean(name = "cluster")
+    ClusterHealthIndicator clusterHealthIndicator(
+            ClusterProperties properties,
+            DrainState drainState,
+            ObjectProvider<LeaseKeeper> leaseKeeper,
+            ObjectProvider<ClusterListener> listener,
+            ApplicationEventPublisher events) {
+        return new ClusterHealthIndicator(
+                properties, drainState, leaseKeeper::getIfAvailable, listener::getIfAvailable, events);
+    }
+
     @Bean
     DataDirectoryLock dataDirectoryLock(@Value("${wp.data-dir:data}") Path dataDir) {
         return new DataDirectoryLock(dataDir);

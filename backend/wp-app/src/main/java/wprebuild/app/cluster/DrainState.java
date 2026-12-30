@@ -1,5 +1,7 @@
 package wprebuild.app.cluster;
 
+import java.util.Objects;
+
 /**
  * Whether this instance has started draining (ADR-017 §8, P10-02).
  *
@@ -9,12 +11,21 @@ package wprebuild.app.cluster;
 public final class DrainState {
 
     private volatile boolean draining;
+    private volatile Runnable onEnter = () -> {};
 
     public boolean draining() {
         return draining;
     }
 
+    void onEnter(Runnable callback) {
+        this.onEnter = Objects.requireNonNull(callback, "callback");
+        if (draining) {
+            callback.run();
+        }
+    }
+
     void enter() {
         draining = true;
+        onEnter.run();
     }
 }
