@@ -62,14 +62,14 @@
 | P10-04 | `/mcp` 按请求体中的项目 ID 转发；未路由计数；`McpToolErrors` 增加集群错误码 | wp-app/cluster |
 | P10-05 | Spring Session JDBC：新依赖、V19、删除会话注册表与并发控制、删除用户时删除全部会话、Cookie 名称、反序列化失败 → 401 | wp-app/web |
 | P10-06 | 跨实例通知端口：`ClusterBroadcast`、`ClusterListener`（独立连接、健康检查、重连、逐条容错） | wp-app/cluster |
-| P10-07 | 事件转播：删除用户与角色变更的编解码与转播、`onRoleAssignments` 只处理本实例持有的项目、重连后与定期复核 | wp-app/events |
+| P10-07 | 事件转播：删除用户与角色变更的编解码与转播；`onRoleAssignments` 在既不持有项目、也没有其订阅者时不加载项目；重连后与定期复核覆盖本实例的全部订阅（2027-01-01 修订，见下文「P10-07 重新规划」） | wp-app/events |
 | P10-08 | 后台消费者的只读游离运行时（`createDetached`、`ProjectReadAccess`），投影、投影重建与关注邮件改用它 | wp-app/ontology |
 | P10-09 | `MigrationRunner` 咨询锁；上传暂存默认目录移到数据目录下并在启动时清理 | wp-app |
 | P10-10 | wp-app 引入 actuator：健康探针（含 `cluster` 指示器：排空、本地有效期、监听连接）、指标端点权限、优雅停止；`compose.yaml` 健康检查改用 readiness | wp-app/web |
 | P10-11 | `compose.cluster.yaml`、`nginx.cluster.conf`（按项目哈希、清除跳数请求头、覆盖 `X-Forwarded-For`）、`docs/ops/multi-instance.md`、集群错误码说明，本地启动验证 | root |
 | P10-12 | 多实例验收：会话与过滤器顺序、转发、事件、MCP、删除用户、计划内转移、崩溃接管、上传合并跨转移、单实例回归 | wp-app |
 
-依赖（`A → B` 表示 B 依赖 A）：P6-40 → P10-01 → P10-02 → P10-03 → P10-04；P10-01 → P10-05；P10-01 → P10-06；{P10-06、P10-05} → P10-07；P10-01 → P10-08；P10-02 → P10-09；{P10-02、P10-05、P10-06} → P10-10；{P10-10、P10-04、P10-07、P10-08、P10-09} → P10-11 → P10-12。跨阶段：P9-02 → P10-01（**仅** Flyway 版本号顺序，且 P9-02 修改 `ProjectionOutboxConsumer.processProject`，P10-08 在其后）；P8-05 → P10-01（P8 全部合并后：`ProblemDetailsAdvice`、`overview.md` 与 `ModularityTest`、`application.yaml`、`SecurityConfig`、`web/mcp/` 的跨阶段串行，见下文）。
+依赖（`A → B` 表示 B 依赖 A）：P6-40 → P10-01 → P10-02 → P10-03 → P10-04；P10-01 → P10-05；P10-01 → P10-06；{P10-06、P10-05、P11-03} → P10-07；P10-01 → P10-08；P10-02 → P10-09；{P10-02、P10-05、P10-06} → P10-10；{P10-10、P10-04、P10-07、P10-08、P10-09} → P10-11 → P10-12。跨阶段：P9-02 → P10-01（**仅** Flyway 版本号顺序，且 P9-02 修改 `ProjectionOutboxConsumer.processProject`，P10-08 在其后）；P8-05 → P10-01（P8 全部合并后：`ProblemDetailsAdvice`、`overview.md` 与 `ModularityTest`、`application.yaml`、`SecurityConfig`、`web/mcp/` 的跨阶段串行，见下文）。
 
 可以并行：P10-01 合并后，P10-02 → P10-03 → P10-04 一条线、P10-05、P10-06、P10-08 四者互不共享文件；P10-02 合并后 P10-09 也可并行。串行的原因：P10-02 → P10-03 → P10-04 依次修改 `LeaseKeeper`（排空）与 `OwnerForwarder`；P10-05 → P10-10 都修改 `pom.xml`、`application.yaml` 与 `SecurityConfig`；P10-07 在 P10-05 之后，使转播的 `UserDeleted` 经 P10-05 的监听器删除数据库会话；P10-10 的 readiness 需要 P10-02 的排空状态与 P10-06 的监听连接状态。约定：P10-02 之后各卡新增的 bean 放在各自新增的配置类中，不修改 P10-01 的 `cluster` 配置类与 `ClusterProperties`。
 
@@ -82,8 +82,8 @@
 - `ontology/ProjectRuntimeRegistry.java`：**P10-01 → P10-02**（排空时同步驱逐）。`ontology/ProjectRuntimeFactory.java`：只有 **P10-08**。
 - `cluster/LeaseKeeper.java`：P10-01 → P10-02；`cluster/OwnerForwarder.java`：P10-03 → P10-04。
 - `backend/wp-app/pom.xml`、`backend/wp-app/src/main/resources/application.yaml`、`web/security/SecurityConfig.java`：串行 **P10-05 → P10-10**（`application.yaml` 跨阶段接在 P8-05 之后，`SecurityConfig` 接在 P8-02 之后）。P10-01 ~ P10-04、P10-06 ~ P10-09 **不改** `application.yaml`（默认值写在属性类中）。后开工阶段接在 **P10-10** 之后。
-- `web/security/DeletedUserSessionListener.java`：只有 P10-05。`web/mcp/McpToolErrors.java` 与 `docs/api/mcp.md`：只有 P10-04（跨阶段接在 P8 之后）。
-- `events/ProjectEventHub.java`：只有 P10-02（`forget`）；`events/EventTranslator.java`：只有 P10-07。
+- `web/security/DeletedUserSessionListener.java`：只有 P10-05。`web/security/DeletedAccountFilter.java`：只有 P10-07（只读查询 `isMarkedDeleted`）。`web/mcp/McpToolErrors.java` 与 `docs/api/mcp.md`：只有 P10-04（跨阶段接在 P8 之后）。
+- `events/ProjectEventHub.java`：P10-02（`forget`）→ P10-07（`subscribedProjectIds`）；`events/EventTranslator.java`：只有 P10-07。
 - `projection/ProjectionOutboxConsumer.java`、`projection/ProjectionRebuilder.java`、`watch/WatchNotificationOutboxConsumer.java`：只有 **P10-08**。`migration/MigrationRunner.java`、`ontology/upload/UploadStaging.java` 及其属性类：只有 **P10-09**。
 - `compose.yaml`：只有 **P10-10**（健康检查）；`compose.cluster.yaml`、`docker/frontend/nginx.cluster.conf`、`docs/ops/multi-instance.md`：只有 P10-11。`docs/api/README.md`：P10-05（「Sessions」）→ P10-11（集群错误码与链接）。
 - `docs/api/openapi.json`、`@wp/api-types`：本阶段**不改**（不新增接口）；P10-01 如因 503 映射导致快照变化，按 `docs/api/README.md` 刷新，跨阶段接在 P8-04 之后。Web 端与移动端不改。
@@ -98,6 +98,13 @@
 - 修订提交的全局顺序锁仍是集群范围的串行点（P10-01 报告记录吞吐参照）。
 - 会话改存数据库后，升级时所有 Web 用户需要重新登录一次。
 - P10-01 改动量接近上限；卡片中已写明超出时的预定拆法（PoC 测试与报告拆为单独一张卡）。
+- 项目因空闲被淘汰后，原实例上遗留的 SSE 仍然连着；如果这时项目已由其它实例持有，这些订阅者收不到 `PermissionsChanged`（没有运行时就拿不到修订号），只会被复核按 ACL 断开。它们的下一次写请求会按新权限被拒绝，重连后拿到新权限（P10-07）。
+
+### P10-07 重新规划（2027-01-01）
+
+- 第一次执行（PR #253）验收命令全部通过，但全量检查连续 5 次失败于 `KafkaPublisherTest`、`WebhookDeliveryTest` 的时序竞态，卡片被阻塞。之后分支被删除、PR 被关闭。这两个测试在 P6-59、P9-04、P10-03、P10-05 的全量检查中也出现过，都是重跑后通过。
+- 新增修复卡 P11-03 消除这两个竞态，P10-07 依赖 P11-03，合并前不会出现在可以开工的卡中。
+- 卡片原来的前提"未加载的项目没有订阅者"不成立：`ProjectRuntimeRegistry.onRemoval` 在空闲淘汰时释放租约，但不断开 SSE。P10-07 因此修订为：不持有、但有订阅者时按现状 `get` 并推送（单实例行为不变）；复核范围改为 `ProjectEventHub.subscribedProjectIds()`；不再给 `ProjectRuntimeRegistry` 加方法；`DeletedAccountFilter.isMarkedDeleted` 写进产出。
 
 ### 后续（不在 P10）
 
