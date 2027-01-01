@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [concurrency]
-status: todo
+status: done
 depends_on: [P10-06, P10-05, P11-03]
 ---
 
@@ -63,11 +63,19 @@ depends_on: [P10-06, P10-05, P11-03]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写
 
 ## 不在本卡范围
 - 广播其它事件（项目设置、回收站、讨论与标签都经项目路由在持有者上处理）
 - 通知的持久化与重放（ADR-017「不做」）
+
+## 执行记录
+- 日期：2027-01-01
+- 分支：feature/p10-07-events-cluster-relay
+- 测试：2027-01-01T21:52:19+08:00 通过（3 项）
+- 实际改动：Added ClusterEventRelay (ThreadLocal RELAYED mark, off-LISTEN dispatcher) and SubscriptionRecheck over subscribedProjectIds. EventTranslator peeks first, skips get when unheld with no subscribers, still get leftover SSE, always revokes. DeletedAccountFilter.isMarkedDeleted for fan-out.
+- 偏差：Rebroadcast uses a ThreadLocal around local publishEvent instead of wrapping access event types. Production is above the M 400-line budget (same band as the first +442 implementation); extra lines are executor offload, interrupt-aware retry, and shutdown logging. Consecutive RoleAssignmentsChanged are not batched into 100-id NOTIFYs because UserService still emits one event per project; chunking remains on the list helper.
+- 审查：java-reviewer, code-reviewer, silent-failure-hunter

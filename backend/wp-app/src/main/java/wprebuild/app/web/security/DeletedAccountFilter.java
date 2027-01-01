@@ -71,6 +71,12 @@ public class DeletedAccountFilter extends OncePerRequestFilter {
         deleted.put(userId.value(), Boolean.TRUE);
     }
 
+    /** Whether {@link #markDeleted} has recorded this account in the process-local cache. */
+    public boolean isMarkedDeleted(UserId userId) {
+        Objects.requireNonNull(userId, "user id");
+        return Boolean.TRUE.equals(deleted.getIfPresent(userId.value()));
+    }
+
     /** Snapshot for tests that assert the cache avoids repeat lookups within the TTL. */
     public CacheStats cacheStats() {
         return deleted.stats();
