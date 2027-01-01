@@ -2,11 +2,11 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 240 张卡：完成 233，进行中 0，阻塞 0，挂起 2，取消 1，待办 4。
+共 240 张卡：完成 234，进行中 0，阻塞 0，挂起 2，取消 1，待办 3。
 
 ## 现在可以开工的卡（按本地文件计算）
 
-- [P11-03](P11/P11-03-kafka-webhook-test-races.md) 后端测试：消除 KafkaPublisherTest 与 WebhookDeliveryTest 的时序竞态，全量检查不再偶发失败
+- [P10-07](P10/P10-07-events-cluster-relay.md) 事件跨实例转播：删除用户与角色变更经 ClusterBroadcast 转播，不持有项目且没有其订阅者的实例不加载项目
 
 ## 挂起中
 
@@ -298,7 +298,7 @@
 | [P10-04](P10/P10-04-mcp-request-routing.md) | /mcp 按请求体中的项目 ID 转发：缓冲 JSON-RPC 请求体，tools/call 的 projectId 由另一实例持有时转发给持有者 | wp-app/cluster | app-service | S | 完成 | P10-03 |
 | [P10-05](P10/P10-05-spring-session-jdbc.md) | Web 会话存入数据库：引入 Spring Session JDBC，删除用户时的会话失效跨实例生效 | wp-app/web | app-security | M | 完成 | P10-01 |
 | [P10-06](P10/P10-06-cluster-broadcast.md) | 跨实例通知端口：cluster 模块的 ClusterBroadcast（PostgreSQL LISTEN/NOTIFY），独立监听连接、健康检查与重连 | wp-app/cluster | app-service | S | 完成 | P10-01 |
-| [P10-07](P10/P10-07-events-cluster-relay.md) | 事件跨实例转播：删除用户与角色变更经 ClusterBroadcast 转播，不持有项目且没有其订阅者的实例不加载项目 | wp-app/events | app-service | M | 待办 | P10-06、P10-05、P11-03 |
+| [P10-07](P10/P10-07-events-cluster-relay.md) | 事件跨实例转播：删除用户与角色变更经 ClusterBroadcast 转播，不持有项目且没有其订阅者的实例不加载项目 | wp-app/events | app-service | M | 待办（可开工） | P10-06、P10-05、P11-03 |
 | [P10-08](P10/P10-08-background-consumers-detached-runtime.md) | 后台消费者：投影、关注邮件与投影重建在非持有实例上用只读游离运行时，不抢占其它实例持有的项目 | wp-app/ontology | app-service | M | 完成 | P10-01 |
 | [P10-09](P10/P10-09-migration-lock-upload-staging.md) | 本地文件与启动导入：迁移导入加咨询锁，上传暂存默认移到独占的数据目录下并在启动时清理残留 | wp-app | app-service | S | 完成 | P10-02 |
 | [P10-10](P10/P10-10-actuator-health-drain.md) | wp-app 健康检查与指标：引入 actuator，readiness 反映数据库、租约、通知监听与排空状态，优雅停止 | wp-app/web | app-service | M | 完成 | P10-02、P10-05、P10-06 |
@@ -311,6 +311,6 @@
 |---|---|---|---|---|---|---|
 | [P11-01](P11/P11-01-admin-user-test-isolation.md) | 后端测试：AdminUserManagementTest 与其它测试类的数据隔离，修复 main 上 Java CI 的失败 | wp-app | test-data | S | 完成 | — |
 | [P11-02](P11/P11-02-permissions-action-enum.md) | 后端：/permissions/me 的动作与角色枚举增加守护测试，与 Action、ProjectRole 脱节时测试失败 | wp-app | api-contract | S | 完成 | P11-01 |
-| [P11-03](P11/P11-03-kafka-webhook-test-races.md) | 后端测试：消除 KafkaPublisherTest 与 WebhookDeliveryTest 的时序竞态，全量检查不再偶发失败 | wp-app | test-data | S | 待办（可开工） | — |
+| [P11-03](P11/P11-03-kafka-webhook-test-races.md) | 后端测试：消除 KafkaPublisherTest 与 WebhookDeliveryTest 的时序竞态，全量检查不再偶发失败 | wp-app | test-data | S | 完成 | — |
 
 各阶段的候选清单见 `P4/EPIC.md`、`P5/EPIC.md`、`P6/EPIC.md`、`P7/EPIC.md`、`P8/EPIC.md`、`P9/EPIC.md`、`P10/EPIC.md`、`P11/EPIC.md`。

@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: test-data
 ecc_extra: []
-status: todo
+status: done
 depends_on: []
 ---
 
@@ -53,12 +53,20 @@ for i in 1 2 3; do ./mvnw -q -pl :wp-app -am test -Dsurefire.failIfNoSpecifiedTe
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写（含改动前是否复现）
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写（含改动前是否复现）
 
 ## 不在本卡范围
 - 修改 `WebhookDispatcher`、`KafkaOutboxConsumer`、`JdbcWebhookRepository` 等生产代码，或调整它们的默认配置。
 - `ProjectionIncrementalTest` 等其它偶发失败的测试。
 - 修改 `.github/workflows/ci.yml`（开发标准文件）。
+
+## 执行记录
+- 日期：2027-01-01
+- 分支：feature/p11-03-kafka-webhook-test-races
+- 测试：2027-01-01T19:20:27+08:00 通过（3 项）
+- 实际改动：KafkaPublisherTest 在 Warm 后等 Kafka/webhook 游标 >= warmId 再记游标；WebhookDeliveryTest 的 request-timeout 与 dual_dispatchers 手工 WebhookProperties 改为 10s；createWebhook 前等 webhook 游标越过项目已有 outbox。改动前未复现 pause 游标 1→2 与 dual_dispatchers 双投；上一轮验收第 2 次循环复现过 retries_until_success 因项目创建 outbox 晚消费导致 size() 从 2 跳到 4、永远等不到 3。
+- 偏差：按人工确认反馈扩大产出：createWebhook 前等待 webhook 游标越过该项目已有 outbox 行；disabled_trashed 不再用较弱的 consumerRegistered。未改生产代码，未放宽断言。
+- 审查：code-reviewer
