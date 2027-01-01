@@ -232,9 +232,11 @@ class KafkaPublisherTest {
             createWebhook(owner, projectId, hook.url());
 
             createClass(owner, projectId, "Warm");
+            long warmId = outboxIdsFor(jdbc, projectId).getLast();
             relay.wake();
             dispatcher.wake();
-            awaitUntil(() -> consumerLastId(jdbc, KafkaOutboxConsumer.CONSUMER_NAME) > 0);
+            awaitUntil(() -> consumerLastId(jdbc, KafkaOutboxConsumer.CONSUMER_NAME) >= warmId);
+            awaitUntil(() -> consumerLastId(jdbc, WebhookOutboxConsumer.CONSUMER_NAME) >= warmId);
             awaitUntil(() -> hook.requests().size() >= 1);
             long kafkaCursor = consumerLastId(jdbc, KafkaOutboxConsumer.CONSUMER_NAME);
             long webhookCursor = consumerLastId(jdbc, WebhookOutboxConsumer.CONSUMER_NAME);

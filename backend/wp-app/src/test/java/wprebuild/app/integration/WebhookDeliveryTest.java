@@ -76,7 +76,7 @@ class WebhookDeliveryTest {
                 "wp.webhooks.retry-max=200ms",
                 "wp.webhooks.lease=16s",
                 "wp.webhooks.connect-timeout=1s",
-                "wp.webhooks.request-timeout=2s",
+                "wp.webhooks.request-timeout=10s",
                 "wp.outbox.enabled=true",
                 "wp.outbox.poll-interval=100ms",
                 "wp.projection.enabled=true"
@@ -272,9 +272,6 @@ class WebhookDeliveryTest {
             SignedIn owner = owner();
             ProjectId projectId = projectId(create(owner, "Skip"));
             createClass(owner, projectId, "Before");
-            relay.wake();
-            awaitUntil(() -> consumerRegistered("webhooks"));
-
             createWebhook(owner, projectId, hook.url(), false, null);
             createClass(owner, projectId, "WhileDisabled");
             relay.wake();
@@ -324,7 +321,7 @@ class WebhookDeliveryTest {
                     8,
                     Duration.ofSeconds(16),
                     Duration.ofSeconds(1),
-                    Duration.ofSeconds(2),
+                    Duration.ofSeconds(10),
                     3,
                     Duration.ofMillis(50),
                     Duration.ofMillis(200),
@@ -467,12 +464,17 @@ class WebhookDeliveryTest {
                     .orElse(0L);
         }
 
-        private boolean consumerRegistered(String name) {
-            return jdbc.sql("select count(*) from outbox_consumers where consumer = ?")
-                            .param(name)
-                            .query((rs, row) -> rs.getInt(1))
-                            .single()
-                    > 0;
+        private void awaitWebhookCaughtUp(ProjectId projectId) {
+            Long lastOutboxId = jdbc.sql("select id from outbox where project_id = ? order by id desc limit 1")
+                    .param(projectId.value())
+                    .query(Long.class)
+                    .optional()
+                    .orElse(null);
+            if (lastOutboxId == null) {
+                return;
+            }
+            relay.wake();
+            awaitUntil(() -> consumerLastId(WebhookOutboxConsumer.CONSUMER_NAME) >= lastOutboxId);
         }
 
         private SignedIn owner() throws Exception {
@@ -508,6 +510,7 @@ class WebhookDeliveryTest {
 
         private String createWebhook(SignedIn user, ProjectId projectId, String url, boolean enabled, String secret)
                 throws Exception {
+            awaitWebhookCaughtUp(projectId);
             Map<String, Object> body = secret == null
                     ? Map.of("payloadUrl", url, "eventTypes", List.of("PROJECT_CHANGED"), "enabled", enabled)
                     : Map.of(
