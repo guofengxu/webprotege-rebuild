@@ -29,6 +29,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import wprebuild.app.access.RoleAssignmentsChanged;
+import wprebuild.app.cluster.ProjectOwnedElsewhereException;
 import wprebuild.app.discussion.CommentDeletedEvent;
 import wprebuild.app.discussion.CommentPostedEvent;
 import wprebuild.app.discussion.CommentUpdatedEvent;
@@ -118,31 +119,49 @@ public final class EventTranslator {
 
     @EventListener
     public void onRoleAssignments(RoleAssignmentsChanged event) {
+        ProjectId projectId = event.projectId();
         try {
-            ProjectHandle handle = registry.get(event.projectId());
-            // Generation lock then the hub lock, same order as a revision listener.
-            handle.gate().generate(() -> {
-                long revNo = handle.runtime().head().value();
-                hub.publish(
-                        event.projectId(),
-                        List.of(new PermissionsChanged(revNo, event.projectId().toString())));
-                return null;
-            });
+            Optional<ProjectHandle> held = registry.peek(projectId);
+            if (held.isPresent()) {
+                publishPermissions(held.get(), projectId);
+            } else if (!hub.subscribers(projectId).isEmpty()) {
+                // SSE can outlive idle eviction; get may reacquire or find the project owned elsewhere.
+                try {
+                    publishPermissions(registry.get(projectId), projectId);
+                } catch (ProjectOwnedElsewhereException ex) {
+                    log.warn("skipping permissions push for {}: held elsewhere", projectId, ex);
+                } catch (RuntimeException ex) {
+                    log.error("failed to translate role assignments for {}", projectId, ex);
+                }
+            }
         } catch (RuntimeException ex) {
-            log.error("failed to translate role assignments for {}", event.projectId(), ex);
+            log.error("failed to translate role assignments for {}", projectId, ex);
         }
         // Outside every lock so AccessService can query, after PermissionsChanged is queued.
         // If ACL checks fail, disconnect everyone for this project (fail closed); clients with
-        // VIEW_PROJECT can reconnect.
+        // VIEW_PROJECT can reconnect. Revoke does not load a runtime.
         try {
-            revoker.revoke(event.projectId());
+            revoker.revoke(projectId);
         } catch (RuntimeException ex) {
-            log.error("failed to revoke event subscriptions for {}", event.projectId(), ex);
+            log.error("failed to revoke event subscriptions for {}", projectId, ex);
             try {
-                hub.disconnectAll(event.projectId());
+                hub.disconnectAll(projectId);
             } catch (RuntimeException nested) {
-                log.error("failed to force-disconnect subscribers for {}", event.projectId(), nested);
+                log.error("failed to force-disconnect subscribers for {}", projectId, nested);
             }
+        }
+    }
+
+    private void publishPermissions(ProjectHandle handle, ProjectId projectId) {
+        try {
+            // Generation lock then the hub lock, same order as a revision listener.
+            handle.gate().generate(() -> {
+                long revNo = handle.runtime().head().value();
+                hub.publish(projectId, List.of(new PermissionsChanged(revNo, projectId.toString())));
+                return null;
+            });
+        } catch (RuntimeException ex) {
+            log.error("failed to translate role assignments for {}", projectId, ex);
         }
     }
 
