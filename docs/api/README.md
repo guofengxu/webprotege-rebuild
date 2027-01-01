@@ -12,6 +12,19 @@ Outbox → Kafka revision publishing (topic, message format, at-least-once) is d
 
 Instance-store HTTP service (`wp-instances-app`) authentication and ops notes are in [`instances.md`](instances.md).
 
+Multi-instance editor deployment (two backends, nginx project hash, rolling publish) is in [`docs/ops/multi-instance.md`](../ops/multi-instance.md).
+
+## Cluster routing errors
+
+RFC 9457 `ProblemDetail` with a top-level `code`. Clients must not retry `PROJECT_OWNER_RESULT_UNKNOWN` as if it were a clean failure.
+
+| Code | HTTP | Client |
+|---|---|---|
+| `PROJECT_OWNED_ELSEWHERE` | 503 | Another instance holds the project. Wait `Retry-After` (≥ 1s) and retry |
+| `PROJECT_MOVING` | 503 | Write fence rejected the append (ownership is moving). Wait `Retry-After: 1` and retry |
+| `PROJECT_OWNER_UNAVAILABLE` | 503 | Forward never left this instance. Wait `Retry-After` (remaining lease seconds, or 1) and retry |
+| `PROJECT_OWNER_RESULT_UNKNOWN` | 502 | Forward was sent; no response headers. **No `Retry-After`.** The write may have committed — refresh, then redo only if missing |
+
 ## Sessions
 
 Web login stores the servlet session in PostgreSQL (`spring_session` / `spring_session_attributes`) via Spring Session JDBC. Any application instance can authenticate the same `JSESSIONID` cookie. Sessions survive process restart.

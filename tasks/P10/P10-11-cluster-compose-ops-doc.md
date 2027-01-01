@@ -7,7 +7,7 @@ type: impl
 size: S
 work_type: ci-devops
 ecc_extra: [docker]
-status: todo
+status: done
 depends_on: [P10-10, P10-04, P10-07, P10-08, P10-09]
 ---
 
@@ -57,11 +57,19 @@ docker compose -f compose.yaml -f compose.cluster.yaml config -q
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写（含本地启动验证的结果）
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写（含本地启动验证的结果）
 
 ## 不在本卡范围
 - Kubernetes、Helm 与云负载均衡的配置
 - 自动化的多实例验收测试（P10-12）
+
+## 执行记录
+- 日期：2027-01-01
+- 分支：chore/p10-11-cluster-compose-ops-doc
+- 测试：2027-01-01T23:43:17+08:00 通过（3 项）
+- 实际改动：Added compose.cluster.yaml (backend + backend-2, exclusive data volumes, WP_CLUSTER_*, 40s stop_grace_period), docker/frontend/nginx.cluster.conf (quoted UUID map, hash consistent, clear X-WP-Cluster-Hop, overwrite X-Forwarded-For, /mcp), docs/ops/multi-instance.md, and cluster error codes in docs/api/README.md. Empty hash keys round-robin on nginx:alpine, so a single upstream is enough. Local start: both backends 200 ready; 15/15 GETs for project 960ceafc-9f23-422a-8d01-0d5627d29fae hashed to backend-2; after kill backend, GET /ontologies acquired the lease on backend-2 (epoch 2). instances was not started (jar not built; not required for this check). Stack stopped afterwards.
+- 偏差：无
+- 审查：code-reviewer
