@@ -2,11 +2,11 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 240 张卡：完成 237，进行中 0，阻塞 0，挂起 2，取消 1，待办 0。
+共 242 张卡：完成 237，进行中 0，阻塞 0，挂起 2，取消 1，待办 2。
 
 ## 现在可以开工的卡（按本地文件计算）
 
-- 无
+- [P12-00](P12/P12-00-entity-graph-planning.md) 规划卡：Entity Graph（实体关系图）逆向分析、渲染方案实验与拆卡
 
 ## 挂起中
 
@@ -313,4 +313,16 @@
 | [P11-02](P11/P11-02-permissions-action-enum.md) | 后端：/permissions/me 的动作与角色枚举增加守护测试，与 Action、ProjectRole 脱节时测试失败 | wp-app | api-contract | S | 完成 | P11-01 |
 | [P11-03](P11/P11-03-kafka-webhook-test-races.md) | 后端测试：消除 KafkaPublisherTest 与 WebhookDeliveryTest 的时序竞态，全量检查不再偶发失败 | wp-app | test-data | S | 完成 | — |
 
-各阶段的候选清单见 `P4/EPIC.md`、`P5/EPIC.md`、`P6/EPIC.md`、`P7/EPIC.md`、`P8/EPIC.md`、`P9/EPIC.md`、`P10/EPIC.md`、`P11/EPIC.md`。
+## P12
+
+| ID | 标题 | 模块 | 类型 | 规模 | 状态 | 依赖 |
+|---|---|---|---|---|---|---|
+| [P12-00](P12/P12-00-entity-graph-planning.md) | 规划卡：Entity Graph（实体关系图）逆向分析、渲染方案实验与拆卡 | tasks/P12 | planning | S | 待办（可开工） | P10-12 |
+
+## P13
+
+| ID | 标题 | 模块 | 类型 | 规模 | 状态 | 依赖 |
+|---|---|---|---|---|---|---|
+| [P13-00](P13/P13-00-instance-store-phase2-planning.md) | 规划卡：实例数据存储二期（多项目隔离、编辑器访问、读接口与界面），产出 ADR 草案与拆卡 | tasks/P13 | planning | S | 待办 | P12-00、P9-08 |
+
+各阶段的候选清单见 `P4/EPIC.md`、`P5/EPIC.md`、`P6/EPIC.md`、`P7/EPIC.md`、`P8/EPIC.md`、`P9/EPIC.md`、`P10/EPIC.md`、`P11/EPIC.md`、`P12/EPIC.md`、`P13/EPIC.md`。

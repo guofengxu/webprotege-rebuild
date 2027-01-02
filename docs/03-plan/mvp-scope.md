@@ -24,7 +24,7 @@
 
 ## 暂不纳入（P6 候选）
 
-实例库与本体投影表（ADR-013）、表单（`form/`）、讨论与评论（`issues/`）、关注（`watches/`）、标签（`tag/`）、webhook（`webhook/`）、可视化（`viz/`）、合并实体（`merge/`、`merge_add/`）、批量操作（`bulkop/`）、CSV 导入（`csv/`）、OBO 相关视图（`obo/`）、Manchester 语法编辑（`mansyntax/`）、视图布局与透视图（`perspective/`）、OIDC / 企业微信登录、移动端 iOS 与小程序、推送通知、本体发布到图数据库 / Kafka、MCP 工具。
+实例库与本体投影表（ADR-013）、表单（`form/`）、讨论与评论（`issues/`）、关注（`watches/`）、标签（`tag/`）、webhook（`webhook/`）、可视化（`viz/`，2027-01-02 起由 P12 规划，见 `tasks/P12/EPIC.md`）、合并实体（`merge/`、`merge_add/`）、批量操作（`bulkop/`）、CSV 导入（`csv/`）、OBO 相关视图（`obo/`）、Manchester 语法编辑（`mansyntax/`）、视图布局与透视图（`perspective/`）、OIDC / 企业微信登录、移动端 iOS 与小程序、推送通知、本体发布到图数据库 / Kafka、MCP 工具。
 
 ## 明确不做
 
