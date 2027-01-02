@@ -2,11 +2,11 @@
 
 > 本文件由 `python tools/plan_lint.py` 生成并纳入 Git，请勿手工编辑；`tools/task.py finish` / `block` 会自动更新。状态以各卡片文件为准，主分支上的进度也可以运行 `python tools/task.py next` 查看。
 
-共 240 张卡：完成 236，进行中 0，阻塞 0，挂起 2，取消 1，待办 1。
+共 240 张卡：完成 237，进行中 0，阻塞 0，挂起 2，取消 1，待办 0。
 
 ## 现在可以开工的卡（按本地文件计算）
 
-- [P10-12](P10/P10-12-multi-instance-acceptance.md) 多实例验收：两实例端到端场景（会话、编辑、SSE、MCP、删除用户、排空与崩溃接管），P10 收尾
+- 无
 
 ## 挂起中
 
@@ -303,7 +303,7 @@
 | [P10-09](P10/P10-09-migration-lock-upload-staging.md) | 本地文件与启动导入：迁移导入加咨询锁，上传暂存默认移到独占的数据目录下并在启动时清理残留 | wp-app | app-service | S | 完成 | P10-02 |
 | [P10-10](P10/P10-10-actuator-health-drain.md) | wp-app 健康检查与指标：引入 actuator，readiness 反映数据库、租约、通知监听与排空状态，优雅停止 | wp-app/web | app-service | M | 完成 | P10-02、P10-05、P10-06 |
 | [P10-11](P10/P10-11-cluster-compose-ops-doc.md) | 多实例部署示例与运维文档：Compose 叠加文件（两个后端）、nginx 按项目哈希、滚动发布与故障处理说明 | root | ci-devops | S | 完成 | P10-10、P10-04、P10-07、P10-08、P10-09 |
-| [P10-12](P10/P10-12-multi-instance-acceptance.md) | 多实例验收：两实例端到端场景（会话、编辑、SSE、MCP、删除用户、排空与崩溃接管），P10 收尾 | wp-app | app-service | M | 待办（可开工） | P10-11 |
+| [P10-12](P10/P10-12-multi-instance-acceptance.md) | 多实例验收：两实例端到端场景（会话、编辑、SSE、MCP、删除用户、排空与崩溃接管），P10 收尾 | wp-app | app-service | M | 完成 | P10-11 |
 
 ## P11
 

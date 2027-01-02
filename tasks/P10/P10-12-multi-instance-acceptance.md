@@ -7,7 +7,7 @@ type: impl
 size: M
 work_type: app-service
 ecc_extra: [milestone, concurrency]
-status: todo
+status: done
 depends_on: [P10-11]
 ---
 
@@ -57,12 +57,33 @@ depends_on: [P10-11]
 ```
 
 ## 完成判据
-- [ ] 产出清单中的每一项都已存在
-- [ ] 验收命令全部通过
-- [ ] 全量检查通过（由 `python tools/task.py test` 自动执行）
-- [ ] 执行记录已填写（含各场景耗时与差距清单）
+- [x] 产出清单中的每一项都已存在
+- [x] 验收命令全部通过
+- [x] 全量检查通过（由 `python tools/task.py test` 自动执行）
+- [x] 执行记录已填写（含各场景耗时与差距清单）
 
 ## 不在本卡范围
 - 经 nginx 的验收（由 P10-11 的本地启动验证覆盖）
 - 性能基准与容量规划（P10-01 的报告给出参照值）
 - 修复验收中发现的缺陷（另开卡）
+
+## 执行记录
+- 场景耗时（`python tools/task.py test P10-12` 验收命令）：1-session=361ms，2-forward=1209ms，3-events=21411ms，4-mcp=615ms，5-delete-user=23789ms，6-planned-transfer=26214ms，7-8-crash-and-upload=6959ms，9-single=22776ms。排空 retries=0，unknown502=0。崩溃接管 elapsedMs=6201，loadS=0.0077，budgetMs=8007。
+- 生产审计：80/100，launchable with caveats。集群默认关闭；本卡证明两实例直连路径成立。无部署阻断项。Caveat：未含 nginx 网关（本卡范围外）；502 `PROJECT_OWNER_RESULT_UNKNOWN` 本跑未出现（客户端仍按 ADR-017 先确认再重做）。
+- brownfield-retrospective 差距清单（写入本记录，不建 `docs/retro/`）：
+
+| ID | Axis | Gap | Evidence | Forward fix | Severity | Effort | Status |
+|----|------|-----|----------|-------------|----------|--------|--------|
+| G-001 | thinking | 一跳转发未签名，实例须在内网 | `docs/ops/multi-instance.md` 第 4 条 | 网络隔离已文档化 | P1 | S | leave-documented |
+| G-002 | practice | 同 JVM 两上下文 ≠ 两进程，且不经 nginx | `MultiInstanceAcceptanceTest`；卡片「不在本卡范围」 | P10-11 compose 本地启动 | P3 | M | wont-fix（本卡） |
+| G-003 | missing | 本跑未打到 502 unknown（0 次） | drain retries=0 unknown502=0 | 测试客户端已实现确认后再重做 | P2 | S | open（路径覆盖、未命中） |
+| G-004 | practice | SSE/长轮询约 21s，疑似首包/心跳 | 3-events=21411ms，5-delete-user=23789ms，9-single=22776ms | 若 CI 不稳再加 subscribe-ready | P3 | S | leave-documented |
+| G-005 | missing | nginx hash / hop 头自动化不在本卡 | 卡片「不在本卡范围」 | 可选后续卡 | P2 | M | wont-fix（本卡） |
+| G-006 | practice | 单测类约 1216 行（>800） | `MultiInstanceAcceptanceTest.java` | 卡片要求一个类 | P3 | S | wont-fix（本卡） |
+| G-007 | missing | wp-web 未实现 ADR-017 重试策略 | 前端不在本卡 | 若客户端需要再开卡 | P2 | M | open |
+- 日期：2027-01-02
+- 分支：feature/p10-12-multi-instance-acceptance
+- 测试：2027-01-02T01:18:21+08:00 通过（3 项）
+- 实际改动：Added MultiInstanceAcceptanceTest (two WpApplication contexts, Testcontainers Postgres, exclusive data-dir, lease-ttl=6s). Covers all 9 card scenarios with no production-code change. Timings: 1-session=361ms, 2-forward=1209ms, 3-events=21411ms, 4-mcp=615ms, 5-delete-user=23789ms, 6-planned-transfer=26214ms, 7-8-crash-and-upload=6959ms, 9-single=22776ms; drain retries=0, unknown502=0; crash elapsedMs=6201 within budgetMs=8007. Brownfield gap list and production audit (80/100) are in the card execution record.
+- 偏差：Test class is ~1216 lines because the card requires a single class. Scenario 1 create/edit-on-B is asserted in the 2-forward block (session-on-b); behavior is covered. 502 PROJECT_OWNER_RESULT_UNKNOWN was not observed in this run; the test client still confirms then redoes.
+- 审查：java-reviewer, code-reviewer, silent-failure-hunter
